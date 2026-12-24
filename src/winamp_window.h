@@ -44,6 +44,7 @@
 #include "modern_skin.h"
 #include "window_blur.h"
 #include "avs.h"
+#include "open_request.h"
 #include "playlist.h"
 #include "cue_sheet.h"
 #include "disc.h"
@@ -3066,6 +3067,80 @@ protected:
     void preloadNextTrack() {
         if (retiring || !nextPlayer) return;
         waSetSource(nextPlayer, successorSource(successorIndex()));
+    }
+
+public:
+    // The rows around the playing song changed.
+    void playlistChanged() {
+        if (player && player->playbackState() != QMediaPlayer::StoppedState && !crossfadeActive)
+            preloadNextTrack();
+        update();
+    }
+
+    // Files from the command line or a file manager. One song brings the rest
+    // of its folder; several files are played by themselves.
+    void openFiles(const OpenRequest &request) {
+        if (retiring) return;
+        const QStringList &files = request.files;
+        if (request.hasMedia() && !request.enqueue) {
+            const QString only = files.size() == 1 && request.folders.isEmpty() ? files.first() : QString();
+            const bool song = !only.isEmpty() && !isRemoteMediaLocation(only) && !isPlaylistPath(only) &&
+                              !isCuePath(only) && matchingCueForAudio(only).isEmpty();
+            if (song) {
+                playlistWindow->showFolderOf(only);
+                playTrack(only);
+            } else {
+                playlistWindow->clearForOpenedFiles();
+                addOpenedFiles(request);
+                if (playlistWindow->trackCount() > 0) {
+                    playlistWindow->setCurrentTrackIndex(0);
+                    playTrack(playlistWindow->trackAt(0));
+                } else if (request.folders.isEmpty()) {
+                    playlistWindow->restorePreviousPlaylist(); // nothing in them could be played
+                }
+            }
+        } else if (request.hasMedia()) {
+            addOpenedFiles(request);
+            playlistChanged();
+        }
+        if (request.pause)
+            QTimer::singleShot(100, this, [this] {
+                if (player->playbackState() == QMediaPlayer::PlayingState) player->pause();
+            });
+        if (request.stop)
+            QTimer::singleShot(100, this, [this] { stopPlayback(); });
+    }
+
+    // Another Winamp was started and left its request here.
+    void openFromOtherInstance(const OpenRequest &request) {
+        openFiles(request);
+        if (request.enqueue || request.pause || request.stop) return;
+        if (!isVisible()) showPlayer();
+        if (isMinimized()) showNormal();
+        raise();
+        activateWindow();
+    }
+
+private:
+    void addOpenedFiles(const OpenRequest &request) {
+        for (const QString &folder : request.folders)
+            playlistWindow->addFolderAsync(folder, !request.enqueue && request.files.isEmpty() &&
+                                                       folder == request.folders.first());
+        for (const QString &file : request.files) {
+            if (!isRemoteMediaLocation(file)) {
+                if (isPlaylistPath(file)) {
+                    playlistWindow->loadPlaylistFile(file, false);
+                    continue;
+                }
+                const QString cue = isCuePath(file) ? file : matchingCueForAudio(file);
+                if (!cue.isEmpty()) {
+                    CueSheet sheet;
+                    if (loadCueSheetFile(cue, &sheet) && playlistWindow->addCueTracks(sheet) > 0) continue;
+                    if (isCuePath(file)) continue;
+                }
+            }
+            playlistWindow->addTrack(file);
+        }
     }
 
 public:
