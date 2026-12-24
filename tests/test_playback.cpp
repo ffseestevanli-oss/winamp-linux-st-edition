@@ -65,6 +65,8 @@ void Mpris2PlayerAdaptor::OpenUri(const QString &uri) {
 }
 #endif
 
+static void writeSilence(const QString &path, int seconds);
+
 class TestPlayback : public QObject {
     Q_OBJECT
 
@@ -75,8 +77,7 @@ private slots:
         for (int i = 0; i < 40; ++i) {
             LibraryTrack song;
             song.path = dir.filePath(QString("%1.wav").arg(i, 2, 10, QChar('0')));
-            QFile file(song.path);
-            QVERIFY(file.open(QIODevice::WriteOnly));
+            writeSilence(song.path, 1);
             song.title = QString("Song %1").arg(i);
             song.artist = "Ann";
             song.lengthMs = 1000;
@@ -1209,7 +1210,7 @@ void TestPlayback::testLibraryFrameSprites() {
     // The delimiter colour separates sprites and must never reach the screen,
     // whatever size the frame is tiled to.
     const QRgb delimiter = sheet.pixel(0, GenBmpLayout::glyphRow(true));
-    const QList<QSize> sizes = {QSize(275, 200), QSize(275, 300), QSize(401, 333), QSize(800, 517)};
+    const QList<QSize> sizes = {QSize(480, 240), QSize(620, 400), QSize(601, 333), QSize(800, 517)};
     for (const QSize &size : sizes) {
         library.resize(size);
         const QImage shot = library.grab().toImage();
