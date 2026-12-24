@@ -817,6 +817,9 @@ public slots:
             
             // Restore classic fixed size before the panels dock to it again
             applyWindowSize();
+            // Panels lined up at startup were left behind if the player has moved since
+            if (!dock->hasPlace(eqWindow)) eqWindow->dockBelowMain();
+            if (!dock->hasPlace(playlistWindow)) playlistWindow->dockRightOfMain();
             syncStandalonePanels();
         }
         

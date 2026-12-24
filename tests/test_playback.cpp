@@ -373,6 +373,21 @@ private slots:
         QVERIFY(w.eqWindow->isSnapped() && w.playlistWindow->isSnapped());
     }
 
+    void testPanelsDockAfterStartingInASingleWindowSkin() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        const QString party = QFINDTESTDATA("../skins/Steventechno-Party");
+        QVERIFY(!classic.isEmpty() && !party.isEmpty());
+        WinampWindow w;
+        w.onSkinChanged(party);
+        w.eqBtnOn = w.plBtnOn = true;
+        w.showPlayer();
+        w.move(w.pos() + QPoint(40, 30));
+
+        w.onSkinChanged(classic);
+        QCOMPARE(w.eqWindow->pos(), w.pos() + QPoint(0, 116));
+        QCOMPARE(w.playlistWindow->pos(), w.pos() + QPoint(275, 0));
+    }
+
     void testLibraryReopensIfItWasOpen() {
         const QString config = configPath();
         const QByteArray before = [&] { QFile f(config); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
