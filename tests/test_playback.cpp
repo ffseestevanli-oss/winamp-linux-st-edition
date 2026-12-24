@@ -14,6 +14,10 @@
 #include <QAction>
 #include "../src/constants.h"
 #include "../src/winamp_window.h"
+#include "../src/welcome.h"
+#include <QRadioButton>
+#include <QScrollArea>
+#include <QToolButton>
 #include "../src/video.h"
 #include "../src/global_hotkeys.h"
 
@@ -348,6 +352,70 @@ private slots:
         dialog.reject();
         QCOMPARE(spy.size(), 1);
         QCOMPARE(spy[0][0].toString(), QString("blue"));
+    }
+
+    void testWelcome() {
+        if (resolveSkinForLoad(kDefaultSkin).isEmpty()) QSKIP("the skins folder is not beside the build folder");
+        QTemporaryDir dir;
+        const QString music = dir.path() + "/Music";
+        QVERIFY(QDir().mkpath(music) && QFile::copy(QFINDTESTDATA("../skins/default/text.bmp"), music + "/no-music.bmp"));
+        MediaIndex index(dir.path() + "/library.cache");
+        index.setFolders({});
+
+        // Closed at once, it changes nothing.
+        {
+            WelcomeWindow welcome(&index, kDefaultSkin, QString());
+            QCOMPARE(welcome.skin(), QString(kDefaultSkin));
+            QVERIFY(welcome.color().isEmpty()); // the skin's own
+            welcome.reject();
+            QVERIFY(!welcome.lookChosen());
+            QVERIFY(index.folders().isEmpty());
+        }
+
+        WelcomeWindow welcome(&index, kDefaultSkin, "nonsense");
+        welcome.show();
+        QVERIFY(welcome.color().isEmpty());
+        auto *next = welcome.findChild<QPushButton *>("next");
+        const auto swatch = [&](const QString &name) {
+            for (auto *button : welcome.findChildren<QToolButton *>())
+                if (button->accessibleName() == name) return button;
+            return static_cast<QToolButton *>(nullptr);
+        };
+        next->click();
+        QVERIFY(swatch("Green") && swatch("Pastel green") && swatch("Rainbow"));
+        QVERIFY(swatch("Green")->isVisible());
+        swatch("Pastel green")->click();
+        QCOMPARE(welcome.color(), QString("pastel-green"));
+        QVERIFY(swatch("Pastel green")->isChecked() && !swatch("Green")->isChecked());
+        // Only Sober has colors to choose.
+        for (auto *skin : welcome.findChildren<QRadioButton *>())
+            if (skin->text().contains("Party")) skin->setChecked(true);
+        QCOMPARE(welcome.skin(), QString("builtin:Steventechno-Party"));
+        QVERIFY(!swatch("Green")->isVisible());
+        QVERIFY(!welcome.lookChosen());
+        next->click();
+        QVERIFY(welcome.lookChosen());
+
+        welcome.addFolder(music + "/");
+        welcome.addFolder(music); // the same one
+        welcome.addFolder(QString());
+        QCOMPARE(welcome.folders(), QStringList(music));
+        QVERIFY(index.folders().isEmpty());
+        QSignalSpy finished(&index, &MediaIndex::scanFinished);
+        next->click();
+        QCOMPARE(index.folders(), QStringList(music));
+        QVERIFY(finished.wait());
+        next->click();
+        QCOMPARE(welcome.result(), int(QDialog::Accepted));
+
+        // Every page fits a narrow screen.
+        WelcomeWindow small(&index, kDefaultSkin, QString());
+        small.resize(320, 480);
+        small.show();
+        QCOMPARE(small.width(), 320);
+        for (auto *area : small.findChildren<QScrollArea *>())
+            QVERIFY2(area->widget()->minimumSizeHint().width() <= 306, // beside a scroll bar
+                     qPrintable(QString::number(area->widget()->minimumSizeHint().width())));
     }
 
     void testShippedBentoSkin_data() {

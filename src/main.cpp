@@ -318,7 +318,8 @@ int main(int argc, char *argv[]) {
                 "  --enqueue        Add files without starting playback\n"
                 "  --play           Start playback when files are given (the default)\n"
                 "  --pause          Pause shortly after startup\n"
-                "  --stop           Stop shortly after startup\n",
+                "  --stop           Stop shortly after startup\n"
+                "  --welcome        Show the welcome setup again (quit Winamp first)\n",
                 kWinampVersion);
             return 0;
         }
@@ -408,6 +409,7 @@ int main(int argc, char *argv[]) {
     QString skinPath = settings.value("skin").toString();
     const bool firstStart = isFirstStart(settings);
     if (firstStart) skinPath = kDefaultSkin;
+    const bool welcome = !tuiMode && (firstStart || app.arguments().contains("--welcome"));
     const QString loadPath = resolveSkinForLoad(skinPath);
     if (loadPath.isEmpty())
         skinPath.clear();
@@ -486,7 +488,7 @@ int main(int argc, char *argv[]) {
         }
     }
     bool showSplashScreen = settings.value("showSplashScreen", true).toBool();
-    if (showSplashScreen && !splashPix.isNull() && !tuiMode) {
+    if (showSplashScreen && !welcome && !splashPix.isNull() && !tuiMode) {
         splash = new QSplashScreen(splashPix);
         splash->show();
         app.processEvents();
@@ -512,6 +514,7 @@ int main(int argc, char *argv[]) {
         w.setActiveSkinPath(skinPath);
     }
     
+    if (welcome) w.runWelcome();
     w.openFiles(request);
     instance.setHandler([&w](const OpenRequest &later) { w.openFromOtherInstance(later); });
 

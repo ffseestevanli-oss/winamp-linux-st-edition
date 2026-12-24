@@ -275,6 +275,7 @@ void MediaIndex::setFolders(const QStringList &folders) {
             kept.append(track);
     setTracks(kept);
     saveCache(m_cacheFile, m_folders, m_tracks);
+    emit foldersChanged();
     rescan();
 }
 
