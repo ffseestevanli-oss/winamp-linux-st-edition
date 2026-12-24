@@ -1,3 +1,4 @@
+#include "app_theme.h"
 #include "playlist.h"
 #include "file_dialogs.h"
 #include <QSaveFile>
@@ -1805,7 +1806,7 @@ void PlaylistWindow::loadSettings(QSettings &s) {
 
 // Right-click context menu on playlist items (matches Windows Winamp)
 void PlaylistWindow::showContextMenu(QPoint globalPos) {
-    const char *menuStyle = kWinampMenuStyle;
+    const QString menuStyle = waMenuStyle();
 
     QMenu menu;
     menu.setStyleSheet(menuStyle);
@@ -1936,7 +1937,7 @@ void PlaylistWindow::showContextMenu(QPoint globalPos) {
 
 void PlaylistWindow::showAddMenu(QPoint globalPos) {
     QMenu menu;
-    menu.setStyleSheet(kWinampMenuStyle);
+    menu.setStyleSheet(waMenuStyle());
     
     QAction *addFiles = menu.addAction("Add file(s)\tL");
     QAction *addDir = menu.addAction("Add folder\tShift+L");
@@ -1968,7 +1969,7 @@ void PlaylistWindow::showAddMenu(QPoint globalPos) {
 
 void PlaylistWindow::showRemMenu(QPoint globalPos) {
     QMenu menu;
-    menu.setStyleSheet(kWinampMenuStyle);
+    menu.setStyleSheet(waMenuStyle());
     
     QAction *removeSel = menu.addAction("Remove selected\tDel");
     QAction *crop = menu.addAction("Crop selected\tCtrl+Del");
@@ -1987,7 +1988,7 @@ void PlaylistWindow::showRemMenu(QPoint globalPos) {
 
 void PlaylistWindow::showSelMenu(QPoint globalPos) {
     QMenu menu;
-    menu.setStyleSheet(kWinampMenuStyle);
+    menu.setStyleSheet(waMenuStyle());
     
     QAction *selectAll = menu.addAction("Select all\tCtrl+A");
     QAction *selectNone = menu.addAction("Select none");
@@ -2005,7 +2006,7 @@ void PlaylistWindow::showSelMenu(QPoint globalPos) {
 }
 
 void PlaylistWindow::showMiscMenu(QPoint globalPos) {
-    const char *menuStyle = kWinampMenuStyle;
+    const QString menuStyle = waMenuStyle();
 
     QMenu menu;
     menu.setStyleSheet(menuStyle);
@@ -2075,7 +2076,7 @@ void PlaylistWindow::showMiscMenu(QPoint globalPos) {
 
 void PlaylistWindow::showListMenu(QPoint globalPos) {
     QMenu menu;
-    menu.setStyleSheet(kWinampMenuStyle);
+    menu.setStyleSheet(waMenuStyle());
 
     menu.setToolTipsVisible(true);
     QAction *playCdAct = menu.addAction("Play Audio CD");

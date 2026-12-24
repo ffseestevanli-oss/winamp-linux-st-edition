@@ -27,14 +27,6 @@ inline constexpr const char *kWinampVersion = "1.5.2";
 inline constexpr const char *kEditionBuild = "9";
 inline constexpr const char *kWinampWindowTitle = "Winamp - Linux (Steventechno Edition)";
 
-// Shared Winamp-style QMenu stylesheet (used by all context menus)
-inline constexpr const char *kWinampMenuStyle =
-    "QMenu { background-color: #2b2d3d; color: #00ff00; border: 1px solid #555; font-size: 9pt; }"
-    "QMenu::item:selected { background-color: #0000c6; }"
-    "QMenu::item:checked { font-weight: bold; }"
-    "QMenu::item:disabled { color: #666; }"
-    "QMenu::separator { height: 1px; background: #555; margin: 2px 4px; }";
-
 // Shared open dialog. Video extensions play in the video window.
 inline constexpr const char *kAudioFileFilter =
     "Audio Files (*.mp3 *.wav *.flac *.ogg *.m4a *.aac *.wma *.opus *.cue);;"

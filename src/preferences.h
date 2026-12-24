@@ -5,6 +5,7 @@
 #include <QVariant>
 #include <QVector>
 #include <QString>
+#include <functional>
 
 class QTreeWidget;
 class QStackedWidget;
@@ -12,6 +13,7 @@ class QListWidget;
 class QSettings;
 class QTreeWidgetItem;
 class QListWidgetItem;
+class QLabel;
 
 // Snapshot of the app's actual current settings, used to initialize the dialog's controls so
 // they reflect reality instead of hardcoded defaults every time the dialog is opened.
@@ -41,6 +43,8 @@ struct PreferencesInitialState {
     int saFalloffSpeed = 1;     // 0=Slow, 1=Medium, 2=Fast, 3=Fastest
     int saPeakFalloffSpeed = 1;
     bool showPeakDots = true;
+    QString openPage;           // name of the page to start on
+    std::function<QVector<float>()> spectrum; // levels from 0 to 1, for the display strip
 };
 
 class PreferencesDialog : public QDialog {
@@ -52,13 +56,17 @@ signals:
     void skinChanged(const QString &skinPath);
     void settingChanged(const QString &key, const QVariant &value);
 
+protected:
+    void changeEvent(QEvent *event) override;
+
 private:
     QTreeWidget *treeWidget;
     QStackedWidget *stackedWidget;
-    QString defaultSkinPath;
     QListWidget *pluginListWidget = nullptr;
     QListWidget *skinListWidget = nullptr;
-    QListWidget *modernSkinListWidget = nullptr;
+    QLabel *skinPreview = nullptr;
+    QLabel *skinInfo = nullptr;
+    QLabel *skinHint = nullptr;
     PreferencesInitialState initState;
 
     QWidget *createGeneralPage();
@@ -66,7 +74,6 @@ private:
     QWidget *createTitlesPage();
     QWidget *createLanguagePage();
     QWidget *createSkinsPage();
-    QWidget *createClassicSkinsPage();
     QWidget *createPlaybackPage();
     QWidget *createHotkeysPage();
     QWidget *createPlaylistPrefsPage();
@@ -75,8 +82,7 @@ private:
     QWidget *createPluginsPage();
     void populatePlugins();
     void populateSkins();
-    QWidget *createModernSkinsPage();
-    void populateModernSkins();
-    void onModernSkinSelected(QListWidgetItem *item);
-    void onSkinSelected(QListWidgetItem *item);
+    QString savedSkin() const;
+    void chooseSkin(const QString &path);
+    void showSkinPreview(QListWidgetItem *item);
 };

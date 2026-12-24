@@ -66,6 +66,8 @@ add_executable(winamp
     src/tag_metadata.cpp
     src/preferences.h
     src/preferences.cpp
+    src/app_theme.h
+    src/skin_list.h
     src/modern_skin.h
     src/playlist.h
     src/playlist.cpp

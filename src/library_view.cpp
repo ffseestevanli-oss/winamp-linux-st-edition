@@ -1,4 +1,5 @@
 // library_view.cpp — what the media library window shows inside its frame
+#include "app_theme.h"
 #include "library_view.h"
 #include "album_grid.h"
 #include "constants.h"
@@ -324,9 +325,6 @@ void LibraryView::setColors(const LibraryColors &colors) {
         "QTabBar { background: transparent; }"
         "QTabBar::tab { background: @window; border: 1px solid @line; padding: 3px 7px; margin-right: 1px; }"
         "QTabBar::tab:selected { background: @line; }"
-        "QMenu { background: @window; border: 1px solid @line; }"
-        "QMenu::item:selected { background: @selection; }"
-        "QMenu::item:disabled { color: @faded; }"
         "QScrollBar { background: @window; }"
         "QScrollBar:vertical { width: 12px; } QScrollBar:horizontal { height: 12px; }"
         "QScrollBar::handle { background: @header; border: 1px solid @line; }"
@@ -644,6 +642,7 @@ void LibraryView::shuffleAll() {
 
 void LibraryView::showContextMenu(QWidget *view, const QPoint &pos) {
     QMenu menu(this);
+    menu.setStyleSheet(waMenuStyle());
     QAction *play = menu.addAction(m_play->text());
     play->setEnabled(m_play->isEnabled());
     QAction *shuffle = menu.addAction(m_shuffle->text());
@@ -670,6 +669,7 @@ void LibraryView::showContextMenu(QWidget *view, const QPoint &pos) {
 
 void LibraryView::chooseFolders() {
     QMenu menu(this);
+    menu.setStyleSheet(waMenuStyle());
     QAction *add = menu.addAction("Add folder...");
     if (!m_index->folders().isEmpty())
         menu.addSeparator();

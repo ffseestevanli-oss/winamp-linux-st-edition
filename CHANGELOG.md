@@ -12,6 +12,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Added
 
+- A **Skins** submenu in the right-click menu, with every installed skin. **Install skin...** adds a `.wsz`, `.wal` or a `.zip` that may hold several skins. `Alt+S` opens the Skins page of Preferences, which shows a preview of each skin.
 - Advanced Visualization Studio (AVS), Winamp's classic visualizer, with 34 of its presets. It fills the Visualizer tab of both Steventechno skins and opens in its own window or full screen from the menu. Add folders with your own `.avs` presets, or unpack those of a Winamp installer with `tools/get-winamp-avs.sh`.
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder. The track count and all the buttons share one row at the bottom.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
@@ -29,6 +30,8 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Changed
 
+- Preferences and all menus use the colors and font of the KDE color scheme. On other desktops they have a dark or light Winamp look. **Preferences → General Preferences** can force one of these.
+- Preferences follows the page order of Winamp 5 on Windows, and its display shows the page name and the live spectrum.
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
 - The AppImage bundles Qt 6.9 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
 - The AppImage uses the desktop's own file dialog through the desktop portal.
