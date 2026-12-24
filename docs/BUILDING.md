@@ -42,7 +42,7 @@ sudo apt-get install -y \
   gstreamer1.0-libav
 ```
 
-Decoding uses the Qt Multimedia backend. On Debian and Ubuntu that is usually GStreamer (the plugin packages above). A distro package also needs the libraries it links. The AppImage already carries Qt, TagLib, projectM, and GStreamer.
+Decoding uses the Qt Multimedia backend. On Debian and Ubuntu that is usually GStreamer (the plugin packages above). A distro package also needs the libraries it links. The AppImage already carries Qt, TagLib, projectM, and FFmpeg.
 
 ```bash
 sudo apt-get install -y libprojectm3 libqt6multimediawidgets6 libqt6openglwidgets6 libtag2
@@ -215,7 +215,7 @@ For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32
 
 ## AppImage
 
-`packaging/appimage/build-appimage.sh` produces `Winamp-<version>-x86_64.AppImage`. The release workflow runs it on Ubuntu 22.04 (glibc 2.35, Qt 6.2.4) with `APPIMAGE_SMOKE=1`. A tag named `v1.5.2` sets `VERSION=1.5.2`, so the artifact is `Winamp-1.5.2-x86_64.AppImage` plus a `.zsync` file (`gh-releases-zsync`). linuxdeploy plus the Qt and GStreamer plugins bundle platforms (xcb, Wayland, offscreen), image formats, OpenSSL, GStreamer, TagLib, projectM presets, HarfBuzz, and FriBidi. OpenGL and `python3` stay on the host. Because that Qt is 6.2, the AppImage is a no-tap build: spectrum, EQ processing, Milkdrop samples, and balance are compiled out.
+`packaging/appimage/build-appimage.sh` produces `Winamp-<version>-x86_64.AppImage`. The release workflow runs it on Ubuntu 22.04 (glibc 2.35) with Qt 6.8.3 from the Qt project and `APPIMAGE_SMOKE=1`. A tag named `v1.5.2` sets `VERSION=1.5.2`, so the artifact is `Winamp-1.5.2-x86_64.AppImage` plus a `.zsync` file (`gh-releases-zsync`). linuxdeploy and its Qt plugin bundle platforms (xcb, Wayland, offscreen), the desktop-portal theme for native file dialogs, image formats, OpenSSL, the FFmpeg media backend, TagLib, projectM presets, HarfBuzz, and FriBidi. OpenGL and `python3` stay on the host. The script refuses a Qt older than 6.8, which would compile out the spectrum, EQ processing, Milkdrop samples, and balance. Set `QMAKE` to pick the Qt to bundle. The result needs at least the glibc of the machine that built it.
 
 Smoke coverage: `--help`, `--version`, an offscreen launch, and `--cli` against a generated WAV. A `v*` tag attaches the AppImage to the GitHub release. `workflow_dispatch` uploads it as an artifact only.
 
