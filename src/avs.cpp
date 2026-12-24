@@ -311,7 +311,7 @@ void AvsPlayer::start() {
     connect(process, &QProcess::readyReadStandardOutput, this, &AvsPlayer::readReply);
     connect(process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart) return;
-        trouble = tr("AVS could not start. Its engine is a 32-bit program, and this Linux system does not run those.");
+        trouble = tr("AVS could not start. Its engine does not run on this computer.");
         pixels = {};
         emit frameChanged();
     });
