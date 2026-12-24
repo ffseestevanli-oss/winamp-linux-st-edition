@@ -67,6 +67,7 @@ private:
     int scrollPos = 0;   // marquee offset for the title line
     int scrollTick = 0;  // tick divider so the marquee scrolls slower than the frame rate
 
+    std::string lastFrame;  // what the terminal shows now
     std::string inbuf;   // pending stdin bytes (escape/mouse sequences may split across reads)
     int geoTop = 0;      // panel origin (0-based), updated each render() for mouse hit-testing
     int geoLeft = 0;

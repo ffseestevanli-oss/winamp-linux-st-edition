@@ -21,6 +21,7 @@
 #include <cmath>
 #include "constants.h"
 #include "file_dialogs.h"
+#include "on_screen.h"
 
 namespace {
 
@@ -217,7 +218,6 @@ void AvsPlayer::setEnabled(bool enable) {
     trouble.clear();
     if (active) {
         shownFor.start();
-        timer.start();
     } else {
         timer.stop();
         stop();
@@ -232,9 +232,9 @@ void AvsPlayer::addView(QWidget *view) { views.append(view); }
 // The engine works on the processor, so it draws a picture of moderate size
 // and the view enlarges it. Winamp's own AVS had a pixel doubling option.
 QSize AvsPlayer::renderSize() const {
-    QSizeF size = skinDisplay;
+    QSizeF size = isOnScreen(skinWindow) ? skinDisplay : QSize();
     for (const auto &view : views) {
-        if (!view || !view->isVisible() || view->window()->isMinimized()) continue;
+        if (!isOnScreen(view)) continue;
         const QSizeF seen = QSizeF(view->size()) * view->devicePixelRatioF();
         if (seen.width() * seen.height() > size.width() * size.height()) size = seen;
     }
@@ -247,7 +247,7 @@ QSize AvsPlayer::renderSize() const {
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 void AvsPlayer::feed(const QAudioBuffer &buffer) {
-    if (!active || !buffer.isValid()) return;
+    if (!active || !buffer.isValid() || renderSize().isEmpty()) return;
     const auto format = buffer.format();
     const int stride = format.bytesPerFrame();
     const int count = buffer.frameCount();
@@ -266,17 +266,24 @@ void AvsPlayer::feed(const QAudioBuffer &buffer) {
     }
     rate = format.sampleRate();
     heard.start();
+    if (!timer.isActive()) timer.start();
 }
 #endif
+
+// Nothing plays, or nobody can see the picture. The engine waits for the next
+// request without using the processor.
+bool AvsPlayer::idle() const {
+    return !heard.isValid() || heard.elapsed() > IdleAfterMs || !trouble.isEmpty() || index < 0
+        || renderSize().isEmpty();
+}
 
 void AvsPlayer::tick() {
     if (pending) {
         if (sent.elapsed() > StuckAfterMs) presetFailed();
         return;
     }
-    if (!heard.isValid() || heard.elapsed() > IdleAfterMs || !trouble.isEmpty() || index < 0) return;
+    if (idle()) return timer.stop(); // feed() starts it again
     const QSize size = renderSize();
-    if (size.isEmpty()) return;
     if (seconds > 0 && shownFor.elapsed() > seconds * 1000) shuffled ? randomPreset() : nextPreset();
     const AvsPreset &preset = list[index];
     if (!process || processRoot != preset.root) start();
@@ -311,7 +318,7 @@ void AvsPlayer::start() {
     connect(process, &QProcess::readyReadStandardOutput, this, &AvsPlayer::readReply);
     connect(process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart) return;
-        trouble = tr("AVS could not start. Its engine is a 32-bit program, and this Linux system does not run those.");
+        trouble = tr("AVS could not start. Its engine does not run on this computer.");
         pixels = {};
         emit frameChanged();
     });

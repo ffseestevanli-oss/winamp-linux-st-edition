@@ -58,8 +58,7 @@ cmake -S "$ROOT" -B "$BUILD_DIR/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build "$BUILD_DIR/build" --parallel "$(nproc)"
-# The AVS engine and presets. WITH_AVS=0 leaves them out, for a machine
-# without a compiler for 32-bit x86.
+# The AVS engine and presets. WITH_AVS=0 leaves them out.
 if [[ "${WITH_AVS:-1}" == 1 ]]; then
     bash "$ROOT/packaging/avs/build.sh" "$BUILD_DIR/build"
 else

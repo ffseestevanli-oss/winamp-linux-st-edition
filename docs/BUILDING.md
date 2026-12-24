@@ -211,7 +211,7 @@ ninja -C build package
 
 ## Optional AVS engine
 
-For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32-bit libuuid development files (on Ubuntu `g++-multilib uuid-dev:i386`), Git, CMake and Ninja. From the repository root, run `packaging/avs/build.sh build` after building the player. The script fetches a pinned vis_avs revision, applies `packaging/avs/vis_avs.patch`, and writes the helper, license and presets into `build/avs/`. Our own presets are readable code in `packaging/avs/make_presets.py`, which the script turns into `.avs` files (this needs Python 3). Keep that directory next to the executable. The AppImage script runs it too; `WITH_AVS=0` leaves AVS out. The distribution packages do not include it.
+For a build with Qt 6.8 or newer on x86_64 or arm64, install a C++ compiler, Git, CMake, Ninja, Python 3 and, on x86_64 only, NASM. From the repository root, run `packaging/avs/build.sh build` after building the player. The script fetches pinned revisions of vis_avs and SIMDe, applies `packaging/avs/vis_avs.patch`, and writes the helper, license and presets into `build/avs/`. Our own presets are readable code in `packaging/avs/make_presets.py`, which the script turns into `.avs` files (this is what needs Python 3). Keep that directory next to the executable. The AppImage script runs it too; `WITH_AVS=0` leaves AVS out. SIMDe turns the engine's SSE code into NEON on ARM. The patch also makes ARM round numbers like x86, so presets draw the same picture on both. The distribution packages do not include it.
 
 ## AppImage
 
@@ -220,8 +220,8 @@ For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32
 Smoke coverage: `--help`, `--version`, an offscreen launch, and `--cli` against a generated WAV. A `v*` tag attaches the AppImage to the GitHub release. `workflow_dispatch` uploads it as an artifact only.
 
 ```bash
-chmod +x Winamp-Steventechno-Edition-build14-x86_64.AppImage
-./Winamp-Steventechno-Edition-build14-x86_64.AppImage --version
+chmod +x Winamp-Steventechno-Edition-build16-x86_64.AppImage
+./Winamp-Steventechno-Edition-build16-x86_64.AppImage --version
 ```
 
-If FUSE is missing, `APPIMAGE_EXTRACT_AND_RUN=1 ./Winamp-Steventechno-Edition-build14-x86_64.AppImage`.
+If FUSE is missing, `APPIMAGE_EXTRACT_AND_RUN=1 ./Winamp-Steventechno-Edition-build16-x86_64.AppImage`.

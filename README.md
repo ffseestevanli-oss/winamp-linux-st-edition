@@ -139,7 +139,7 @@ The preset changes every 30 seconds in random order. Right-click the picture to 
 tools/get-winamp-avs.sh winamp-installer.exe
 ```
 
-The engine is [vis_avs](https://github.com/grandchild/vis_avs), the maintained version of the source that Nullsoft released, with the fixes in `packaging/avs/vis_avs.patch`. It is 32-bit code, so it runs as a separate program that needs no 32-bit libraries. A preset that crashes it is skipped. Presets that write text or need a closed plug-in (`.ape`) draw only in part. AVS needs Qt 6.8+ and an x86 processor with SSE4.1. [Building](docs/BUILDING.md) explains how to add it to your own build.
+The engine is [vis_avs](https://github.com/grandchild/vis_avs), the maintained version of the source that Nullsoft released, with the fixes in `packaging/avs/vis_avs.patch`. It runs as a separate program, and a preset that crashes it is skipped. Presets that write text or need a closed plug-in (`.ape`) draw only in part. AVS needs Qt 6.8+ and a 64-bit processor: ARM, or x86 with SSE4.1. [Building](docs/BUILDING.md) explains how to add it to your own build.
 
 ## 📊 Milkdrop
 

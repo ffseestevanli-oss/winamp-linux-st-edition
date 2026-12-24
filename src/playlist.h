@@ -241,6 +241,7 @@ public:
 
 signals:
     void trackDoubleClicked(const QString &filePath);
+    void totalsChanged();
 
 protected:
     void paintEvent(QPaintEvent *) override;

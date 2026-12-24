@@ -45,9 +45,8 @@ public:
         : QWidget(parent), m_spectrum(std::move(spectrum)) {
         setFixedHeight(48);
         if (m_spectrum) {
-            auto *timer = new QTimer(this);
-            connect(timer, &QTimer::timeout, this, [this] { step(); });
-            timer->start(33);
+            m_timer.callOnTimeout(this, [this] { step(); });
+            m_timer.start(33);
         }
     }
 
@@ -106,11 +105,15 @@ private:
             m_level[i] = next;
         }
         if (changed) update();
+        // Without music, only look now and then whether it started.
+        const int wait = changed || !now.isEmpty() ? 33 : 250;
+        if (m_timer.interval() != wait) m_timer.start(wait);
     }
 
     std::function<QVector<float>()> m_spectrum;
     QString m_title;
     float m_level[kBars] = {};
+    QTimer m_timer;
 };
 
 PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialState &state) : QDialog(parent), initState(state) {

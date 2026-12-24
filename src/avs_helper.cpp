@@ -1,5 +1,4 @@
-// The AVS engine process. Built for 32-bit x86 by packaging/avs/build.sh,
-// because the engine has 32-bit assembly. No Qt dependency.
+// The AVS engine process, built by packaging/avs/build.sh. No Qt dependency.
 //
 // Usage: winamp-avs <folder with the pictures that presets refer to>
 #include "avs_protocol.h"

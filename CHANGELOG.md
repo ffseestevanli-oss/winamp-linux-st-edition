@@ -36,6 +36,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Changed
 
+- The player uses less power. With nothing playing it no longer wakes the processor at all, and one second after a pause or stop it lets the sound device rest. The spectrum, AVS and Milkdrop pause while their window is hidden or minimized, and only the parts of the player that move are drawn again. Music keeps more sound ready, so the processor wakes less often. The song title scrolls only while music plays.
 - Preferences and all menus use the colors and font of the KDE color scheme. On other desktops they have a dark or light Winamp look. **Preferences → General Preferences** can force one of these.
 - Preferences follows the page order of Winamp 5 on Windows, and its display shows the page name and the live spectrum.
 - File Info, Jump to File, Play Location and the playlist generator use the same colors with a modern skin. With a classic skin they use the skin's own, from its `genex.bmp` or `pledit.txt`. Preferences and the menus can do so too, with **Same as the classic skin**.
@@ -44,9 +45,12 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
 - The AppImage bundles Qt 6.9 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
 - The AppImage uses the desktop's own file dialog through the desktop portal.
+- AVS is a 64-bit program and also runs on ARM processors. Presets draw the same on both. Many run faster than before.
 
 ### Fixed
 
+- The Z, X, C, V and B keys (previous, play, pause, stop, next) work while a song list has the focus, as it always does in the Steventechno skins. The list used to search for the letter instead.
+- AVS: Blur no longer leaves a faint diagonal seam, Interferences reacts to the beat, presets always start the same way, and several memory errors that could crash the engine are gone.
 - The media library wears older classic skins. Those have no library frame of their own (`gen.bmp`), so it is built from their playlist's frame and colors. Before, the library kept the default skin's look.
 - Skin files are found whatever their upper and lower case, such as `Pledit.txt` or `Main.bmp`.
 - A classic skin's playlist colors are no longer lost when the player restarts.
