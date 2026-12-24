@@ -1,3 +1,4 @@
+#include <QHeaderView>
 #include <QScopeGuard>
 #include <QtTest>
 #include <QObject>
@@ -416,6 +417,33 @@ private slots:
         for (auto *area : small.findChildren<QScrollArea *>())
             QVERIFY2(area->widget()->minimumSizeHint().width() <= 306, // beside a scroll bar
                      qPrintable(QString::number(area->widget()->minimumSizeHint().width())));
+    }
+
+    void testPlayerKeysWorkInSongLists() {
+        const QString config = configPath(), aside = config + ".aside";
+        const bool had = QFile::exists(config);
+        QVERIFY(!had || QFile::rename(config, aside));
+        int lists = 0;
+        QStringList missed;
+        {
+            WinampWindow w;
+            w.onSkinChanged(QFINDTESTDATA("../skins/Steventechno-Sober"));
+            w.showPlayer();
+            for (auto *list : w.findChildren<QAbstractItemView *>()) {
+                if (qobject_cast<QHeaderView *>(list)) continue;
+                ++lists;
+                w.eggStr[7] = 0;
+                QTest::keyClick(list, Qt::Key_C);
+                if (w.eggStr[7] != 'C') missed << list->metaObject()->className(); // the player did not see it
+            }
+            auto *search = w.mediaLibraryWindow->findChild<QLineEdit *>();
+            QTest::keyClicks(search, "xcv");
+            if (search->text() != "xcv") missed << "search field";
+        }
+        QFile::remove(config);
+        QVERIFY(!had || QFile::rename(aside, config));
+        QVERIFY(lists >= 2);
+        QVERIFY2(missed.isEmpty(), qPrintable(missed.join(' ')));
     }
 
     void testClassicFirstStartShowsThePlaylist() {

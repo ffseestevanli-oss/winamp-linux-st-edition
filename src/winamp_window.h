@@ -3549,8 +3549,27 @@ public:
         return doubleSize ? QRect(r.topLeft() * 2, r.size() * 2) : r;
     }
 
+    // Previous, play, pause, stop and next. A Qt list would search for the letter instead.
+    static bool isPlayerKey(const QKeyEvent *event) {
+        if (event->modifiers() != Qt::NoModifier) return false;
+        switch (event->key()) {
+        case Qt::Key_Z: case Qt::Key_X: case Qt::Key_C: case Qt::Key_V: case Qt::Key_B: return true;
+        default: return false;
+        }
+    }
+    bool isSongList(QObject *object) const {
+        auto *list = qobject_cast<QAbstractItemView *>(object);
+        return list && (list == playlistWindow->trackList()
+                        || (mediaLibraryWindow && mediaLibraryWindow->isAncestorOf(list)));
+    }
+
     // Input anywhere in the program can change what this window shows.
     bool eventFilter(QObject *watched, QEvent *event) override {
+        if (event->type() == QEvent::KeyPress && isPlayerKey(static_cast<QKeyEvent *>(event)) && isSongList(watched)) {
+            stayAwake();
+            keyPressEvent(static_cast<QKeyEvent *>(event));
+            return true;
+        }
         switch (event->type()) {
         case QEvent::MouseButtonPress: case QEvent::MouseButtonRelease: case QEvent::MouseMove:
         case QEvent::Wheel: case QEvent::KeyPress: case QEvent::KeyRelease: case QEvent::Shortcut:
