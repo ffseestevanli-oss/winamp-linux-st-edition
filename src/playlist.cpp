@@ -2111,14 +2111,6 @@ void PlaylistWindow::showListMenu(QPoint globalPos) {
         dialog.setWindowTitle(TR("win.plgen.title", "Playlist Generator"));
         dialog.setModal(true);
         dialog.resize(350, 200);
-        dialog.setStyleSheet(
-            "QDialog { background-color: #2b2d3d; color: #00ff00; }"
-            "QLabel { color: #00ff00; }"
-            "QPushButton { background-color: #1a1c2a; color: #00ff00; border: 1px solid #555; padding: 5px 15px; }"
-            "QPushButton:hover { background-color: #0000c6; }"
-            "QSpinBox { background-color: #1a1c2a; color: #00ff00; border: 1px solid #555; }"
-            "QCheckBox { color: #00ff00; }"
-        );
         
         QVBoxLayout *layout = new QVBoxLayout(&dialog);
         
@@ -2149,6 +2141,7 @@ void PlaylistWindow::showListMenu(QPoint globalPos) {
         buttonLayout->addWidget(okBtn);
         buttonLayout->addWidget(cancelBtn);
         layout->addLayout(buttonLayout);
+        waApplyTheme(&dialog, AppTheme::forSmallWindows());
         
         connect(okBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
         connect(cancelBtn, &QPushButton::clicked, &dialog, &QDialog::reject);

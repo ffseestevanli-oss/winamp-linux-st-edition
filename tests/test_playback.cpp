@@ -402,6 +402,24 @@ private slots:
         QVERIFY(!waSourceGate().hooked.contains(unused));
     }
 
+    void testWindowTitle() {
+        QTemporaryDir dir;
+        const QString song = dir.filePath("Some Song.wav");
+        writeSilence(song, 16);
+        WinampWindow w;
+        QCOMPARE(w.windowTitle(), QString("Winamp SE"));
+        w.playFile(song);
+        QTRY_COMPARE_WITH_TIMEOUT(w.windowTitle(), QString("Some Song - Winamp SE"), 5000);
+        w.metaTitle = "Artist - Title";
+        w.updateTrayTooltip();
+        QTRY_COMPARE(w.windowTitle(), QString("Artist - Title - Winamp SE"));
+        w.player->pause();
+        QTest::qWait(300);
+        QCOMPARE(w.windowTitle(), QString("Artist - Title - Winamp SE"));
+        w.stopPlayback();
+        QTRY_COMPARE(w.windowTitle(), QString("Winamp SE"));
+    }
+
     void testAvsWindowStopsEngine() {
         if (!AvsPlayer::installed()) QSKIP("The optional AVS engine is not installed");
         const QString classic = QFINDTESTDATA("../skins/default");

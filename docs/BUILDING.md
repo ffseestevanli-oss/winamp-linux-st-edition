@@ -220,8 +220,8 @@ For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32
 Smoke coverage: `--help`, `--version`, an offscreen launch, and `--cli` against a generated WAV. A `v*` tag attaches the AppImage to the GitHub release. `workflow_dispatch` uploads it as an artifact only.
 
 ```bash
-chmod +x Winamp-Steventechno-Edition-build9-x86_64.AppImage
-./Winamp-Steventechno-Edition-build9-x86_64.AppImage --version
+chmod +x Winamp-Steventechno-Edition-build10-x86_64.AppImage
+./Winamp-Steventechno-Edition-build10-x86_64.AppImage --version
 ```
 
-If FUSE is missing, `APPIMAGE_EXTRACT_AND_RUN=1 ./Winamp-Steventechno-Edition-build9-x86_64.AppImage`.
+If FUSE is missing, `APPIMAGE_EXTRACT_AND_RUN=1 ./Winamp-Steventechno-Edition-build10-x86_64.AppImage`.

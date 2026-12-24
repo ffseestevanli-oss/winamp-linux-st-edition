@@ -225,6 +225,7 @@ QWidget *PreferencesDialog::createGeneralPage() {
         lookRow->addWidget(new QLabel("Colors of this window and the menus:"));
         QComboBox *lookCombo = new QComboBox(page);
         lookCombo->addItem("Same as the desktop", "system");
+        lookCombo->addItem("Same as the classic skin", "skin");
         lookCombo->addItem("Winamp dark", "dark");
         lookCombo->addItem("Winamp light", "light");
         lookCombo->setCurrentIndex(qMax(0, lookCombo->findData(
@@ -467,7 +468,10 @@ QString PreferencesDialog::savedSkin() const {
 // filled again from what it saved.
 void PreferencesDialog::chooseSkin(const QString &path) {
         emit skinChanged(path);
-        QTimer::singleShot(0, this, [this] { populateSkins(); });
+        QTimer::singleShot(0, this, [this] {
+            waApplyTheme(this);
+            populateSkins();
+        });
     }
 
 static QPixmap loadIgnoringCase(const QStringList &dirs, const QString &name) {

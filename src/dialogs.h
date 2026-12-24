@@ -25,6 +25,7 @@
 #include <QTimer>
 #include <QSignalBlocker>
 #include <cmath>
+#include "app_theme.h"
 #include "constants.h"
 #include "translator.h"
 #include "tag_metadata.h"
@@ -37,21 +38,15 @@ public:
     {
         setWindowTitle("Jump to File");
         setMinimumSize(400, 350);
-        setStyleSheet("background-color: #2b2b3d; color: #00ff00;");
 
         QVBoxLayout *layout = new QVBoxLayout(this);
 
         QLabel *label = new QLabel("Search:", this);
         searchEdit = new QLineEdit(this);
-        searchEdit->setStyleSheet("background-color: #000; color: #00FF00; border: 1px solid #555; padding: 4px;");
         searchEdit->setPlaceholderText("Type to filter playlist...");
         connect(searchEdit, &QLineEdit::textChanged, this, &JumpToFileDialog::filterList);
 
         resultList = new QListWidget(this);
-        resultList->setStyleSheet(
-            "QListWidget { background-color: #000; color: #00FF00; border: 1px solid #555; }"
-            "QListWidget::item:selected { background-color: #0000C6; }"
-        );
         connect(resultList, &QListWidget::itemDoubleClicked, this, &JumpToFileDialog::onItemSelected);
 
         QHBoxLayout *btnLayout = new QHBoxLayout();
@@ -80,6 +75,8 @@ public:
         layout->addWidget(searchEdit);
         layout->addWidget(resultList);
         layout->addLayout(btnLayout);
+
+        waApplyTheme(this, AppTheme::forSmallWindows());
 
         // Populate initially with all tracks
         filterList("");
@@ -133,7 +130,6 @@ public:
         Q_UNUSED(m_player);
         setWindowTitle(TR("win.fileinfo.title", "File Info") + " - " + QFileInfo(filePath).fileName());
         setMinimumSize(480, 440);
-        setStyleSheet("background-color: #2b2b3d; color: #00ff00;");
 
         QVBoxLayout *mainLayout = new QVBoxLayout(this);
 
@@ -143,22 +139,11 @@ public:
         mainLayout->addWidget(fileLabel);
 
         QTabWidget *tabs = new QTabWidget(this);
-        tabs->setStyleSheet(
-            "QTabWidget::pane { border: 1px solid #555; background: #1a1a2e; }"
-            "QTabBar::tab { background: #333; color: #00ff00; padding: 6px 12px; margin-right: 2px; }"
-            "QTabBar::tab:selected { background: #0000c6; font-weight: bold; }"
-        );
 
         // --- ID3 / Metadata tab (Winamp 2.x id3 editor fields) ---
         QWidget *metadataTab = new QWidget();
         QFormLayout *metaLayout = new QFormLayout(metadataTab);
         metaLayout->setLabelAlignment(Qt::AlignRight);
-
-        const QString editStyle =
-            "background-color: #000; color: #00ff00; border: 1px solid #555; padding: 4px;";
-        const QString comboStyle =
-            "background-color: #000; color: #00ff00; border: 1px solid #555; padding: 2px;"
-            "selection-background-color: #0000c6;";
 
         titleEdit = new QLineEdit(metadataTab);
         artistEdit = new QLineEdit(metadataTab);
@@ -176,13 +161,6 @@ public:
         commentEdit = new QTextEdit(metadataTab);
         commentEdit->setMaximumHeight(80);
 
-        titleEdit->setStyleSheet(editStyle);
-        artistEdit->setStyleSheet(editStyle);
-        albumEdit->setStyleSheet(editStyle);
-        yearEdit->setStyleSheet(editStyle);
-        trackEdit->setStyleSheet(editStyle);
-        genreCombo->setStyleSheet(comboStyle);
-        commentEdit->setStyleSheet(editStyle);
 
         // Winamp 2.x order: Title, Artist, Album, Year, Track #, Genre, Comment
         metaLayout->addRow("Title:", titleEdit);
@@ -194,7 +172,7 @@ public:
         metaLayout->addRow("Comment:", commentEdit);
 
         id3StatusLabel = new QLabel(metadataTab);
-        id3StatusLabel->setStyleSheet("color: #888; font-size: 9pt;");
+        id3StatusLabel->setObjectName("faded");
         metaLayout->addRow(QString(), id3StatusLabel);
 
         // TagLib is the source of truth (file on disk), matching classic in_mp3 File Info.
@@ -261,9 +239,6 @@ public:
         QPushButton *updateBtn = new QPushButton("Update", this);
         QPushButton *removeBtn = new QPushButton("Remove tag", this);
         QPushButton *cancelBtn = new QPushButton("Cancel", this);
-        updateBtn->setStyleSheet("background: #0000c6; color: #fff; padding: 6px 16px;");
-        removeBtn->setStyleSheet("background: #333; color: #00ff00; padding: 6px 16px;");
-        cancelBtn->setStyleSheet("background: #333; color: #00ff00; padding: 6px 16px;");
         updateBtn->setDefault(true);
 
         const bool writable = TagMetadata::canTagFile(filePath) && QFileInfo(filePath).isWritable();
@@ -291,6 +266,7 @@ public:
         btnLayout->addWidget(updateBtn);
         btnLayout->addWidget(cancelBtn);
         mainLayout->addLayout(btnLayout);
+        waApplyTheme(this, AppTheme::forSmallWindows());
     }
 
 signals:
@@ -718,13 +694,11 @@ class PlayLocationDialog : public QDialog {
 public:
     PlayLocationDialog(QWidget *parent = nullptr) : QDialog(parent) {
         setWindowTitle("Play Location");
-        setFixedSize(300, 120);
-        setStyleSheet("background-color: #2b2b3d; color: #00ff00;");
+        setMinimumWidth(420);
 
         QVBoxLayout *layout = new QVBoxLayout(this);
         QLabel *label = new QLabel("Enter a URL to play:", this);
         urlLineEdit = new QLineEdit(this);
-        urlLineEdit->setStyleSheet("background-color: #000; color: #00FF00; border: 1px solid #555;");
 
         QHBoxLayout *buttonLayout = new QHBoxLayout();
         QPushButton *okButton = new QPushButton("Open", this);
@@ -741,6 +715,7 @@ public:
         layout->addWidget(urlLineEdit);
         layout->addLayout(buttonLayout);
         setLayout(layout);
+        waApplyTheme(this, AppTheme::forSmallWindows());
     }
 
     QString getUrl() const {

@@ -117,6 +117,7 @@ class TestPlaylist : public QObject {
 private slots:
     void testInstallSkins();
     void testThemeColors();
+    void testClassicSkinColors();
     void initTestCase();
     void cleanupTestCase();
     
@@ -409,6 +410,41 @@ void TestPlaylist::testThemeColors() {
         QVERIFY(qAbs(theme.window.lightness() - theme.text.lightness()) > 128);
         QVERIFY(!waMenuStyle().contains('@'));
     }
+}
+
+// The small windows wear the classic skin: genex.bmp if it has one, else pledit.txt
+void TestPlaylist::testClassicSkinColors() {
+    QTemporaryDir skin;
+    QImage(275, 116, QImage::Format_RGB32).save(skin.filePath("MAIN.BMP"));
+    QFile list(skin.filePath("PLEDIT.TXT"));
+    QVERIFY(list.open(QIODevice::WriteOnly));
+    list.write("[Text]\nNormal=#FFB000\nCurrent=#FFFFFF\nNormalBG=#100800\nSelectedBG=#804000\n");
+    list.close();
+    const QString before = WinampBitmaps::instance().basePath;
+    const auto restore = qScopeGuard([&] {
+        g_modernSkinActive = false;
+        WinampBitmaps::instance().basePath = before;
+    });
+    WinampBitmaps::instance().basePath = skin.path();
+
+    AppTheme theme = AppTheme::forSmallWindows();
+    QVERIFY(theme.classic);
+    QCOMPARE(theme.base, QColor("#100800"));
+    QCOMPARE(theme.baseText, QColor("#ffb000"));
+    QCOMPARE(theme.accent, QColor("#804000"));
+
+    QImage genex(130, 75, QImage::Format_RGB32);
+    genex.fill(QColor("#c0c0c0"));
+    genex.setPixelColor(50, 0, QColor("#202020"));
+    genex.setPixelColor(56, 0, QColor("#c8c8c8")); // unreadable on the window
+    QVERIFY(genex.save(skin.filePath("GenEx.bmp")));
+    theme = AppTheme::forSmallWindows();
+    QCOMPARE(theme.window, QColor("#c0c0c0"));
+    QCOMPARE(theme.baseText, QColor("#202020"));
+    QCOMPARE(theme.text, QColor(Qt::black));
+
+    g_modernSkinActive = true;
+    QVERIFY(!AppTheme::forSmallWindows().classic);
 }
 
 // Regression test for the Preferences dialog controls that used to be cosmetic-only

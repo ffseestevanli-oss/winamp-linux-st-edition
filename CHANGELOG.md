@@ -32,12 +32,15 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 - Preferences and all menus use the colors and font of the KDE color scheme. On other desktops they have a dark or light Winamp look. **Preferences → General Preferences** can force one of these.
 - Preferences follows the page order of Winamp 5 on Windows, and its display shows the page name and the live spectrum.
+- File Info, Jump to File, Play Location and the playlist generator use the same colors with a modern skin. With a classic skin they use the skin's own, from its `genex.bmp` or `pledit.txt`. Preferences and the menus can do so too, with **Same as the classic skin**.
+- The window title and the taskbar show the song, as in "Artist - Title - Winamp SE".
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
 - The AppImage bundles Qt 6.9 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
 - The AppImage uses the desktop's own file dialog through the desktop portal.
 
 ### Fixed
 
+- A classic skin's playlist colors are no longer lost when the player restarts.
 - About half of Winamp 5's AVS presets crashed the engine. Beats changed by a preset now reach its other effects.
 - On KDE, the equalizer and playlist no longer disappear while the library or another program is active.
 - The equalizer and playlist stay open for the next start after quitting from the main window or the tray.

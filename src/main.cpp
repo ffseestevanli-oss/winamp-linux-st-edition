@@ -483,6 +483,7 @@ int main(int argc, char *argv[]) {
         app.processEvents();
     }
 
+    g_plColors = parsePleditTxt(WinampBitmaps::instance().basePath);
     WinampWindow w;
     // Out-of-process Python host: construction itself should not throw, but
     // keep a narrow guard so a future change cannot take down startup.

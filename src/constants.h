@@ -24,8 +24,10 @@
 // CMake project(VERSION) and WINAMP_VERSION_FULL must match this label.
 inline constexpr const char *kWinampVersion = "1.5.2";
 // Goes up by one with every AppImage that is handed out.
-inline constexpr const char *kEditionBuild = "9";
+inline constexpr const char *kEditionBuild = "10";
 inline constexpr const char *kWinampWindowTitle = "Winamp - Linux (Steventechno Edition)";
+// The short name after the song in the title bar and the taskbar.
+inline constexpr const char *kWinampShortTitle = "Winamp SE";
 
 // Shared open dialog. Video extensions play in the video window.
 inline constexpr const char *kAudioFileFilter =
