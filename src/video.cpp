@@ -341,8 +341,7 @@ void VideoWindow::mousePressEvent(QMouseEvent *event) {
             }
         }
         if (y < VideoBmpLayout::titleH || !contentRect().contains(event->pos())) {
-            isDragging = !waSystemMove(this);
-            dragStartPos = waMouseGlobalPos(event) - frameGeometry().topLeft();
+            isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
         }
         event->accept();
     }
@@ -368,8 +367,7 @@ void VideoWindow::mouseMoveEvent(QMouseEvent *event) {
         
         // Handle dragging
         if (isDragging) {
-            move(waMouseGlobalPos(event) - dragStartPos);
-            checkSnap();
+            dock->dragTo(waMouseGlobalPos(event));
             return;
         }
         
@@ -396,7 +394,7 @@ void VideoWindow::mouseReleaseEvent(QMouseEvent *event) {
             }
             heldControl = -1;
             if (isDragging)
-                checkSnap();
+                dock->endDrag();
             isDragging = false;
             isResizing = false;
             resizeEdge = NoEdge;
@@ -502,89 +500,6 @@ void VideoWindow::setStatusText(const QString &text) {
             return;
         statusText = text;
         update();
-    }
-
-void VideoWindow::checkSnap() {
-        if (!parentWidget())
-            return;
-        WinampWindow *mainWindow = static_cast<WinampWindow *>(parentWidget());
-        if (!waCanPositionWindows() || !g_snapWindowsEnabled) {
-            isSnappedToMain = false;
-            snapMode = 0;
-            return;
-        }
-        const int snapDist = g_snapDistance;
-        const QPoint mainPos = mainWindow->pos();
-        const QSize mainSize = mainWindow->size();
-        const QPoint myPos = pos();
-        const QSize mySize = size();
-        if (qAbs(myPos.x() - (mainPos.x() + mainSize.width())) <= snapDist &&
-            qAbs(myPos.y() - mainPos.y()) <= snapDist) {
-            move(mainPos.x() + mainSize.width(), mainPos.y());
-            snapMode = 1;
-            snapOffsetY = 0;
-            isSnappedToMain = true;
-            return;
-        }
-        if (qAbs(myPos.x() - (mainPos.x() + mainSize.width())) <= snapDist &&
-            myPos.y() + mySize.height() > mainPos.y() - snapDist &&
-            myPos.y() < mainPos.y() + mainSize.height() + snapDist) {
-            move(mainPos.x() + mainSize.width(), myPos.y());
-            snapMode = 1;
-            snapOffsetY = myPos.y() - mainPos.y();
-            isSnappedToMain = true;
-            return;
-        }
-        const int eqH = g_isModernSkin ? 113 : 116;
-        if (qAbs(myPos.x() - mainPos.x()) <= snapDist &&
-            qAbs(myPos.y() - (mainPos.y() + mainSize.height() + eqH)) <= snapDist) {
-            move(mainPos.x(), mainPos.y() + mainSize.height() + eqH);
-            snapMode = 2;
-            isSnappedToMain = true;
-            return;
-        }
-        if (qAbs(myPos.x() - mainPos.x()) <= snapDist &&
-            qAbs(myPos.y() - (mainPos.y() + mainSize.height())) <= snapDist) {
-            move(mainPos.x(), mainPos.y() + mainSize.height());
-            snapMode = 3;
-            isSnappedToMain = true;
-            return;
-        }
-        if (qAbs(myPos.x() + mySize.width() - mainPos.x()) <= snapDist &&
-            qAbs(myPos.y() - mainPos.y()) <= snapDist) {
-            move(mainPos.x() - mySize.width(), mainPos.y());
-            snapMode = 4;
-            isSnappedToMain = true;
-            return;
-        }
-        snapMode = 0;
-        snapOffsetY = 0;
-        isSnappedToMain = false;
-    }
-
-void VideoWindow::followMain() {
-        if (!parentWidget())
-            return;
-        WinampWindow *mainWindow = static_cast<WinampWindow *>(parentWidget());
-        if (!isVisible() || snapMode == 0 || !waCanPositionWindows())
-            return;
-        const QPoint mainPos = mainWindow->pos();
-        switch (snapMode) {
-        case 1:
-            move(mainPos.x() + mainWindow->width(), mainPos.y() + snapOffsetY);
-            break;
-        case 2:
-            move(mainPos.x(), mainPos.y() + mainWindow->height() + (g_isModernSkin ? 113 : 116));
-            break;
-        case 3:
-            move(mainPos.x(), mainPos.y() + mainWindow->height());
-            break;
-        case 4:
-            move(mainPos.x() - width(), mainPos.y());
-            break;
-        default:
-            break;
-        }
     }
 
 void VideoWindow::closeEvent(QCloseEvent *event) {

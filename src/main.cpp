@@ -238,13 +238,6 @@ int g_snapDistance = 25;
 // Main Winamp Window
 #include "winamp_window.h"
 
-// PlaylistWindow snap methods
-
-// EqualizerWindow snap methods
-
-
-
-
 // MPRIS2 out-of-line method implementations (need full WinampWindow definition)
 #if defined(QT_DBUS_LIB) && QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 void Mpris2PlayerAdaptor::Next() {

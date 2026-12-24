@@ -68,7 +68,6 @@ void WinampWindow::togglePanel(bool eq) {
     syncStandalonePanels();
     if (visible && eq && !eqWindow->isSnapped()) eqWindow->dockBelowMain();
     if (visible && !eq && !playlistWindow->isSnapped()) playlistWindow->dockRightOfMain();
-    reflowDockedWindows();
     update();
 }
 
@@ -88,7 +87,10 @@ void WinampWindow::toggleLibrary() {
         if (!modernSkin.layout.libraryTab.isEmpty()) showModernTab(modernSkin.layout.libraryTab);
         return;
     }
-    mediaLibraryWindow->setVisible(!mediaLibraryWindow->isVisible());
+    const bool open = !mediaLibraryWindow->isVisible();
+    if (open && !dock->hasPlace(mediaLibraryWindow))
+        dock->placeByStack(mediaLibraryWindow);
+    mediaLibraryWindow->setVisible(open);
 }
 
 void WinampWindow::showModernTab(const QString &tab) {
@@ -363,7 +365,6 @@ void WinampWindow::refreshModernLayout() {
     if (modernSkin.layout.resizable) {
         clearMask();
         arrangeModern();
-        reflowDockedWindows();
         return;
     }
     // Use the actual artwork to shape a non-rectangular player. Recompute
@@ -381,7 +382,6 @@ void WinampWindow::refreshModernLayout() {
     const auto mask = shape.mask();
     if (mask.isNull()) clearMask();
     else setMask(mask);
-    reflowDockedWindows();
     update();
 }
 

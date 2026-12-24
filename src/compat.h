@@ -340,6 +340,14 @@ static inline bool waCanPositionWindows() {
     return QGuiApplication::platformName() != QLatin1String("wayland");
 }
 
+// Flags for a panel that belongs to the main window: raised with it, and without
+// a taskbar entry of its own. The dialog type is for KWin, which hides "utility"
+// windows, Qt's type for Qt::Tool, whenever another window becomes active.
+static inline void waSetPanelFlags(QWidget *panel) {
+    panel->setAttribute(Qt::WA_X11NetWmWindowTypeDialog);
+    panel->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
+}
+
 // Stays-on-top without QWidget::setWindowFlags(), which destroys and recreates
 // the native window. A recreated window drops QVideoWidget's surface.
 static inline void waSetStayOnTop(QWidget *widget, bool on) {

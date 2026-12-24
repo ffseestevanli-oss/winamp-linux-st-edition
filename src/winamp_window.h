@@ -70,7 +70,7 @@ class WinampWindow : public QWidget {
     Q_OBJECT
     friend class TestPlayback;
 public:
-    WinampWindow(QWidget *parent = nullptr) : QWidget(parent), dragPosition(0,0), isDragging(false),
+    WinampWindow(QWidget *parent = nullptr) : QWidget(parent), isDragging(false),
                  volume(200), hoveredButton(-1), pressedButton(-1),
                  shuffleOn(false), repeatOn(false), eqBtnOn(false), plBtnOn(false),
                  repeatTrack(false), stopAfterCurrent(false),
@@ -180,10 +180,14 @@ public:
             handleGlobalHotkey(action);
         });
 
-        // Tray Exit, MPRIS Quit, and the terminal UI call QApplication::quit()
-        // without closing this window, so closeEvent never runs. aboutToQuit
-        // still fires while the windows are alive.
-        connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() { saveAllSettings(); });
+        // MPRIS Quit and the terminal UI call QApplication::quit() without closing
+        // this window first. aboutToQuit still fires while the windows are alive.
+        // After closeEvent it must not save again: quitting closes every panel,
+        // which would be stored as the user having closed them.
+        connect(qApp, &QCoreApplication::aboutToQuit, this, [this]() {
+            if (!savedOnClose)
+                saveAllSettings();
+        });
         
         // Create video window (hidden by default)
         videoWindow = new VideoWindow(this);
@@ -214,6 +218,17 @@ public:
                 &WinampWindow::playLibraryTracks);
         playlistWindow->setLibrary(mediaLibraryWindow->mediaIndex());
         
+        // Snapping, and moving attached panels together
+        dock = new PanelDock(this);
+        dock->addPanel(eqWindow, QStringLiteral("Equalizer"));
+        dock->addPanel(playlistWindow, QStringLiteral("Playlist"));
+        dock->addPanel(videoWindow, QStringLiteral("Video"));
+        dock->addPanel(mediaLibraryWindow, QStringLiteral("Library"));
+        eqWindow->setDock(dock);
+        playlistWindow->setDock(dock);
+        videoWindow->setDock(dock);
+        mediaLibraryWindow->setDock(dock);
+        
         // Hide EQ and playlist when video goes fullscreen (like Milkdrop)
         connect(videoWindow, &VideoWindow::fullscreenChanged, this, [this](bool fs) {
             if (fs) {
@@ -241,16 +256,6 @@ public:
         loadAllSettings();
     }
 
-    // Keep docked EQ / playlist glued to the main window (Winamp 2.x sticky stack).
-    void reflowDockedWindows() {
-        if (eqWindow && eqWindow->isVisible() && eqWindow->isSnapped())
-            eqWindow->followMain();
-        if (playlistWindow && playlistWindow->isVisible() && playlistWindow->isSnapped())
-            playlistWindow->followMain();
-        if (videoWindow && videoWindow->isVisible())
-            videoWindow->followMain();
-    }
-    
     ~WinampWindow() {
         // QMediaPlayer's destructor cancels a load that is still opening.
         // On Qt 6.8+ that cancel segfaults inside FFmpeg. Drop in-flight
@@ -287,6 +292,7 @@ public:
         player = nullptr;
         nextPlayer = nullptr;
         releasePanels();
+        delete dock;  // it watches the panels below
         delete playlistWindow;
         delete eqWindow;
         delete videoWindow;
@@ -704,14 +710,12 @@ public slots:
     void onToggleDoubleSize() {
         doubleSize = !doubleSize;
         applyWindowSize();
-        reflowDockedWindows();
         update();
     }
     
     void onToggleShadeMode() {
         shadeMode = !shadeMode;
         applyWindowSize();
-        reflowDockedWindows();
         update();
     }
 
@@ -774,6 +778,7 @@ public slots:
             inlineAvs.setEnabled(modernSkin.layout.hasAvs);
             inlineFirst = 0;
             inlinePlaying = -1;
+            dock->rememberPlaces();
             isModernSkin = true;
             playlistWindow->setPlaylistSkin(&modernSkin);
             refreshModernLayout();
@@ -784,7 +789,6 @@ public slots:
             playlistWindow->setPlaylistSkin(nullptr);
             modernSkin = ModernSkinEngine();
             clearMask();
-            syncStandalonePanels();
             WinampBitmaps::instance().loadAll(loadPath);
             g_plColors = parsePleditTxt(loadPath);
             
@@ -796,8 +800,9 @@ public slots:
                     WinampBitmaps::instance().loadMissing(d.absolutePath());
             }
             
-            // Restore classic fixed size
+            // Restore classic fixed size before the panels dock to it again
             applyWindowSize();
+            syncStandalonePanels();
         }
         
         // Force all windows to repaint
@@ -806,7 +811,6 @@ public slots:
         playlistWindow->update();
         modernPressed = modernHovered = -1;
         seekDragPos = -1;
-        reflowDockedWindows();
         eqWindow->update();
         if (mediaLibraryWindow)
             mediaLibraryWindow->refreshSkin();
@@ -1361,6 +1365,7 @@ protected:
                 wasVideoVisible = (videoWindow && videoWindow->isVisible());
                 wasMilkdropVisible = (milkdropWindow && milkdropWindow->isVisible());
                 wasMediaLibVisible = (mediaLibraryWindow && mediaLibraryWindow->isVisible());
+                dock->rememberPlaces();
                 if (playlistWindow) playlistWindow->hide();
                 if (eqWindow) eqWindow->hide();
                 if (videoWindow) videoWindow->hide();
@@ -2272,8 +2277,7 @@ protected:
             }
 
             // Drag window (titlebar or empty area)
-            isDragging = !waSystemMove(this);
-            dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+            isDragging = dock->beginDrag(this, waMouseGlobalPos(event));
             return;
         }
         
@@ -2374,8 +2378,7 @@ protected:
                     return;
                 }
             }
-            isDragging = !waSystemMove(this);
-            dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+            isDragging = dock->beginDrag(this, waMouseGlobalPos(event));
             return;
         }
         
@@ -2406,8 +2409,7 @@ protected:
             eqBtnOn = !eqBtnOn;
             if (eqBtnOn) {
                 eqWindow->show();
-                if (eqWindow->isSnapped()) eqWindow->followMain();
-                else eqWindow->dockBelowMain();
+                if (!eqWindow->isSnapped()) eqWindow->dockBelowMain();
             } else {
                 eqWindow->hide();
             }
@@ -2420,8 +2422,7 @@ protected:
             plBtnOn = !plBtnOn;
             if (plBtnOn) {
                 playlistWindow->show();
-                if (playlistWindow->isSnapped()) playlistWindow->followMain();
-                else playlistWindow->dockRightOfMain();
+                if (!playlistWindow->isSnapped()) playlistWindow->dockRightOfMain();
             } else {
                 playlistWindow->hide();
             }
@@ -2460,8 +2461,7 @@ protected:
 
         // EasyMove: anything that was not a control drags the window.
         if (easyMove && event->button() == Qt::LeftButton) {
-            isDragging = !waSystemMove(this);
-            dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+            isDragging = dock->beginDrag(this, waMouseGlobalPos(event));
             return;
         }
         
@@ -2492,8 +2492,7 @@ protected:
             }
             // Window drag
             if (isDragging) {
-                move(waMouseGlobalPos(event) - dragPosition);
-                reflowDockedWindows();
+                dock->dragTo(waMouseGlobalPos(event));
                 return;
             }
             // Hover tracking
@@ -2601,8 +2600,7 @@ protected:
         }
         
         if (isDragging) {
-            move(waMouseGlobalPos(event) - dragPosition);
-            reflowDockedWindows();
+            dock->dragTo(waMouseGlobalPos(event));
         }
     }
     
@@ -2615,11 +2613,7 @@ protected:
             }
             if (isDragging) {
                 isDragging = false;
-                // Re-attract children that were near snap edges after the drag
-                if (eqWindow) eqWindow->checkSnap();
-                if (playlistWindow) playlistWindow->checkSnap();
-                if (videoWindow) videoWindow->checkSnap();
-                reflowDockedWindows();
+                dock->endDrag();
             }
             if (modernPressed >= 0) {
                 const int index = modernPressed;
@@ -2665,20 +2659,13 @@ protected:
             update();
         }
         
-        const bool wasDragging = isDragging;
+        if (isDragging) dock->endDrag();
         isDraggingVolume = false;
         isDraggingBalance = false;
         isDraggingPos = false;
         commitSeekDrag();
         isDragging = false;
         update();   // clear pressed thumbs and the volume/balance readout
-        if (wasDragging) {
-            // After moving main, re-attach any child that is still near a snap edge
-            // and reflow already-docked ones so the stack stays flush.
-            if (eqWindow) eqWindow->checkSnap();
-            if (playlistWindow) playlistWindow->checkSnap();
-            reflowDockedWindows();
-        }
     }
     
     void openFile() {
@@ -3330,7 +3317,9 @@ public:
     }
 
     void closeEvent(QCloseEvent *event) override {
-        saveAllSettings();
+        if (!savedOnClose)
+            saveAllSettings();
+        savedOnClose = true;
         event->accept();
         QApplication::quit();
     }
@@ -3410,6 +3399,7 @@ public:
         playlistWindow->saveSettings(s);
         if (videoWindow)
             videoWindow->saveSettings(s);
+        dock->saveSettings(s);
         if (hotkeys)
             hotkeys->save(s);
 
@@ -3520,10 +3510,10 @@ public:
             playTrack(currentFile);
         }
         
-        // Classic layout: force-dock EQ under main, playlist to the right, and
-        // mark them snapped so followMain works when the main window is dragged.
+        // The default stack, unless the panels were attached some other way.
         eqWindow->dockBelowMain();
         playlistWindow->dockRightOfMain();
+        dock->loadSettings(s);
         
         update();
     }
@@ -3533,7 +3523,6 @@ public:
     void showPlayer() {
         show();
         syncStandalonePanels();
-        reflowDockedWindows();
     }
 
 private:
@@ -3578,7 +3567,6 @@ private:
     bool retiring = false;
     bool streamViaReplyActive = false;
     bool streamDirectFallbackTried = false;
-    QPoint dragPosition;
     bool isDragging;
     int volume;  // 0-255 like original
     int hoveredButton;
@@ -3877,6 +3865,8 @@ private:
     VideoWindow *videoWindow = nullptr;
     MilkdropWindow *milkdropWindow = nullptr;
     MediaLibraryWindow *mediaLibraryWindow = nullptr;
+    PanelDock *dock = nullptr;
+    bool savedOnClose = false;
     
     // Track child window visibility for minimize/restore grouping
     bool wasPlaylistVisible = false;
@@ -3981,7 +3971,7 @@ private:
         trayMenu->addSeparator();
         trayMenu->addAction("Open File...", this, [this]() { openFile(); });
         trayMenu->addSeparator();
-        trayMenu->addAction("Exit", qApp, &QApplication::quit);
+        trayMenu->addAction("Exit", this, &QWidget::close);
         
         trayIcon->setContextMenu(trayMenu);
         

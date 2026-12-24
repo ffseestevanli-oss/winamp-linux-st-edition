@@ -768,7 +768,7 @@ extern ModernSkinEngine *g_modernSkin;
 extern SkinPlaylistColors g_plColors;
 
 // Window-snapping preferences (Preferences > Setup > Snap windows together / distance).
-// Shared across equalizer.cpp and playlist.cpp, which each implement their own checkSnap().
+// Used by PanelDock.
 extern bool g_snapWindowsEnabled;
 extern int g_snapDistance;
 

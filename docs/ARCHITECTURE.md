@@ -44,12 +44,13 @@ flowchart TB
 | Playlist | `src/playlist.{h,cpp}` | Track list, sort, drop, async folder add. Local durations come from TagLib, one file per event-loop tick. Cue rows share one audio file and keep a start/end span |
 | Cue sheets | `src/cue_sheet.{h,cpp}` | `INDEX 01` mm:ss:ff (75 fps). UTF-8, or Latin-1 when the bytes are not UTF-8 |
 | Global hotkeys | `src/global_hotkeys.{h,cpp}` | Preferences bindings, off by default. Wayland portal when that interface answers; X11 grabs when built with xcb. Otherwise MPRIS |
-| Equalizer UI | `src/equalizer.{h,cpp}` | 10 bands + preamp UI, snap-to-main |
+| Equalizer UI | `src/equalizer.{h,cpp}` | 10 bands + preamp UI |
+| Panel docking | `src/panel_dock.{h,cpp}` | Snapping, and moving attached windows together |
 | EQ DSP | `src/eq_dsp.h` | EQ10 processing |
 | Plugins | `src/python_plugin.{h,cpp}` | Spawn host, dispatch RPC, restart backoff |
 | Tags | `src/tag_metadata.cpp` | TagLib read/write. `MPEG::File` is only for `.mp3`, `.mp2`, and `.mpa`. MP3 saves ID3v2.3 |
 | Preferences | `src/preferences.{h,cpp}` | Settings UI and plugin manager |
-| Video | `src/video.{h,cpp}` | Skinned `video.bmp` frame around `QVideoWidget`. Falls back to the default sheet, then `pledit.bmp`. Right-click menu, fullscreen, and snap |
+| Video | `src/video.{h,cpp}` | Skinned `video.bmp` frame around `QVideoWidget`. Falls back to the default sheet, then `pledit.bmp`. Right-click menu and fullscreen |
 | Visualization | `src/milkdrop.h` | projectM GL window |
 | Media library | `src/media_library.h`, `src/library_view.*`, `src/album_grid.*`, `src/cover_art.*`, `src/media_index.*` | Window frame, the views and shuffle buttons, album covers, and the scanner with its saved library |
 | MPRIS2 | `src/mpris2_adaptors.h` | D-Bus root and player adaptors |
@@ -81,7 +82,14 @@ The public API is in [PLUGIN_DEVELOPMENT.md](../PLUGIN_DEVELOPMENT.md).
 
 ## Window snapping
 
-Child windows snap within a pixel threshold of the main window edges on X11 and XWayland. A playlist beside the main window keeps its vertical offset. Dragging the main window repositions snapped children (`followMain` / `checkSnap`). Native Wayland (`QT_QPA_PLATFORM=wayland`) does not dock them, because `move()` is ignored there. Snap state is stored with window geometry in `winamp.conf`.
+`PanelDock` (`src/panel_dock.{h,cpp}`) handles the main, equalizer, playlist, video and library windows on X11 and XWayland. Panels snap to the edges of any other panel within a pixel threshold. Panels that touch are attached, directly or through others.
+
+- Dragging the main window moves everything attached to it. Dragging another panel by its titlebar takes that panel out.
+- A move the player did not make, such as Super+drag, moves everything attached to that panel. Most window managers report the move as it happens. Openbox reports it at the end, so the other panels follow on release.
+- Resizing a panel (shade, double size) keeps the panels on its right and bottom edges flush.
+- KWin keeps a window on the screen when the window itself asks to move. For positions past the screen edge the dock sends `_NET_MOVERESIZE_WINDOW` instead, so the group keeps its shape.
+
+Native Wayland (`QT_QPA_PLATFORM=wayland`) does not dock panels, because `move()` is ignored there. Panels that a skin shows inside the main window are left alone. Offsets from the main window are stored in the `Panels` group of `winamp.conf`.
 
 ## Playlist persistence
 
