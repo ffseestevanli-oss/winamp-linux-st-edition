@@ -77,7 +77,7 @@ public:
         setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
         setAttribute(Qt::WA_DeleteOnClose, false);  // Don't delete on close, just hide
         resize(620, 400);
-        setMinimumSize(480, 240);
+        setMinimumSize(560, 240);  // the bottom row needs this width
         
         index = new MediaIndex(MediaIndex::defaultCacheFile(), this);
         index->load();

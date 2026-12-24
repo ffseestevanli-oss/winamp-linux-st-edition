@@ -215,7 +215,8 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_rescan = new QPushButton("Rescan", this);
     m_rescan->setToolTip("Look for new and changed files. Shift+click reads every file again.");
     m_status = new QLabel(this);
-    m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    // In a narrow window the count gives way before the buttons do.
+    m_status->setMinimumWidth(1);
     for (QPushButton *button : findChildren<QPushButton *>())
         button->setFocusPolicy(Qt::NoFocus);
 
@@ -223,14 +224,13 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     top->addWidget(m_tabs, 1);
     top->addWidget(m_search);
     m_search->setFixedWidth(130);
-    auto *actions = new QHBoxLayout;
-    actions->addWidget(m_shuffleAll);
-    actions->addWidget(m_shuffle);
-    actions->addStretch(1);
-    actions->addWidget(m_play);
-    actions->addWidget(m_enqueue);
     auto *bottom = new QHBoxLayout;
-    bottom->addWidget(m_status, 1);
+    bottom->addWidget(m_status);
+    bottom->addWidget(m_shuffleAll);
+    bottom->addWidget(m_shuffle);
+    bottom->addStretch(1);
+    bottom->addWidget(m_play);
+    bottom->addWidget(m_enqueue);
     bottom->addWidget(folders);
     bottom->addWidget(m_rescan);
     auto *layout = new QVBoxLayout(this);
@@ -238,7 +238,6 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     layout->setSpacing(4);
     layout->addLayout(top);
     layout->addWidget(m_pages, 1);
-    layout->addLayout(actions);
     layout->addLayout(bottom);
 
     connect(m_tabs, &QTabBar::currentChanged, this, [this] { rebuild(); });
@@ -284,6 +283,10 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
 
     connect(m_index, &MediaIndex::tracksChanged, this, [this] { rebuild(); });
     connect(m_index, &MediaIndex::scanProgress, this, [this](int done, int total) {
+        // Keep the buttons still while the count grows.
+        const QString widest = QLocale().toString(total);
+        m_status->setMinimumWidth(qMin(width() / 4, m_status->fontMetrics().horizontalAdvance(
+            QStringLiteral("Scanning %1 of %1").arg(widest))));
         m_status->setText(QStringLiteral("Scanning %1 of %2")
                               .arg(QLocale().toString(done), QLocale().toString(total)));
     });
@@ -556,6 +559,7 @@ void LibraryView::updateStatus() {
         m_status->setText("Scanning...");
         return;
     }
+    m_status->setMinimumWidth(1);
     const int total = m_index->tracks().size();
     if (m_index->folders().isEmpty())
         m_status->setText("Choose a music folder to start");
