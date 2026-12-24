@@ -415,6 +415,21 @@ private slots:
         QVERIFY(w.eqWindow->isSnapped() && w.playlistWindow->isSnapped());
     }
 
+    void testPanelsDockAfterStartingInASingleWindowSkin() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        const QString party = QFINDTESTDATA("../skins/Steventechno-Party");
+        QVERIFY(!classic.isEmpty() && !party.isEmpty());
+        WinampWindow w;
+        w.onSkinChanged(party);
+        w.eqBtnOn = w.plBtnOn = true;
+        w.showPlayer();
+        w.move(w.pos() + QPoint(40, 30));
+
+        w.onSkinChanged(classic);
+        QCOMPARE(w.eqWindow->pos(), w.pos() + QPoint(0, 116));
+        QCOMPARE(w.playlistWindow->pos(), w.pos() + QPoint(275, 0));
+    }
+
     void testLibraryReopensIfItWasOpen() {
         const QString config = configPath();
         const QByteArray before = [&] { QFile f(config); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
@@ -442,6 +457,128 @@ private slots:
         delete unused;
         QVERIFY(!waSourceGate().requests.contains(unused));
         QVERIFY(!waSourceGate().hooked.contains(unused));
+    }
+
+    void testOpenedSongShowsItsFolder() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("album/more"));
+        const auto path = [&dir](const QString &name) { return dir.filePath(name); };
+        for (const char *name : {"album/10.wav", "album/2.wav", "album/1.wav", "album/more/deep.wav",
+                                 "mine a.wav", "mine b.wav"})
+            writeSilence(path(name), 16);
+        QFile note(path("album/note.txt"));
+        QVERIFY(note.open(QIODevice::WriteOnly));
+        WinampWindow w;
+        w.shuffleOn = w.repeatOn = false;
+        PlaylistWindow *list = w.playlistWindow;
+        list->clearPlaylist();
+        const QStringList mine{path("mine a.wav"), path("mine b.wav")};
+        for (const QString &file : mine) list->addTrack(file);
+
+        const auto open = [&w](const QStringList &files) {
+            w.openFiles(OpenRequest::fromArguments(files));
+        };
+        open({path("album/2.wav")});
+        QCOMPARE(w.currentFile, path("album/2.wav")); // plays before the folder is read
+        const QStringList album{path("album/1.wav"), path("album/2.wav"), path("album/10.wav")};
+        QTRY_COMPARE(list->allTracks(), album);
+        QCOMPARE(list->currentTrackIndex(), 1);
+        QCOMPARE(list->playingTrackIndex(), 1);
+        QCOMPARE(w.successorIndex(), 2);
+        QTRY_VERIFY(list->durationAt(2) > 0);
+
+        // A second song does not replace the list that is being kept.
+        open({path("album/more/deep.wav")});
+        QTest::qWait(300);
+        QCOMPARE(list->allTracks(), QStringList{path("album/more/deep.wav")});
+        open({path("album/10.wav"), path("album/1.wav")}); // several play by themselves
+        QTest::qWait(300);
+        QCOMPARE(list->allTracks(), (QStringList{path("album/10.wav"), path("album/1.wav")}));
+        QCOMPARE(w.currentFile, path("album/10.wav"));
+        open({"--enqueue", path("album/2.wav")});
+        QCOMPARE(list->trackCount(), 3);
+        QCOMPARE(w.currentFile, path("album/10.wav"));
+
+        QVERIFY(list->hasPreviousPlaylist());
+        list->restorePreviousPlaylist();
+        QCOMPARE(list->allTracks(), mine);
+        QCOMPARE(w.currentFile, path("album/10.wav")); // still playing
+        QVERIFY(!list->hasPreviousPlaylist());
+    }
+
+    void testSecondInstanceHandsOver() {
+        QTemporaryDir dir;
+        const QString socket = dir.filePath("socket");
+        auto first = std::make_unique<SingleInstance>(socket);
+        QVERIFY(!first->handOver({}));
+        const auto startAnother = [&socket](const QStringList &files, std::atomic<int> *took) {
+            return QThread::create([=] {
+                OpenRequest request;
+                request.files = files;
+                *took = SingleInstance(socket).handOver(request, 1000);
+            });
+        };
+        // One arrives before the window is there, one after.
+        QVector<OpenRequest> got;
+        std::atomic<int> took{-1};
+        QThread *early = startAnother({"/a.mp3"}, &took);
+        early->start();
+        QTRY_COMPARE(took.load(), 1);
+        first->setHandler([&got](const OpenRequest &request) { got.append(request); });
+        QCOMPARE(got.size(), 1);
+        took = -1;
+        QThread *late = startAnother({"/b.mp3", "/c.mp3"}, &took);
+        late->start();
+        QTRY_COMPARE(took.load(), 1);
+        QTRY_COMPARE(got.size(), 2);
+        QCOMPARE(got[1].files, (QStringList{"/b.mp3", "/c.mp3"}));
+        early->wait(); late->wait();
+        delete early; delete late;
+
+        // When the first is gone, the next one opens its own window.
+        first.reset();
+        QVERIFY(!SingleInstance(socket).handOver({}, 1000));
+    }
+
+    void testRegisterFileTypes() {
+        const QByteArray home = qgetenv("XDG_DATA_HOME");
+        QTemporaryDir dir;
+        qputenv("XDG_DATA_HOME", dir.path().toLocal8Bit());
+        qputenv("APPIMAGE", "/home/me/My Apps/Winamp $1 100%.AppImage");
+        QVERIFY(QDir(dir.path()).mkpath("applications"));
+        PreferencesDialog prefs(nullptr);
+        QPushButton *button = nullptr;
+        for (auto *candidate : prefs.findChildren<QPushButton *>())
+            if (candidate->text() == "Register File Types") button = candidate;
+        QVERIFY(button);
+        QTimer::singleShot(200, this, [] {
+            if (auto *box = QApplication::activeModalWidget()) box->close();
+        });
+        button->click();
+        qunsetenv("APPIMAGE");
+        home.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", home);
+        QFile file(dir.filePath("applications/winamp.desktop"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QByteArray text = file.readAll();
+        QVERIFY2(text.contains("Exec=\"/home/me/My Apps/Winamp \\\\$1 100%%.AppImage\" %F\n"), text.constData());
+    }
+
+    void testWindowTitle() {
+        QTemporaryDir dir;
+        const QString song = dir.filePath("Some Song.wav");
+        writeSilence(song, 16);
+        WinampWindow w;
+        QCOMPARE(w.windowTitle(), QString("Winamp SE"));
+        w.playFile(song);
+        QTRY_COMPARE_WITH_TIMEOUT(w.windowTitle(), QString("Some Song - Winamp SE"), 5000);
+        w.metaTitle = "Artist - Title";
+        w.updateTrayTooltip();
+        QTRY_COMPARE(w.windowTitle(), QString("Artist - Title - Winamp SE"));
+        w.player->pause();
+        QTest::qWait(300);
+        QCOMPARE(w.windowTitle(), QString("Artist - Title - Winamp SE"));
+        w.stopPlayback();
+        QTRY_COMPARE(w.windowTitle(), QString("Winamp SE"));
     }
 
     void testAvsWindowStopsEngine() {

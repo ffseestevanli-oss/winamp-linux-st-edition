@@ -225,6 +225,7 @@ QWidget *PreferencesDialog::createGeneralPage() {
         lookRow->addWidget(new QLabel("Colors of this window and the menus:"));
         QComboBox *lookCombo = new QComboBox(page);
         lookCombo->addItem("Same as the desktop", "system");
+        lookCombo->addItem("Same as the classic skin", "skin");
         lookCombo->addItem("Winamp dark", "dark");
         lookCombo->addItem("Winamp light", "light");
         lookCombo->setCurrentIndex(qMax(0, lookCombo->findData(
@@ -285,13 +286,19 @@ QWidget *PreferencesDialog::createFileTypesPage() {
             // Create .desktop file for Winamp
             QString desktopPath = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation) + "/winamp.desktop";
             QFile file(desktopPath);
+            // An AppImage is not on the PATH, so name the file itself.
+            QString program = qEnvironmentVariable("APPIMAGE", "winamp");
+            program.replace("\\", "\\\\\\\\");
+            for (const char *special : {"\"", "`", "$"})
+                program.replace(special, QString("\\\\") + special);
+            program.replace("%", "%%");
             if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
                 QTextStream out(&file);
                 out << "[Desktop Entry]\n"
                     << "Type=Application\n"
                     << "Name=Winamp - Linux (Steventechno Edition)\n"
                     << "Comment=Winamp Media Player for Linux\n"
-                    << "Exec=winamp %F\n"
+                    << "Exec=\"" << program << "\" %F\n"
                     << "MimeType=audio/mpeg;audio/x-wav;audio/flac;audio/ogg;audio/aac;audio/mp4;\n"
                     << "Categories=AudioVideo;Audio;Player;\n"
                     << "Terminal=false\n";
@@ -467,7 +474,10 @@ QString PreferencesDialog::savedSkin() const {
 // filled again from what it saved.
 void PreferencesDialog::chooseSkin(const QString &path) {
         emit skinChanged(path);
-        QTimer::singleShot(0, this, [this] { populateSkins(); });
+        QTimer::singleShot(0, this, [this] {
+            waApplyTheme(this);
+            populateSkins();
+        });
     }
 
 static QPixmap loadIgnoringCase(const QStringList &dirs, const QString &name) {

@@ -38,6 +38,7 @@ Q_DECLARE_METATYPE(LibraryTrack)
 
 struct MediaScanOptions {
     bool includeVideo = false;
+    bool subfolders = true;
     // Set from another thread to stop early. The result is then incomplete.
     const std::atomic<bool> *cancelled = nullptr;
     // Called from the scanning threads, about once for every 1% of the files.

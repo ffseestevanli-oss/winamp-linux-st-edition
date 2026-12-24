@@ -68,7 +68,7 @@ Written/read outside the grouped window sections:
 |-----|------|-------------|
 | `skin` | string | Last selected skin: a directory, or a `.wsz` / `.zip` / `.wal` file. Restored at startup. If the path is missing, the default skin is used |
 | `language` | string | Language code (default `en`); UI language packs under `lang/` |
-| `look` | string | Colors of Preferences and the menus: `system` (default), `dark` or `light` |
+| `look` | string | Colors of Preferences and the menus: `system` (default), `skin` (the classic skin in use), `dark` or `light` |
 
 ---
 

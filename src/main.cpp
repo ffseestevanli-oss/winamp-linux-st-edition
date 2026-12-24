@@ -374,6 +374,13 @@ int main(int argc, char *argv[]) {
     app.setOrganizationName("Nullsoft");
     app.setDesktopFileName("winamp.desktop");
 
+    // Files opened while Winamp runs belong in that window. The terminal
+    // interface is always a player of its own.
+    const OpenRequest request = OpenRequest::fromArguments(app.arguments().mid(1));
+    SingleInstance instance;
+    if (!tuiMode && instance.handOver(request))
+        return 0;
+
     // Load the Winamp icon from the source resource directory
     QString appDir = QCoreApplication::applicationDirPath();
     QIcon appIcon;
@@ -483,6 +490,7 @@ int main(int argc, char *argv[]) {
         app.processEvents();
     }
 
+    g_plColors = parsePleditTxt(WinampBitmaps::instance().basePath);
     WinampWindow w;
     // Out-of-process Python host: construction itself should not throw, but
     // keep a narrow guard so a future change cannot take down startup.
@@ -501,71 +509,9 @@ int main(int argc, char *argv[]) {
         w.setActiveSkinPath(skinPath);
     }
     
-    // Process command-line arguments (matches Windows cmdline.cpp)
-    // Supported: file paths to play, directories to scan, -play, -pause, -stop, -enqueue
-    QStringList filesToPlay;
-    QStringList dirsToPlay;
-    bool enqueueMode = false;
-    for (int i = 1; i < argc; i++) {
-        QString arg = QString::fromLocal8Bit(argv[i]);
-        if (arg == "-enqueue" || arg == "--enqueue") {
-            enqueueMode = true;
-        } else if (arg == "-play" || arg == "--play") {
-            // Will auto-play after adding files
-        } else if (arg == "-pause" || arg == "--pause") {
-            QTimer::singleShot(100, &w, [&w]() {
-                if (w.getPlayer()->playbackState() == QMediaPlayer::PlayingState)
-                    w.getPlayer()->pause();
-            });
-        } else if (arg == "-stop" || arg == "--stop") {
-            QTimer::singleShot(100, &w, [&w]() { w.stopPlayback(); });
-        } else if (arg.startsWith("-")) {
-            // Unknown flag — ignore
-        } else {
-            const QUrl url(arg);
-            if (!url.scheme().isEmpty() && isRemoteMediaLocation(arg)) {
-                filesToPlay << arg;
-                continue;
-            }
-            QFileInfo fi(url.isLocalFile() ? url.toLocalFile() : arg);
-            if (fi.isDir()) {
-                dirsToPlay << fi.absoluteFilePath();
-            } else if (fi.exists()) {
-                filesToPlay << fi.absoluteFilePath();
-            }
-        }
-    }
-    
-    // Add CLI files to playlist and optionally play
-    PlaylistWindow *pl = w.getPlaylistWindow();
-    if (pl) {
-        // Enqueue directories asynchronously
-        for (const QString &dir : dirsToPlay) {
-            pl->addFolderAsync(dir, !enqueueMode && filesToPlay.isEmpty() && (dir == dirsToPlay.first()));
-        }
-        
-        const int first = pl->trackCount();
-        for (const QString &f : filesToPlay) {
-            if (!isRemoteMediaLocation(f)) {
-                if (isPlaylistPath(f)) {
-                    pl->loadPlaylistFile(f, false);
-                    continue;
-                }
-                const QString cue = isCuePath(f) ? f : matchingCueForAudio(f);
-                if (!cue.isEmpty()) {
-                    CueSheet sheet;
-                    if (loadCueSheetFile(cue, &sheet) && pl->addCueTracks(sheet) > 0) continue;
-                    if (isCuePath(f)) continue;
-                }
-            }
-            pl->addTrack(f);
-        }
-        if (!enqueueMode && pl->trackCount() > first) {
-            pl->setCurrentTrackIndex(first);
-            w.playTrack(pl->trackAt(first));
-        }
-    }
-    
+    w.openFiles(request);
+    instance.setHandler([&w](const OpenRequest &later) { w.openFromOtherInstance(later); });
+
     if (splash) {
         QTimer::singleShot(1500, splash, [splash]() {
             splash->close();

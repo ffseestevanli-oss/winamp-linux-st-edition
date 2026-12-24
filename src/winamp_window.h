@@ -44,6 +44,7 @@
 #include "modern_skin.h"
 #include "window_blur.h"
 #include "avs.h"
+#include "open_request.h"
 #include "playlist.h"
 #include "cue_sheet.h"
 #include "disc.h"
@@ -88,7 +89,7 @@ public:
 #endif
                  {
         setFixedSize(275, 116);
-        setWindowTitle(QString::fromUtf8(kWinampWindowTitle));
+        setWindowTitle(QString::fromUtf8(kWinampShortTitle));
         setWindowFlags(Qt::FramelessWindowHint);
         setWindowIcon(QApplication::windowIcon().isNull() ? createFallbackAppIcon() : QApplication::windowIcon());
         // A skin may let the blurred desktop shine through. Everything else
@@ -156,6 +157,10 @@ public:
         dbus.registerService("org.mpris.MediaPlayer2.winamp");
 #endif
         
+        titleTimer.setSingleShot(true);
+        titleTimer.setInterval(150);
+        connect(&titleTimer, &QTimer::timeout, this, &WinampWindow::updateWindowTitle);
+
         // Update timer (50ms = 20fps like original)
         timer = new QTimer(this);
         connect(timer, &QTimer::timeout, this, &WinampWindow::updateDisplay);
@@ -789,12 +794,12 @@ public slots:
             inlineFirst = 0;
             inlinePlaying = -1;
             dock->rememberPlaces();
-            isModernSkin = true;
+            isModernSkin = g_modernSkinActive = true;
             updateAvs();
             playlistWindow->setPlaylistSkin(&modernSkin);
             refreshModernLayout();
         } else {
-            isModernSkin = false;
+            isModernSkin = g_modernSkinActive = false;
             releasePanels();
             playlistWindow->setPlaylistSkin(nullptr);
             modernSkin = ModernSkinEngine();
@@ -813,6 +818,9 @@ public slots:
             
             // Restore classic fixed size before the panels dock to it again
             applyWindowSize();
+            // Panels lined up at startup were left behind if the player has moved since
+            if (!dock->hasPlace(eqWindow)) eqWindow->dockBelowMain();
+            if (!dock->hasPlace(playlistWindow)) playlistWindow->dockRightOfMain();
             syncStandalonePanels();
         }
         
@@ -1853,15 +1861,15 @@ protected:
                 eggStat = 1;
                 setWindowTitle("Winamp - \"It really whips the llama's ass!\"");
                 QTimer::singleShot(3000, this, [this]() { 
-                    setWindowTitle(QString::fromUtf8(kWinampWindowTitle)); 
                     eggStat = 0;
+                    updateWindowTitle();
                 });
             } else if (QString(eggStr).endsWith(egg2)) {
                 eggStat = 2;
                 setWindowTitle("Winamp - by Justin Frankel & the Nullsoft crew");
                 QTimer::singleShot(3000, this, [this]() { 
-                    setWindowTitle(QString::fromUtf8(kWinampWindowTitle)); 
                     eggStat = 0;
+                    updateWindowTitle();
                 });
             }
         }
@@ -2809,6 +2817,7 @@ protected:
         if (!p)
             return;
         connect(p, &QMediaPlayer::playbackStateChanged, this, [this, p]() {
+            titleTimer.start();
             // The idle gapless player can stop while the active one is playing.
             if (p != player || p->playbackState() == QMediaPlayer::PlayingState) return;
             if (crossfadeActive && p->playbackState() == QMediaPlayer::PausedState && nextPlayer)
@@ -3067,6 +3076,80 @@ protected:
     void preloadNextTrack() {
         if (retiring || !nextPlayer) return;
         waSetSource(nextPlayer, successorSource(successorIndex()));
+    }
+
+public:
+    // The rows around the playing song changed.
+    void playlistChanged() {
+        if (player && player->playbackState() != QMediaPlayer::StoppedState && !crossfadeActive)
+            preloadNextTrack();
+        update();
+    }
+
+    // Files from the command line or a file manager. One song brings the rest
+    // of its folder; several files are played by themselves.
+    void openFiles(const OpenRequest &request) {
+        if (retiring) return;
+        const QStringList &files = request.files;
+        if (request.hasMedia() && !request.enqueue) {
+            const QString only = files.size() == 1 && request.folders.isEmpty() ? files.first() : QString();
+            const bool song = !only.isEmpty() && !isRemoteMediaLocation(only) && !isPlaylistPath(only) &&
+                              !isCuePath(only) && matchingCueForAudio(only).isEmpty();
+            if (song) {
+                playlistWindow->showFolderOf(only);
+                playTrack(only);
+            } else {
+                playlistWindow->clearForOpenedFiles();
+                addOpenedFiles(request);
+                if (playlistWindow->trackCount() > 0) {
+                    playlistWindow->setCurrentTrackIndex(0);
+                    playTrack(playlistWindow->trackAt(0));
+                } else if (request.folders.isEmpty()) {
+                    playlistWindow->restorePreviousPlaylist(); // nothing in them could be played
+                }
+            }
+        } else if (request.hasMedia()) {
+            addOpenedFiles(request);
+            playlistChanged();
+        }
+        if (request.pause)
+            QTimer::singleShot(100, this, [this] {
+                if (player->playbackState() == QMediaPlayer::PlayingState) player->pause();
+            });
+        if (request.stop)
+            QTimer::singleShot(100, this, [this] { stopPlayback(); });
+    }
+
+    // Another Winamp was started and left its request here.
+    void openFromOtherInstance(const OpenRequest &request) {
+        openFiles(request);
+        if (request.enqueue || request.pause || request.stop) return;
+        if (!isVisible()) showPlayer();
+        if (isMinimized()) showNormal();
+        raise();
+        activateWindow();
+    }
+
+private:
+    void addOpenedFiles(const OpenRequest &request) {
+        for (const QString &folder : request.folders)
+            playlistWindow->addFolderAsync(folder, !request.enqueue && request.files.isEmpty() &&
+                                                       folder == request.folders.first());
+        for (const QString &file : request.files) {
+            if (!isRemoteMediaLocation(file)) {
+                if (isPlaylistPath(file)) {
+                    playlistWindow->loadPlaylistFile(file, false);
+                    continue;
+                }
+                const QString cue = isCuePath(file) ? file : matchingCueForAudio(file);
+                if (!cue.isEmpty()) {
+                    CueSheet sheet;
+                    if (loadCueSheetFile(cue, &sheet) && playlistWindow->addCueTracks(sheet) > 0) continue;
+                    if (isCuePath(file)) continue;
+                }
+            }
+            playlistWindow->addTrack(file);
+        }
     }
 
 public:
@@ -3936,6 +4019,7 @@ private:
     // Easter egg state
     char eggStr[9];
     int eggStat;
+    QTimer titleTimer; // waits a moment, so the title does not blink between songs
     
     // System tray icon (matches Windows SYSTRAY.cpp)
     QSystemTrayIcon *trayIcon = nullptr;
@@ -4214,7 +4298,17 @@ private:
         }
     }
 
+    // "Artist - Title - Winamp SE" while a song is playing or paused.
+    void updateWindowTitle() {
+        if (eggStat) return;
+        const QString name = QString::fromUtf8(kWinampShortTitle);
+        const QString song = player && player->playbackState() != QMediaPlayer::StoppedState
+            ? tuiDisplayTitle().simplified() : QString();
+        setWindowTitle(song.isEmpty() ? name : song + " - " + name);
+    }
+
     void updateTrayTooltip() {
+        titleTimer.start();
         if (!trayIcon) return;
         QString tip = "Winamp";
         if (!metaTitle.isEmpty()) {
