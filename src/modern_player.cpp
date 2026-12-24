@@ -161,7 +161,7 @@ void WinampWindow::arrangeModern() {
                      part("text.selected", Qt::white).name());
         else if (layout.colors.contains("library.button.flat"))
             style += QString(
-                "QPushButton, QTabBar::tab, QTabBar QToolButton {border:none; padding:4px 7px; background:%1;}"
+                "QPushButton, QTabBar::tab, QTabBar QToolButton {border:none; padding:4px 6px; background:%1;}"
                 "QPushButton:hover, QTabBar::tab:hover {background:%2;}"
                 "QTabBar::tab:selected, #allAlbums:checked, QPushButton:pressed {background:%3; color:%4;}"
                 "QPushButton:disabled {background:%5;}")
