@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""Draw the artwork of the Steventechno Bento skin.
+"""Draw the artwork of the Steventechno Glossy Retro and Steventechno Party skins.
 
-Usage: tools/make_bento_skin.py [output folder]
+Usage: tools/make_bento_skin.py
 Needs Pillow. Everything is original; nothing is copied from Winamp's Bento.
-Change the colors below and run it again to restyle the skin. The matching
-text and list colors are in skins/Steventechno-Bento/skin.xml.
+Change the colors below and run it again to restyle the skins. The matching
+text and list colors are in the skin.xml of each skin.
 """
 import math
-import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-SKIN = ROOT / "skins" / "Steventechno-Bento"
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else SKIN / "images"
-FONT = SKIN / "fonts" / "SteventechnoDisplay-Bold.ttf"
+OUT = ROOT  # set for each skin in main()
+FONT = ROOT / "skins" / "Steventechno-Party" / "fonts" / "SteventechnoDisplay-Bold.ttf"
 S = 4  # drawn larger, then scaled down for smooth edges
 
 PINK = (255, 77, 148)
@@ -100,8 +98,40 @@ def plate(w, h, state, radius, tint=MAGENTA):
     return img
 
 
-def caption_button(name, w, h, left_cut=0, right_cut=0):
-    """Minimize, maximize and close hang from the title bar in one strip."""
+def flat_caption_button(name, w, h, left_cut=0, right_cut=0):
+    """Minimize, maximize and close as one flat strip (Party)."""
+    for state in ("normal", "hover", "down"):
+        shape = [(0, 0), (w, 0), (w, h - right_cut), (w - right_cut, h), (left_cut, h), (0, h - left_cut)]
+        if name == "close":
+            face = {"normal": RED, "hover": (255, 104, 130), "down": (190, 30, 62)}[state]
+            img = canvas(w, h)
+            ImageDraw.Draw(img).polygon([(x * S, y * S) for x, y in shape], fill=face + (255,))
+        else:
+            face = {"normal": (50, 18, 46, 215), "hover": (150, 40, 122, 235), "down": (24, 10, 26, 235)}[state]
+            img = canvas(w, h)
+            d = ImageDraw.Draw(img)
+            points = [(x * S, y * S) for x, y in shape]
+            d.polygon(points, fill=face)
+            d.line([(min(max(x, .5), w - .5) * S, min(max(y, .5), h - .5) * S) for x, y in shape + shape[:1]],
+                   fill=(42, 36, 56, 255) if state == "normal" else MAGENTA + (255,), width=S)
+        d = ImageDraw.Draw(img)
+        cx, cy = w / 2, h / 2
+        white = (255, 255, 255, 255)
+        soft = (208, 200, 222, 255) if state == "normal" else white
+        if name == "close":
+            line(d, cx, cy, [(-4.5, -4.5), (4.5, 4.5)], white, 2)
+            line(d, cx, cy, [(-4.5, 4.5), (4.5, -4.5)], white, 2)
+        elif name == "maximize":
+            x, y = round(cx) - 5, round(cy) - 5
+            d.rectangle((x * S, y * S, (x + 11) * S - 1, (y + 10) * S - 1), outline=soft, width=S)
+            d.rectangle((x * S, y * S, (x + 11) * S - 1, (y + 2) * S - 1), fill=soft)
+        else:
+            x, y = round(cx) - 5, round(cy) + 3
+            d.rectangle((x * S, y * S, (x + 10) * S - 1, (y + 2) * S - 1), fill=soft)
+        save(img, f"{name}-{state}")
+
+def glossy_caption_button(name, w, h, left_cut=0, right_cut=0):
+    """Minimize, maximize and close as one strip of glass (Glossy Retro)."""
     for state in ("normal", "hover", "down"):
         img = canvas(w, h)
         shape = [(0, 0), (w, 0), (w, h - right_cut), (w - right_cut, h), (left_cut, h), (0, h - left_cut)]
@@ -275,8 +305,7 @@ def no_cover():
     save(img, "no-cover")
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+def draw(caption_button):
     # The row of player buttons glows in rainbow order.
     icon_button("prev", 38, 30, tint=RAINBOW[0])
     icon_button("play", 46, 30, tint=RAINBOW[1])
@@ -310,6 +339,15 @@ def main():
     thumb("eq-thumb", 18, 12)
     tracks()
     no_cover()
+
+
+def main():
+    global OUT
+    for skin, caption_button in (("Steventechno-Glossy-Retro", glossy_caption_button),
+                                 ("Steventechno-Party", flat_caption_button)):
+        OUT = ROOT / "skins" / skin / "images"
+        OUT.mkdir(parents=True, exist_ok=True)
+        draw(caption_button)
 
 
 if __name__ == "__main__":

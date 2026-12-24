@@ -46,10 +46,14 @@ public:
         layout.arrange(size, [this](const QString &key) { return getBitmap(key); });
     }
 
+    // While this is on, a color "x" is taken from "glass.x" if the skin has one.
+    bool glass = false;
+
     // "r,g,b" with an optional alpha, "#rrggbb", or the id of a <color>.
     QColor color(const QString &value, const QColor &fallback = Qt::white) const {
         // A color can name another one.
         QString text = value;
+        if (glass && layout.colors.contains("glass." + text.toLower())) text = "glass." + text;
         for (int hops = 0; hops < 4 && layout.colors.contains(text.toLower()); ++hops)
             text = layout.colors.value(text.toLower());
         const auto parts = text.split(',');

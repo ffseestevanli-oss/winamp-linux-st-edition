@@ -101,6 +101,7 @@ jobs:
             build-essential \
             pkg-config \
             qt6-base-dev \
+            libwayland-dev \
             qt6-multimedia-dev \
             libqt6opengl6-dev \
             libgl1-mesa-dev \
@@ -127,6 +128,7 @@ jobs:
             gcc-c++ \
             pkgconf-pkg-config \
             qt6-qtbase-devel \
+            wayland-devel \
             qt6-qtmultimedia-devel \
             mesa-libGL-devel \
             libprojectM-devel \
@@ -149,6 +151,7 @@ jobs:
             gcc-c++ \
             pkgconf \
             qt6-base-devel \
+            wayland-devel \
             qt6-multimedia-devel \
             qt6-multimediawidgets-devel \
             qt6-widgets-devel \

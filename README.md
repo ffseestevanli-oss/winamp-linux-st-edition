@@ -103,7 +103,17 @@ The XML renderer supports main layouts, groups, bitmap controls, text, spectrum 
 
 ### Bento
 
-**Steventechno Bento** ships with the player in the "DD Party" style, with rainbow edges, magenta accents and glass buttons: one resizable window with the library, playlist, equalizer, visualizer and cover art. Pick it under **Preferences → Skins → Modern Skins**. Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws its artwork.
+Two skins ship with the player, both in the "DD Party" style with rainbow edges and magenta accents. **Steventechno Glossy Retro** has solid panels and glossy title buttons. **Steventechno Party** has frosted glass and flat title buttons. Each is one resizable window with the library, playlist, equalizer, visualizer and cover art. Pick one under **Preferences → Skins → Modern Skins**. Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws their artwork.
+
+The frosted glass shows the desktop blurred behind the window, and the desktop has to do the blurring:
+
+| Desktop | Frosted glass |
+| --- | --- |
+| KDE Plasma, X11 or Wayland | Yes, with **System Settings → Desktop Effects → Blur** on |
+| GNOME 51 and newer, Hyprland, niri 26.04, COSMIC (Wayland) | Yes, through `ext-background-effect-v1` |
+| Anything else | No. The skin draws solid panels instead |
+
+**Options → Frosted glass** in the main menu turns it off. Building with Wayland blur needs `wayland-client`, `wayland-scanner` and Qt 6.9 or newer (`libwayland-dev` on Debian and Ubuntu, `wayland-devel` on Fedora).
 
 Winamp's own **Bento** and **Big Bento** work too, but belong to Winamp and are not included. Copy them from any Winamp 5.5+ installer:
 

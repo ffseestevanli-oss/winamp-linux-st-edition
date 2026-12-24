@@ -671,6 +671,9 @@ static inline QString builtinSkinDir(const QString &name) {
 static inline QString resolveSkinForLoad(const QString &savedPath) {
     if (savedPath.isEmpty())
         return QString();
+    // Steventechno Glossy Retro was called Steventechno Bento up to build 3.
+    if (savedPath == QLatin1String("builtin:Steventechno-Bento"))
+        return builtinSkinDir(QStringLiteral("Steventechno-Glossy-Retro"));
     if (savedPath.startsWith(QLatin1String("builtin:")))
         return builtinSkinDir(savedPath.mid(8));
     if (isSkinArchivePath(savedPath)) {

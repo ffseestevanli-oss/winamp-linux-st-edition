@@ -356,6 +356,10 @@ public:
     int cornerCut() const {
         return current < 0 ? 0 : qBound(0, layouts[current].root.number("cornercut", 0), 64);
     }
+    // The skin has see-through colors for when the desktop blurs behind it.
+    bool wantsGlass() const {
+        return current >= 0 && resizable && layouts[current].root.number("glass", 0) != 0;
+    }
     int titleHeight() const {
         return current < 0 ? 0 : layouts[current].root.number("titleheight", 24);
     }
