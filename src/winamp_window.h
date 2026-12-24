@@ -279,6 +279,7 @@ public:
         waReleaseMediaPlayer(nextPlayer);
         player = nullptr;
         nextPlayer = nullptr;
+        releasePanels();
         delete playlistWindow;
         delete eqWindow;
         delete videoWindow;
@@ -667,9 +668,28 @@ public slots:
     // Classic window size: 275x116 (275x14 shaded), scaled 2x in double-size mode.
     void applyWindowSize() {
         if (isModernSkin) {
-            setFixedSize(modernSkin.layout.size);
+            const auto &layout = modernSkin.layout;
+            if (!layout.resizable) {
+                setFixedSize(layout.size);
+                return;
+            }
+            // Only the main layout remembers its size.
+            const bool main = layout.layoutId() == "normal";
+            QSize wanted = main && modernSize.isValid() ? modernSize.expandedTo(layout.minimumSize) : layout.size;
+            setMinimumSize(0, 0);
+            setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+            if (layout.bentoState.collapsed && main) {
+                wanted.setHeight(layout.bentoState.collapsedHeight);
+                setFixedHeight(wanted.height());
+                setMinimumWidth(layout.minimumSize.width());
+            } else {
+                setMinimumSize(layout.minimumSize);
+                if (!main) setMaximumHeight(layout.size.height());
+            }
+            if (!isMaximized()) resize(wanted);
             return;
         }
+        if (isMaximized()) showNormal();
         int k = doubleSize ? 2 : 1;
         setFixedSize(275 * k, (shadeMode ? 14 : 116) * k);
     }
@@ -724,6 +744,10 @@ public slots:
             loadPath = extractSkinArchive(skinPath);
             if (loadPath.isEmpty())
                 return;
+        } else if (skinPath.startsWith("builtin:")) {
+            loadPath = resolveSkinForLoad(skinPath);
+            if (loadPath.isEmpty())
+                return;
         } else if (skinPath.isEmpty() || !QDir(skinPath).exists()) {
             return;
         }
@@ -736,7 +760,10 @@ public slots:
                     QMessageBox::warning(this, "Modern Skin", "No usable main layout with a Play button was found. Keeping the current skin.");
                 return;
             }
+            releasePanels();
             modernSkin = std::move(candidate);
+            modernSkin.layout.splits = savedSplits;
+            if (!savedTab.isEmpty()) showModernTab(savedTab);
             inlineAvs.setEnabled(modernSkin.layout.hasAvs);
             inlineFirst = 0;
             inlinePlaying = -1;
@@ -745,6 +772,7 @@ public slots:
             refreshModernLayout();
         } else {
             isModernSkin = false;
+            releasePanels();
             inlineAvs.setEnabled(false);
             playlistWindow->setPlaylistSkin(nullptr);
             modernSkin = ModernSkinEngine();
@@ -787,6 +815,18 @@ public slots:
 
 public:
     void refreshModernLayout();
+    void arrangeModern();
+    void releasePanels();
+    void showModernTab(const QString &tab);
+    bool eqPanelOpen() const;
+    bool libraryOpen() const;
+    void toggleLibrary();
+    void refreshNowPlaying();
+    void paintGrid(QPainter &p, const QRect &r, const SkinControl &c);
+    QString modernText(const SkinControl &c);
+    QString modernTooltip(const SkinControl &c) const;
+    Qt::Edges modernEdges(QPoint pos) const;
+    bool modernDoubleClick(QPoint pos);
     void syncStandalonePanels();
     void togglePanel(bool eq);
     void paintInlinePlaylist(QPainter &p, QRect r);
@@ -1764,6 +1804,10 @@ protected:
             togglePanel(event->key() == Qt::Key_G);
             return;
         }
+        if (event->modifiers() == Qt::AltModifier && event->key() == Qt::Key_L) {
+            toggleLibrary();
+            return;
+        }
         // Easter egg detection (matches Windows eggstat/eggstr from main.cpp)
         if (event->text().length() == 1) {
             QChar ch = event->text().at(0).toUpper();
@@ -1822,8 +1866,6 @@ protected:
             case Qt::Key_L:
                 if (event->modifiers() & Qt::ControlModifier)
                     onPlayLocation();
-                else if ((event->modifiers() & Qt::AltModifier) && mediaLibraryWindow)
-                    mediaLibraryWindow->setVisible(!mediaLibraryWindow->isVisible());
                 else
                     openFile();
                 break;
@@ -2052,7 +2094,7 @@ protected:
         winMenu->setStyleSheet(menuStyle);
         QAction *eqTogAct = winMenu->addAction("Equalizer\tAlt+G");
         eqTogAct->setCheckable(true);
-        eqTogAct->setChecked(modernSkin.layout.hasEq ? modernSkin.layout.leftOpen : eqBtnOn);
+        eqTogAct->setChecked(modernSkin.layout.hasEq ? eqPanelOpen() : eqBtnOn);
         QAction *plTogAct = winMenu->addAction("Playlist editor\tAlt+E");
         plTogAct->setCheckable(true);
         plTogAct->setChecked(modernSkin.layout.hasPlaylist ? modernSkin.layout.rightOpen : plBtnOn);
@@ -2061,7 +2103,7 @@ protected:
         vidTogAct->setChecked(videoWindow && videoWindow->isVisible());
         QAction *mlTogAct = winMenu->addAction("Media library\tAlt+L");
         mlTogAct->setCheckable(true);
-        mlTogAct->setChecked(mediaLibraryWindow && mediaLibraryWindow->isVisible());
+        mlTogAct->setChecked(libraryOpen());
         winMenu->addSeparator();
         QAction *milkdropAct = winMenu->addAction("Milkdrop visualization");
         
@@ -2139,7 +2181,7 @@ protected:
             if (sel->isChecked()) videoWindow->show(); else videoWindow->hide();
         }
         else if (sel == mlTogAct) {
-            if (sel->isChecked()) mediaLibraryWindow->show(); else mediaLibraryWindow->hide();
+            toggleLibrary();
         }
         else if (sel == milkdropAct) openMilkdrop();
         else if (sel == visOffAct) { visMode = 0; update(); }
@@ -2188,8 +2230,22 @@ protected:
             
             if (event->button() != Qt::LeftButton) return;
             modernPressed = modernHit(QPoint(x, y));
+            resizeEdges = modernEdges(QPoint(x, y));
+            if (resizeEdges) {
+                modernPressed = -1;
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+                if (QGuiApplication::platformName() == "wayland" && windowHandle()
+                    && windowHandle()->startSystemResize(resizeEdges)) {
+                    resizeEdges = Qt::Edges();
+                    return;
+                }
+#endif
+                resizeFrom = waMouseGlobalPos(event);
+                resizeGeometry = geometry();
+                return;
+            }
             if (modernPressed >= 0) {
-                const auto &c = modernSkin.layout.controls[modernPressed];
+                const auto c = modernSkin.layout.controls[modernPressed];
                 if (c.tag == "slider") modernSlide(c, QPoint(x, y));
                 update();
                 return;
@@ -2398,9 +2454,20 @@ protected:
         
         // ---- Modern skin mouse move ----
         if (isModernSkin) {
+            if (resizeEdges) {
+                const QPoint d = waMouseGlobalPos(event) - resizeFrom;
+                QRect g = resizeGeometry;
+                if (resizeEdges & Qt::LeftEdge) g.setLeft(qMin(g.left() + d.x(), g.right() + 1 - minimumWidth()));
+                if (resizeEdges & Qt::RightEdge) g.setRight(qMax(g.right() + d.x(), g.left() - 1 + minimumWidth()));
+                if (resizeEdges & Qt::TopEdge) g.setTop(qMin(g.top() + d.y(), g.bottom() + 1 - minimumHeight()));
+                if (resizeEdges & Qt::BottomEdge) g.setBottom(qMax(g.bottom() + d.y(), g.top() - 1 + minimumHeight()));
+                setGeometry(g);
+                return;
+            }
             if (modernPressed >= 0) {
-                const auto &c = modernSkin.layout.controls[modernPressed];
-                if (c.tag == "slider") modernSlide(c, QPoint(x, y));
+                // Copied: moving a divider rebuilds the control list.
+                const auto c = modernSkin.layout.controls[modernPressed];
+                if (c.tag == "slider" || c.action == "SPLIT") modernSlide(c, QPoint(x, y));
                 return;
             }
             // Window drag
@@ -2412,12 +2479,24 @@ protected:
             // Hover tracking
             int oldHover = modernHovered;
             modernHovered = modernHit(QPoint(x, y));
+            if (modernSkin.layout.resizable) {
+                const auto edges = modernEdges(QPoint(x, y));
+                const bool split = modernHovered >= 0 && modernSkin.layout.controls[modernHovered].action == "SPLIT";
+                if (edges == (Qt::LeftEdge | Qt::TopEdge) || edges == (Qt::RightEdge | Qt::BottomEdge))
+                    setCursor(Qt::SizeFDiagCursor);
+                else if (edges == (Qt::RightEdge | Qt::TopEdge) || edges == (Qt::LeftEdge | Qt::BottomEdge))
+                    setCursor(Qt::SizeBDiagCursor);
+                else if (edges & (Qt::TopEdge | Qt::BottomEdge)) setCursor(Qt::SizeVerCursor);
+                else if (edges) setCursor(Qt::SizeHorCursor);
+                else if (split) setCursor(Qt::SplitHCursor);
+                else unsetCursor();
+            }
             if (oldHover != modernHovered) {
                 update();
                 QToolTip::hideText();
                 if (showTooltips && modernHovered >= 0) {
                     const auto &c = modernSkin.layout.controls[modernHovered];
-                    QString tip;
+                    QString tip = modernTooltip(c);
                     if (c.action == "EQ_TOGGLE")
                         tip = eqWindow->isEnabled() ? tr("Equalizer is on") : tr("Equalizer is off");
                     else if (c.action == "EQ_AUTO")
@@ -2510,6 +2589,10 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override {
         // ---- Modern skin mouse release ----
         if (isModernSkin) {
+            if (resizeEdges) {
+                resizeEdges = Qt::Edges();
+                return;
+            }
             if (isDragging) {
                 isDragging = false;
                 // Re-attract children that were near snap edges after the drag
@@ -2521,7 +2604,7 @@ protected:
             if (modernPressed >= 0) {
                 const int index = modernPressed;
                 modernPressed = -1;
-                const auto &c = modernSkin.layout.controls[index];
+                const auto c = modernSkin.layout.controls[index];
                 if (c.tag == "slider") {
                     modernSlide(c, skinPos(event));
                     if (c.action == "SEEK") commitSeekDrag();
@@ -3217,6 +3300,15 @@ public:
         return -1;
     }
     
+    void resizeEvent(QResizeEvent *event) override {
+        QWidget::resizeEvent(event);
+        if (!isModernSkin || !modernSkin.layout.resizable) return;
+        if (!isMaximized() && modernSkin.layout.layoutId() == "normal")
+            modernSize = QSize(width(), modernSkin.layout.bentoState.collapsed && modernSize.isValid()
+                                            ? modernSize.height() : height());
+        arrangeModern();
+    }
+
     void closeEvent(QCloseEvent *event) override {
         saveAllSettings();
         event->accept();
@@ -3236,6 +3328,13 @@ public:
         s.beginGroup("MainWindow");
         s.setValue("x", x());
         s.setValue("y", y());
+        if (modernSize.isValid()) s.setValue("modernSize", modernSize);
+        const auto &layout = modernSkin.layout;
+        const QString tab = layout.activeTab.isEmpty() ? savedTab : layout.activeTab;
+        if (!tab.isEmpty()) s.setValue("modernTab", tab);
+        const auto &splits = layout.resizable ? layout.splits : savedSplits;
+        for (auto it = splits.constBegin(); it != splits.constEnd(); ++it)
+            s.setValue("modernSplit/" + it.key(), it.value());
         s.endGroup();
         
         s.beginGroup("Playback");
@@ -3310,6 +3409,11 @@ public:
             QPoint p(s.value("x").toInt(), s.value("y").toInt());
             if (QGuiApplication::screenAt(p)) move(p);  // skip off-screen (e.g. saved under Wayland)
         }
+        modernSize = s.value("modernSize").toSize();
+        savedTab = s.value("modernTab").toString();
+        s.beginGroup("modernSplit");
+        for (const QString &key : s.childKeys()) savedSplits.insert(key, s.value(key).toInt());
+        s.endGroup();
         s.endGroup();
         
         s.beginGroup("Playback");
@@ -3766,6 +3870,15 @@ private:
     int inlineFirst = 0, inlinePlaying = -1;
     int modernHovered = -1;  // hovered button index for modern skin
     int modernPressed = -1;  // pressed button index
+    QSize modernSize;        // last size of a resizable modern layout
+    QString savedTab;
+    QMap<QString, int> savedSplits;
+    Qt::Edges resizeEdges;
+    QPoint resizeFrom;
+    QRect resizeGeometry;
+    QString nowFile;         // track that nowTags and nowArt describe
+    MediaTags nowTags;
+    QPixmap nowArt, nowArtScaled;
     qint64 seekDragPos = -1;   // target while dragging a seek bar; seek happens on release
     
     void openMilkdrop() {
@@ -4013,6 +4126,12 @@ private:
     void mouseDoubleClickEvent(QMouseEvent *event) override {
         int x = skinPos(event).x();
         int y = skinPos(event).y();
+        if (isModernSkin && modernSkin.layout.resizable) {
+            if (event->button() != Qt::LeftButton) return;
+            // The second press of a quick double click still counts on buttons.
+            if (!modernDoubleClick(QPoint(x, y))) mousePressEvent(event);
+            return;
+        }
         // Double-click on visualization area opens Milkdrop
         if (x >= 27 && x < 99 && y >= 40 && y < 61) {
             openMilkdrop();

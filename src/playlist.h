@@ -181,6 +181,11 @@ public:
     // Appearance
     void applyPlaylistColors();
     void setPlaylistSkin(const ModernSkinEngine *skin);
+    // Show the track list inside another window. A null host brings it back.
+    void embedList(QWidget *host, const ModernSkinEngine *skin);
+    QListWidget *trackList() const { return listWidget; }
+    QString totalTimeText() const { return totalTimeStr; }
+    void showPanelMenu(const QString &name, QPoint globalPos);
     void setPlaylistFont(const QString &family, int size) {
         playlistFontFamily = family;
         playlistFontSize = size;
@@ -328,6 +333,7 @@ private:
     QSize resizeStartSize;
     
     // Scrollbar dragging
+    const ModernSkinEngine *listHostSkin = nullptr;
     bool isDraggingScrollbar = false;
     
     // Font settings

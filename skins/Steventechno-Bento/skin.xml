@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Steventechno Bento: a single-window skin in the style of Winamp's Bento.
+     All artwork is original and comes from tools/make_bento_skin.py. -->
+<WinampAbstractionLayer version="1.34">
+  <skininfo>
+    <version>1.0</version>
+    <name>Steventechno Bento</name>
+    <author>Steventechno Edition</author>
+    <comment>Neon Bento-style layout for Winamp - Linux (Steventechno Edition)</comment>
+  </skininfo>
+
+  <elements>
+    <bitmap id="st.close-down" file="images/close-down.png"/>
+    <bitmap id="st.close-hover" file="images/close-hover.png"/>
+    <bitmap id="st.close-normal" file="images/close-normal.png"/>
+    <bitmap id="st.eject-down" file="images/eject-down.png"/>
+    <bitmap id="st.eject-hover" file="images/eject-hover.png"/>
+    <bitmap id="st.eject-normal" file="images/eject-normal.png"/>
+    <bitmap id="st.eq-auto-active" file="images/eq-auto-active.png"/>
+    <bitmap id="st.eq-auto-down" file="images/eq-auto-down.png"/>
+    <bitmap id="st.eq-auto-hover" file="images/eq-auto-hover.png"/>
+    <bitmap id="st.eq-auto-normal" file="images/eq-auto-normal.png"/>
+    <bitmap id="st.eq-fill" file="images/eq-fill.png"/>
+    <bitmap id="st.eq-on-active" file="images/eq-on-active.png"/>
+    <bitmap id="st.eq-on-down" file="images/eq-on-down.png"/>
+    <bitmap id="st.eq-on-hover" file="images/eq-on-hover.png"/>
+    <bitmap id="st.eq-on-normal" file="images/eq-on-normal.png"/>
+    <bitmap id="st.eq-presets-down" file="images/eq-presets-down.png"/>
+    <bitmap id="st.eq-presets-hover" file="images/eq-presets-hover.png"/>
+    <bitmap id="st.eq-presets-normal" file="images/eq-presets-normal.png"/>
+    <bitmap id="st.eq-reset-down" file="images/eq-reset-down.png"/>
+    <bitmap id="st.eq-reset-hover" file="images/eq-reset-hover.png"/>
+    <bitmap id="st.eq-reset-normal" file="images/eq-reset-normal.png"/>
+    <bitmap id="st.eq-thumb-down" file="images/eq-thumb-down.png"/>
+    <bitmap id="st.eq-thumb-hover" file="images/eq-thumb-hover.png"/>
+    <bitmap id="st.eq-thumb-normal" file="images/eq-thumb-normal.png"/>
+    <bitmap id="st.maximize-down" file="images/maximize-down.png"/>
+    <bitmap id="st.maximize-hover" file="images/maximize-hover.png"/>
+    <bitmap id="st.maximize-normal" file="images/maximize-normal.png"/>
+    <bitmap id="st.menu-down" file="images/menu-down.png"/>
+    <bitmap id="st.menu-hover" file="images/menu-hover.png"/>
+    <bitmap id="st.menu-normal" file="images/menu-normal.png"/>
+    <bitmap id="st.milkdrop-down" file="images/milkdrop-down.png"/>
+    <bitmap id="st.milkdrop-hover" file="images/milkdrop-hover.png"/>
+    <bitmap id="st.milkdrop-normal" file="images/milkdrop-normal.png"/>
+    <bitmap id="st.minimize-down" file="images/minimize-down.png"/>
+    <bitmap id="st.minimize-hover" file="images/minimize-hover.png"/>
+    <bitmap id="st.minimize-normal" file="images/minimize-normal.png"/>
+    <bitmap id="st.mute-down" file="images/mute-down.png"/>
+    <bitmap id="st.mute-hover" file="images/mute-hover.png"/>
+    <bitmap id="st.mute-normal" file="images/mute-normal.png"/>
+    <bitmap id="st.next-down" file="images/next-down.png"/>
+    <bitmap id="st.next-hover" file="images/next-hover.png"/>
+    <bitmap id="st.next-normal" file="images/next-normal.png"/>
+    <bitmap id="st.no-cover" file="images/no-cover.png"/>
+    <bitmap id="st.pause-down" file="images/pause-down.png"/>
+    <bitmap id="st.pause-hover" file="images/pause-hover.png"/>
+    <bitmap id="st.pause-normal" file="images/pause-normal.png"/>
+    <bitmap id="st.pl-add-down" file="images/pl-add-down.png"/>
+    <bitmap id="st.pl-add-hover" file="images/pl-add-hover.png"/>
+    <bitmap id="st.pl-add-normal" file="images/pl-add-normal.png"/>
+    <bitmap id="st.pl-list-down" file="images/pl-list-down.png"/>
+    <bitmap id="st.pl-list-hover" file="images/pl-list-hover.png"/>
+    <bitmap id="st.pl-list-normal" file="images/pl-list-normal.png"/>
+    <bitmap id="st.pl-misc-down" file="images/pl-misc-down.png"/>
+    <bitmap id="st.pl-misc-hover" file="images/pl-misc-hover.png"/>
+    <bitmap id="st.pl-misc-normal" file="images/pl-misc-normal.png"/>
+    <bitmap id="st.pl-rem-down" file="images/pl-rem-down.png"/>
+    <bitmap id="st.pl-rem-hover" file="images/pl-rem-hover.png"/>
+    <bitmap id="st.pl-rem-normal" file="images/pl-rem-normal.png"/>
+    <bitmap id="st.pl-sel-down" file="images/pl-sel-down.png"/>
+    <bitmap id="st.pl-sel-hover" file="images/pl-sel-hover.png"/>
+    <bitmap id="st.pl-sel-normal" file="images/pl-sel-normal.png"/>
+    <bitmap id="st.play-down" file="images/play-down.png"/>
+    <bitmap id="st.play-hover" file="images/play-hover.png"/>
+    <bitmap id="st.play-normal" file="images/play-normal.png"/>
+    <bitmap id="st.prev-down" file="images/prev-down.png"/>
+    <bitmap id="st.prev-hover" file="images/prev-hover.png"/>
+    <bitmap id="st.prev-normal" file="images/prev-normal.png"/>
+    <bitmap id="st.repeat-active" file="images/repeat-active.png"/>
+    <bitmap id="st.repeat-down" file="images/repeat-down.png"/>
+    <bitmap id="st.repeat-hover" file="images/repeat-hover.png"/>
+    <bitmap id="st.repeat-normal" file="images/repeat-normal.png"/>
+    <bitmap id="st.repeat-one" file="images/repeat-one.png"/>
+    <bitmap id="st.seek-fill" file="images/seek-fill.png"/>
+    <bitmap id="st.seek-thumb-down" file="images/seek-thumb-down.png"/>
+    <bitmap id="st.seek-thumb-hover" file="images/seek-thumb-hover.png"/>
+    <bitmap id="st.seek-thumb-normal" file="images/seek-thumb-normal.png"/>
+    <bitmap id="st.shuffle-active" file="images/shuffle-active.png"/>
+    <bitmap id="st.shuffle-down" file="images/shuffle-down.png"/>
+    <bitmap id="st.shuffle-hover" file="images/shuffle-hover.png"/>
+    <bitmap id="st.shuffle-normal" file="images/shuffle-normal.png"/>
+    <bitmap id="st.stop-down" file="images/stop-down.png"/>
+    <bitmap id="st.stop-hover" file="images/stop-hover.png"/>
+    <bitmap id="st.stop-normal" file="images/stop-normal.png"/>
+    <bitmap id="st.tab-equalizer-active" file="images/tab-equalizer-active.png"/>
+    <bitmap id="st.tab-equalizer-down" file="images/tab-equalizer-down.png"/>
+    <bitmap id="st.tab-equalizer-hover" file="images/tab-equalizer-hover.png"/>
+    <bitmap id="st.tab-equalizer-normal" file="images/tab-equalizer-normal.png"/>
+    <bitmap id="st.tab-library-active" file="images/tab-library-active.png"/>
+    <bitmap id="st.tab-library-down" file="images/tab-library-down.png"/>
+    <bitmap id="st.tab-library-hover" file="images/tab-library-hover.png"/>
+    <bitmap id="st.tab-library-normal" file="images/tab-library-normal.png"/>
+    <bitmap id="st.tab-visualizer-active" file="images/tab-visualizer-active.png"/>
+    <bitmap id="st.tab-visualizer-down" file="images/tab-visualizer-down.png"/>
+    <bitmap id="st.tab-visualizer-hover" file="images/tab-visualizer-hover.png"/>
+    <bitmap id="st.tab-visualizer-normal" file="images/tab-visualizer-normal.png"/>
+    <bitmap id="st.volume-fill" file="images/volume-fill.png"/>
+    <bitmap id="st.volume-thumb-down" file="images/volume-thumb-down.png"/>
+    <bitmap id="st.volume-thumb-hover" file="images/volume-thumb-hover.png"/>
+    <bitmap id="st.volume-thumb-normal" file="images/volume-thumb-normal.png"/>
+    <truetypefont id="st.font" file="fonts/Oxanium-Regular.ttf"/>
+    <truetypefont id="st.font.bold" file="fonts/Oxanium-Bold.ttf"/>
+
+    <color id="st.window" value="18,10,32"/>
+    <color id="st.panel" value="24,12,42"/>
+    <color id="st.well" value="11,6,21"/>
+    <color id="st.edge" value="70,40,112"/>
+    <color id="st.groove" value="48,28,78"/>
+    <color id="st.text" value="240,232,255"/>
+    <color id="st.dim" value="160,140,196"/>
+    <color id="st.pink" value="255,62,165"/>
+    <color id="st.cyan" value="45,226,255"/>
+
+    <color id="wasabi.list.background" value="st.well"/>
+    <color id="wasabi.list.text" value="214,202,238"/>
+    <color id="wasabi.list.text.current" value="st.cyan"/>
+    <color id="wasabi.list.text.selected" value="255,255,255"/>
+    <color id="wasabi.list.text.selected.background" value="116,34,120"/>
+    <color id="wasabi.list.column.background" value="34,18,58"/>
+  </elements>
+
+  <!-- Left pane: library, visualizer and equalizer share one place -->
+  <groupdef id="st.left">
+    <button id="tab-library" action="TAB" x="6" y="0" param="library" image="st.tab-library-normal" hoverImage="st.tab-library-hover" downImage="st.tab-library-down" activeImage="st.tab-library-active" tooltip="Media library"/>
+    <button id="tab-visualizer" action="TAB" x="96" y="0" param="visualizer" image="st.tab-visualizer-normal" hoverImage="st.tab-visualizer-hover" downImage="st.tab-visualizer-down" activeImage="st.tab-visualizer-active" tooltip="Visualizer"/>
+    <button id="tab-equalizer" action="TAB" x="202" y="0" param="equalizer" image="st.tab-equalizer-normal" hoverImage="st.tab-equalizer-hover" downImage="st.tab-equalizer-down" activeImage="st.tab-equalizer-active" tooltip="Equalizer"/>
+    <rect x="0" y="26" w="0" relatw="1" h="-26" relath="1" color="st.edge"/>
+    <rect x="1" y="27" w="-2" relatw="1" h="-28" relath="1" color="st.well"/>
+    <group id="st.library" x="0" y="26" w="0" relatw="1" h="-26" relath="1" tab="library"/>
+    <group id="st.visualizer" x="0" y="26" w="0" relatw="1" h="-26" relath="1" tab="visualizer"/>
+    <group id="st.equalizer" x="0" y="26" w="0" relatw="1" h="-26" relath="1" tab="equalizer"/>
+  </groupdef>
+
+  <groupdef id="st.library">
+    <component param="guid:ml" x="4" y="4" w="-8" relatw="1" h="-8" relath="1"/>
+  </groupdef>
+
+  <groupdef id="st.visualizer">
+    <vis x="16" y="16" w="-32" relatw="1" h="-70" relath="1" colorband1="45,226,255" colorband2="61,196,255" colorband3="77,166,255" colorband4="92,137,255" colorband5="108,107,255" colorband6="124,77,255" colorband7="139,70,248" colorband8="154,62,241" colorband9="170,55,234" colorband10="185,47,227" colorband11="200,40,220" colorband12="211,44,209" colorband13="222,49,198" colorband14="233,53,187" colorband15="244,58,176" colorband16="255,62,165"/>
+    <button id="milkdrop" action="VIS" x="16" y="-36" relaty="1" image="st.milkdrop-normal" hoverImage="st.milkdrop-hover" downImage="st.milkdrop-down" tooltip="Open the Milkdrop window"/>
+  </groupdef>
+
+  <groupdef id="st.equalizer">
+    <button id="eq-on" action="EQ_TOGGLE" x="16" y="16" image="st.eq-on-normal" hoverImage="st.eq-on-hover" downImage="st.eq-on-down" activeImage="st.eq-on-active" tooltip="Turn the equalizer on or off"/>
+    <button id="eq-auto" action="EQ_AUTO" x="70" y="16" image="st.eq-auto-normal" hoverImage="st.eq-auto-hover" downImage="st.eq-auto-down" activeImage="st.eq-auto-active" tooltip="Load a preset for each song"/>
+    <button id="eq-presets" action="MENU" x="130" y="16" param="presets" image="st.eq-presets-normal" hoverImage="st.eq-presets-hover" downImage="st.eq-presets-down" tooltip="Presets"/>
+    <button id="eq-reset" action="RESET" x="214" y="16" image="st.eq-reset-normal" hoverImage="st.eq-reset-hover" downImage="st.eq-reset-down" tooltip="Set every band to zero"/>
+    <rect x="16" y="50" w="-32" relatw="1" h="1" color="st.groove"/>
+    <text x="24" y="59" w="60" h="18" text="BALANCE" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="92" y="66" w="150" h="4" color="st.groove"/>
+    <slider action="PAN" x="86" y="61" w="162" h="14" thumb="st.volume-thumb-normal" hoverThumb="st.volume-thumb-hover" downThumb="st.volume-thumb-down" tooltip="Balance"/>
+    <rect x="31" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_PREAMP" param="" orientation="vertical" x="24" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="Preamp"/>
+    <text x="13" y="-66" relaty="1" w="40" h="14" align="center" text="PRE" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="73" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="1" orientation="vertical" x="66" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="60 Hz"/>
+    <text x="55" y="-66" relaty="1" w="40" h="14" align="center" text="60" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="107" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="2" orientation="vertical" x="100" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="170 Hz"/>
+    <text x="89" y="-66" relaty="1" w="40" h="14" align="center" text="170" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="141" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="3" orientation="vertical" x="134" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="310 Hz"/>
+    <text x="123" y="-66" relaty="1" w="40" h="14" align="center" text="310" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="175" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="4" orientation="vertical" x="168" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="600 Hz"/>
+    <text x="157" y="-66" relaty="1" w="40" h="14" align="center" text="600" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="209" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="5" orientation="vertical" x="202" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="1 kHz"/>
+    <text x="191" y="-66" relaty="1" w="40" h="14" align="center" text="1K" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="243" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="6" orientation="vertical" x="236" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="3 kHz"/>
+    <text x="225" y="-66" relaty="1" w="40" h="14" align="center" text="3K" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="277" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="7" orientation="vertical" x="270" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="6 kHz"/>
+    <text x="259" y="-66" relaty="1" w="40" h="14" align="center" text="6K" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="311" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="8" orientation="vertical" x="304" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="12 kHz"/>
+    <text x="293" y="-66" relaty="1" w="40" h="14" align="center" text="12K" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="345" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="9" orientation="vertical" x="338" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="14 kHz"/>
+    <text x="327" y="-66" relaty="1" w="40" h="14" align="center" text="14K" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="379" y="96" w="4" h="-176" relath="1" color="st.groove"/>
+    <slider action="EQ_BAND" param="10" orientation="vertical" x="372" y="90" w="18" h="-164" relath="1" thumb="st.eq-thumb-normal" hoverThumb="st.eq-thumb-hover" downThumb="st.eq-thumb-down" fillImage="st.eq-fill" fillsize="4" tooltip="16 kHz"/>
+    <text x="361" y="-66" relaty="1" w="40" h="14" align="center" text="16K" font="st.font" fontsize="11" color="st.dim"/>
+  </groupdef>
+
+  <!-- Right pane: playlist -->
+  <groupdef id="st.right">
+    <text x="4" y="0" w="90" h="26" text="PLAYLIST" font="st.font.bold" bold="1" fontsize="12" color="st.text"/>
+    <text display="pe_info" x="96" y="0" w="-102" relatw="1" h="26" align="right" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="0" y="26" w="0" relatw="1" h="-26" relath="1" color="st.edge"/>
+    <rect x="1" y="27" w="-2" relatw="1" h="-28" relath="1" color="st.panel"/>
+    <component param="guid:pl" x="1" y="27" w="-2" relatw="1" h="-56" relath="1"/>
+    <button id="pl-add" action="PE_Add" x="5" y="-25" relaty="1" image="st.pl-add-normal" hoverImage="st.pl-add-hover" downImage="st.pl-add-down" tooltip="Add files or folders"/>
+    <button id="pl-rem" action="PE_Rem" x="52" y="-25" relaty="1" image="st.pl-rem-normal" hoverImage="st.pl-rem-hover" downImage="st.pl-rem-down" tooltip="Remove songs"/>
+    <button id="pl-sel" action="PE_Sel" x="99" y="-25" relaty="1" image="st.pl-sel-normal" hoverImage="st.pl-sel-hover" downImage="st.pl-sel-down" tooltip="Select songs"/>
+    <button id="pl-misc" action="PE_Misc" x="146" y="-25" relaty="1" image="st.pl-misc-normal" hoverImage="st.pl-misc-hover" downImage="st.pl-misc-down" tooltip="Sort and other actions"/>
+    <button id="pl-list" action="PE_List" x="193" y="-25" relaty="1" image="st.pl-list-normal" hoverImage="st.pl-list-hover" downImage="st.pl-list-down" tooltip="Open or save the playlist"/>
+  </groupdef>
+
+  <groupdef id="st.titlebar">
+    <gradient x="0" y="0" w="0" relatw="1" h="30" orientation="vertical" points="0.0=46,22,76;1.0=18,10,32"/>
+    <gradient x="0" y="0" w="0" relatw="1" h="2" points="0.0=255,62,165;0.35=200,40,220;0.6=124,77,255;0.8=45,226,255;1.0=80,255,190"/>
+    <button id="menu" action="SYSMENU" x="8" y="7" image="st.menu-normal" hoverImage="st.menu-hover" downImage="st.menu-down" tooltip="Main menu"/>
+    <text x="40" y="6" w="72" h="20" text="WINAMP" font="st.font.bold" bold="1" fontsize="14" color="st.text"/>
+    <text x="106" y="6" w="240" h="20" text="STEVENTECHNO EDITION" font="st.font" fontsize="12" color="st.pink"/>
+    <button id="minimize" action="MINIMIZE" x="-86" y="7" relatx="1" image="st.minimize-normal" hoverImage="st.minimize-hover" downImage="st.minimize-down" tooltip="Minimize"/>
+    <button id="maximize" action="MAXIMIZE" x="-59" y="7" relatx="1" image="st.maximize-normal" hoverImage="st.maximize-hover" downImage="st.maximize-down" tooltip="Maximize or restore"/>
+    <button id="close" action="CLOSE" x="-32" y="7" relatx="1" image="st.close-normal" hoverImage="st.close-hover" downImage="st.close-down" tooltip="Close"/>
+  </groupdef>
+
+  <!-- Now playing: cover, song, clock and spectrum -->
+  <groupdef id="st.now">
+    <rect fitparent="1" color="st.edge"/>
+    <gradient x="1" y="1" w="-2" relatw="1" h="-2" relath="1" points="0.0=38,16,62;0.55=16,8,30;1.0=20,12,44"/>
+    <albumart x="8" y="8" w="92" h="92" notfoundImage="st.no-cover"/>
+    <text display="songtitle" text="Winamp - Linux" x="114" y="12" w="-420" relatw="1" h="28" font="st.font.bold" bold="1" fontsize="22" color="st.text"/>
+    <text display="songartist" x="114" y="42" w="-420" relatw="1" h="20" font="st.font" fontsize="15" color="st.pink"/>
+    <text display="songalbum" x="114" y="63" w="-420" relatw="1" h="16" font="st.font" fontsize="12" color="st.dim"/>
+    <text display="songinfo" x="114" y="82" w="-420" relatw="1" h="16" font="st.font" fontsize="11" color="st.cyan"/>
+    <vis x="-292" relatx="1" y="16" w="170" h="76" colorband1="45,226,255" colorband2="61,196,255" colorband3="77,166,255" colorband4="92,137,255" colorband5="108,107,255" colorband6="124,77,255" colorband7="139,70,248" colorband8="154,62,241" colorband9="170,55,234" colorband10="185,47,227" colorband11="200,40,220" colorband12="211,44,209" colorband13="222,49,198" colorband14="233,53,187" colorband15="244,58,176" colorband16="255,62,165"/>
+    <text display="time" x="-116" relatx="1" y="22" w="102" h="44" align="right" font="st.font.bold" bold="1" fontsize="36" color="st.text"/>
+    <text display="songlength" x="-116" relatx="1" y="68" w="102" h="18" align="right" font="st.font" fontsize="13" color="st.dim"/>
+  </groupdef>
+
+  <groupdef id="st.controls">
+    <rect x="7" y="5" w="-14" relatw="1" h="4" color="st.groove"/>
+    <slider action="SEEK" x="0" y="0" w="0" relatw="1" h="14" thumb="st.seek-thumb-normal" hoverThumb="st.seek-thumb-hover" downThumb="st.seek-thumb-down" fillImage="st.seek-fill" fillsize="4" tooltip="Seek"/>
+    <button id="prev" action="PREV" x="0" y="22" image="st.prev-normal" hoverImage="st.prev-hover" downImage="st.prev-down" tooltip="Previous track"/>
+    <button id="play" action="PLAY" x="42" y="22" image="st.play-normal" hoverImage="st.play-hover" downImage="st.play-down" tooltip="Play"/>
+    <button id="pause" action="PAUSE" x="92" y="22" image="st.pause-normal" hoverImage="st.pause-hover" downImage="st.pause-down" tooltip="Pause"/>
+    <button id="stop" action="STOP" x="134" y="22" image="st.stop-normal" hoverImage="st.stop-hover" downImage="st.stop-down" tooltip="Stop"/>
+    <button id="next" action="NEXT" x="176" y="22" image="st.next-normal" hoverImage="st.next-hover" downImage="st.next-down" tooltip="Next track"/>
+    <button id="eject" action="EJECT" x="222" y="24" image="st.eject-normal" hoverImage="st.eject-hover" downImage="st.eject-down" tooltip="Open files"/>
+    <button id="shuffle" action="SHUFFLE" x="268" y="24" image="st.shuffle-normal" hoverImage="st.shuffle-hover" downImage="st.shuffle-down" activeImage="st.shuffle-active" tooltip="Shuffle"/>
+    <button id="repeat" action="REPEAT" x="310" y="24" activeOneImage="st.repeat-one" image="st.repeat-normal" hoverImage="st.repeat-hover" downImage="st.repeat-down" activeImage="st.repeat-active" tooltip="Repeat"/>
+    <button id="mute" action="MUTE" x="-182" y="26" relatx="1" image="st.mute-normal" hoverImage="st.mute-hover" downImage="st.mute-down" tooltip="Mute"/>
+    <rect x="-146" relatx="1" y="35" w="140" h="4" color="st.groove"/>
+    <slider action="VOLUME" x="-152" relatx="1" y="30" w="152" h="14" thumb="st.volume-thumb-normal" hoverThumb="st.volume-thumb-hover" downThumb="st.volume-thumb-down" fillImage="st.volume-fill" fillsize="4" tooltip="Volume"/>
+  </groupdef>
+
+  <container id="main" name="Main Window">
+    <layout id="normal" minimum_w="760" minimum_h="480" default_w="1040" default_h="680" titleheight="30">
+      <rect fitparent="1" color="st.edge"/>
+      <rect x="1" y="1" w="-2" relatw="1" h="-2" relath="1" color="st.window"/>
+      <group id="st.titlebar" x="1" y="0" w="-2" relatw="1" h="30"/>
+      <group id="st.now" x="10" y="34" w="-20" relatw="1" h="108"/>
+      <group id="st.controls" x="10" y="150" w="-20" relatw="1" h="56"/>
+      <Wasabi:Frame id="st.split" x="10" y="212" w="-20" relatw="1" h="-224" relath="1" orientation="v" from="right" left="st.left" right="st.right" width="330" minwidth="246"/>
+      <rect x="-9" relatx="1" y="-4" relaty="1" w="6" h="1" color="st.pink"/>
+      <rect x="-4" relatx="1" y="-9" relaty="1" w="1" h="6" color="st.pink"/>
+    </layout>
+  </container>
+</WinampAbstractionLayer>
