@@ -183,6 +183,29 @@ private slots:
         QCOMPARE(p.positions(), (QList<QPoint>{{80, 90}, {50, 166}, {325, 50}, {50, 282}}));
     }
 
+    void noRoomBelowMovesTheGroupUp() {
+        Player p;
+        const QRect room = p.main.screen()->availableGeometry();
+        QVERIFY(room.width() < 1100);   // no room beside the group either
+        const int top = room.y() + room.height() - 300;
+        p.library.setMinimumSize(480, 240);
+        p.library.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+        p.library.resize(620, 400);
+        p.dock->place(&p.main, QPoint(200, top));
+        p.dock->place(&p.eq, QPoint(200, top + 116));
+        p.dock->place(&p.playlist, QPoint(475, top));
+        p.main.show();
+        p.eq.show();
+        p.playlist.show();
+        p.dock->placeByStack(&p.library);
+        p.library.show();
+        QVERIFY(room.contains(p.library.geometry()));
+        QVERIFY(!p.library.geometry().intersects(p.main.geometry() | p.eq.geometry() | p.playlist.geometry()));
+        QVERIFY(p.dock->isAttached(&p.library));
+        QCOMPARE(p.eq.pos() - p.main.pos(), QPoint(0, 116));
+        QCOMPARE(p.library.height(), 240);
+    }
+
     void arrangementIsSaved() {
         QTemporaryDir dir;
         QSettings s(dir.filePath("a.conf"), QSettings::IniFormat);

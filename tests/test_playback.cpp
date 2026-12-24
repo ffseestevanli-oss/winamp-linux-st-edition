@@ -373,6 +373,26 @@ private slots:
         QVERIFY(w.eqWindow->isSnapped() && w.playlistWindow->isSnapped());
     }
 
+    void testLibraryReopensIfItWasOpen() {
+        const QString config = configPath();
+        const QByteArray before = [&] { QFile f(config); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
+        for (const bool open : {true, false}) {
+            {
+                WinampWindow w;
+                w.showPlayer();
+                if (w.mediaLibraryWindow->isVisible() != open)
+                    w.toggleLibrary();
+                w.saveAllSettings();
+            }
+            WinampWindow w;
+            QVERIFY(!w.mediaLibraryWindow->isVisible());
+            w.showPlayer();
+            QCOMPARE(w.mediaLibraryWindow->isVisible(), open);
+        }
+        QFile f(config);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(before) == before.size());
+    }
+
     void testUnusedPlayerCleanup() {
         // An idle second player can be released without ever loading a URL.
         auto *unused = new QMediaPlayer;

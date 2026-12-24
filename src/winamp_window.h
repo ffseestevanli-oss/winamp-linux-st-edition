@@ -3406,6 +3406,9 @@ public:
         eqWindow->saveSettings(s);
         if (mediaLibraryWindow)
             mediaLibraryWindow->saveSettings(s);
+        // Skins with a library of their own leave this as it was.
+        if (mediaLibraryWindow && !modernSkin.layout.hasLibrary)
+            s.setValue("Library/open", mediaLibraryWindow->isVisible() || (isMinimized() && wasMediaLibVisible));
         playlistWindow->saveSettings(s);
         if (videoWindow)
             videoWindow->saveSettings(s);
@@ -3495,6 +3498,7 @@ public:
         eqWindow->loadSettings(s);
         if (mediaLibraryWindow)
             mediaLibraryWindow->loadSettings(s);
+        reopenLibrary = s.value("Library/open", false).toBool();
         playlistWindow->loadSettings(s);
         if (videoWindow)
             videoWindow->loadSettings(s);
@@ -3533,6 +3537,9 @@ public:
     void showPlayer() {
         show();
         syncStandalonePanels();
+        if (reopenLibrary && !modernSkin.layout.hasLibrary && !mediaLibraryWindow->isVisible())
+            toggleLibrary();
+        reopenLibrary = false;
     }
 
 private:
@@ -3877,6 +3884,7 @@ private:
     MediaLibraryWindow *mediaLibraryWindow = nullptr;
     PanelDock *dock = nullptr;
     bool savedOnClose = false;
+    bool reopenLibrary = false;
     
     // Track child window visibility for minimize/restore grouping
     bool wasPlaylistVisible = false;

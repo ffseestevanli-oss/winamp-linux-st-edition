@@ -276,7 +276,8 @@ void PanelDock::placeByStack(QWidget *widget) {
         stack |= panels[i].rect;
     const QScreen *screen = panels[0].widget->screen();
     const QRect room = screen ? screen->availableGeometry() : stack;
-    const QPoint below(stack.x(), endY(stack));
+    // Further left when it is too wide, but still under the group.
+    const QPoint below(qMax(room.x(), qMin(stack.x(), endX(room) - widget->width())), endY(stack));
     for (const QPoint &spot : {below, QPoint(endX(stack), stack.y()),
                                QPoint(stack.x() - widget->width(), stack.y()),
                                QPoint(stack.x(), stack.y() - widget->height())}) {
@@ -285,11 +286,18 @@ void PanelDock::placeByStack(QWidget *widget) {
             return;
         }
     }
-    const int height = endY(room) - below.y();
-    if (height >= widget->minimumHeight()) {
-        widget->resize(widget->width(), qMin(height, widget->height()));
-        place(widget, below);
+    const int least = widget->minimumHeight();
+    if (stack.height() + least > room.height())
+        return;
+    const int height = qBound(least, endY(room) - below.y(), qMax(least, widget->height()));
+    const int up = qMax(0, below.y() + height - endY(room));
+    if (up > 0) {
+        dropGroup();
+        for (int i : attached)
+            moveTo(i, panels[i].rect.topLeft() - QPoint(0, up));
     }
+    widget->resize(widget->width(), height);
+    place(widget, below - QPoint(0, up));
 }
 
 void PanelDock::startGroup(int index, const QVector<int> &members) {
