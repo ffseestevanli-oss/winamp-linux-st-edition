@@ -512,7 +512,7 @@ add("Confetti Cannon",
     layer(fade(14), faces(
         "j=floor(i*(n-1)+.5);c=sin(j*12.9898)*43758.5;c=c-floor(c);f=sin(j*78.233)*12543.1;f=f-floor(f);r=-1.5708+(c-.5)*1.9;d=(.5+f*1.3)*(1-exp(-age*2.6));"
         "cx=cos(r)*d*a*1.1;cy=.85+sin(r)*d*1.25+age*age*.38;u=age*(5+c*9)+j;s=.045;x1=cx+cos(u)*s*a;y1=cy+sin(u)*s*sin(age*7+j);x2=cx+cos(u+2)*s*a;y2=cy+sin(u+2)*s;x3=cx+cos(u+4)*s*a;y3=cy+sin(u+4)*s;"
-        + hue("j*1.3", ".55", ".45") + "red1=red;green1=green;blue1=blue;", "n=190;age=age+.022;" + FULL, "age=if(age>1.1,0,age);", "age=1;")))
+        + hue("j*1.3", ".55", ".45") + "red1=red;green1=green;blue1=blue;", "n=190;age=if(age>1.6,0,age+.022);" + FULL, "age=if(age>1.1,0,age);", "age=1;")))
 
 
 # ---- Patterns ----
@@ -767,15 +767,19 @@ add("Paint Splatter",
     warp("y=y-.0015*(1+sin(x*40));", grid=(80, 3)), mode(REPLACE),
     faces("j=floor(i*(n-1)+.5);e=j%10;c=floor(j/10);f=sin(c*37.7+sd)*713.3;f=f-floor(f);g=sin(c*91.1+sd*1.7)*331.9;g=g-floor(g);d=if(c<1,0,.12+f*.42);r0=if(c<1,.15,.055*(1-f*.8));"
           "cx=px+cos(g*6.2832)*d*a;cy=py+sin(g*6.2832)*d;r=e*.6283;x1=cx;y1=cy;x2=cx+cos(r)*r0*a;y2=cy+sin(r)*r0;x3=cx+cos(r+.65)*r0*a;y3=cy+sin(r+.65)*r0;" + hue("sd", ".55", ".45")
-          + "red1=red;green1=green;blue1=blue;skip=(hit<1);", "n=280;hit=hit-1;" + FULL, "hit=2;sd=sd+2.1;px=rand(1700)/1000-.85;py=rand(1600)/1000-.85;", "sd=1;"),
+          + "red1=red;green1=green;blue1=blue;skip=(hit<1);", "n=280;hit=hit-1;f=hit<-100;hit=if(f,1,hit);sd=if(f,sd+2.1,sd);px=if(f,rand(1700)/1000-.85,px);py=if(f,rand(1600)/1000-.85,py);" + FULL,
+          "hit=2;sd=sd+2.1;px=rand(1700)/1000-.85;py=rand(1600)/1000-.85;", "sd=1;"),
     fade(1, 0x201828))
 
+# On beats, or after a pause in music without any.
+launch = ("age=if(f,0,age);px=if(f,rand(1500)/1000-.75,px);"
+          "py=if(f,rand(800)/1000-.75,py);cl=if(f,rand(628)/100,cl);sz=if(f,.45+rand(40)/100,sz);")
 add("Fireworks Finale",
     fade(4), blur(2), trail(*[glow(
         "j=floor(i*(n-1)+.5);u=(j+.5)/n*2-1;r=j*2.39996;e=sqrt(1-u*u);d=(1-exp(-age*3))*sz;x=px+cos(r)*e*d*a;y=py+u*d+age*age*.22;f=max(0,1-age*.75);"
         "sizex=.05+f*.04;red=f*(.35+.4*cos(cl));green=f*(.35+.4*cos(cl-2.1));blue=f*(.35+.4*cos(cl+2.1));skip=f<=0;",
-        "n=130;age=age+.018;" + FULL,
-        f"c=c+1;f=(c%3)=={m};age=if(f,0,age);px=if(f,rand(1500)/1000-.75,px);py=if(f,rand(800)/1000-.75,py);cl=if(f,rand(628)/100,cl);sz=if(f,.45+rand(40)/100,sz);", f"age={m * .4};px={m * .5 - .5};py=-.3;sz=.6;cl={m * 2};")
+        "n=130;age=age+.018;f=age>1.9;" + launch + FULL,
+        f"c=c+1;f=(c%3)=={m};" + launch, f"age={m * .4};px={m * .5 - .5};py=-.3;sz=.6;cl={m * 2};")
         for m in range(3)]))
 
 add("Temple Rays",
