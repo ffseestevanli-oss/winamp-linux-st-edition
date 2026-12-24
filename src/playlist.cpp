@@ -8,6 +8,7 @@
 #include "winamp_window.h"
 #include "tag_metadata.h"
 #include "cue_sheet.h"
+#include "skin_cursors.h"
 #include "disc.h"
 #include <QRandomGenerator>
 #include <QSpinBox>
@@ -71,6 +72,7 @@ PlaylistWindow::PlaylistWindow(WinampWindow *parent) : QWidget(nullptr), mainWin
     // Position list widget within the skin frame
     // Titlebar=20px, left border=12px, right border=20px (incl scrollbar), bottom=38px
     listWidget = new PlaylistListWidget(this);
+    SkinCursors::instance().set(listWidget, "PNORMAL");  // not the resize cursor of the frame
     updateListGeometry();
     applyPlaylistColors();
     listWidget->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -1725,7 +1727,10 @@ void PlaylistWindow::mouseMoveEvent(QMouseEvent *event) {
             newSize.setWidth(qMax(275, resizeStartSize.width() + delta.x()));
         if (resizeEdge & BottomEdge)
             newSize.setHeight(qMax(116, resizeStartSize.height() + delta.y()));
-        resize(newSize);
+        Qt::Edges edges;
+        edges.setFlag(Qt::RightEdge, resizeEdge & RightEdge);
+        edges.setFlag(Qt::BottomEdge, resizeEdge & BottomEdge);
+        resize(dock ? dock->snapResize(this, QRect(pos(), newSize), edges).size() : newSize);
         return;
     }
     
@@ -1758,16 +1763,30 @@ void PlaylistWindow::mouseMoveEvent(QMouseEvent *event) {
     }
 
     // Update cursor for resize edges
-    if (!isDragging && !shadeMode) {
-        ResizeEdge edge = hitTestResize(event->pos());
-        if (edge == BottomRight)
-            setCursor(Qt::SizeFDiagCursor);
+    if (!isDragging) {
+        const int x = event->pos().x();
+        const int y = event->pos().y();
+        const int w = width();
+        const ResizeEdge edge = shadeMode ? NoEdge : hitTestResize(event->pos());
+        SkinCursors &cursors = SkinCursors::instance();
+        if (y >= 3 && y < 12 && x >= w - 11 && x < w - 2)
+            cursors.set(this, "PCLOSE");
+        else if (y >= 3 && y < 12 && x >= w - 20 && x < w - 11)
+            cursors.set(this, "PWINBUT");
+        else if (shadeMode)
+            cursors.set(this, "PWSNORM");
+        else if (edge == BottomRight)
+            cursors.set(this, "PSIZE", Qt::SizeFDiagCursor);
         else if (edge == RightEdge)
-            setCursor(Qt::SizeHorCursor);
+            cursors.set(this, "", Qt::SizeHorCursor);
         else if (edge == BottomEdge)
-            setCursor(Qt::SizeVerCursor);
+            cursors.set(this, "", Qt::SizeVerCursor);
+        else if (y < 20)
+            cursors.set(this, "PTBAR");
+        else if (x >= w - 15 && x < w - 7 && y < height() - 38)
+            cursors.set(this, "PVSCROLL");
         else
-            setCursor(Qt::ArrowCursor);
+            cursors.set(this, "PNORMAL");
     }
     
     continueWindowDrag(waMouseGlobalPos(event));

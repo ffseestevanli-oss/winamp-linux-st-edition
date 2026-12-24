@@ -13,6 +13,8 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 ### Added
 
 - A **Skins** submenu in the right-click menu, with every installed skin. **Install skin...** adds a `.wsz`, `.wal` or a `.zip` that may hold several skins. `Alt+S` opens the Skins page of Preferences, which shows a preview of each skin.
+- Classic skins show their own mouse cursors, still or animated: one each for the title bars, buttons, sliders, song title, playlist scrollbar and playlist corner. An area without its own cursor uses the skin's normal one.
+- The logo at the left end of the classic title bar opens the menu, as in Winamp.
 - Advanced Visualization Studio (AVS), Winamp's classic visualizer, with 34 of its presets. It fills the Visualizer tab of both Steventechno skins and opens in its own window or full screen from the menu. Add folders with your own `.avs` presets, or unpack those of a Winamp installer with `tools/get-winamp-avs.sh`.
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder. The track count and all the buttons share one row at the bottom.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
@@ -25,6 +27,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - Frosted glass: skins can show the desktop blurred behind the window where the desktop offers it (KDE Plasma, GNOME 51, Hyprland, niri and COSMIC). **Options → Frosted glass** turns it off.
 - Super+drag moves every attached panel together, whichever one you grab. Drag a panel by its titlebar to take it out.
 - The library opens attached to the other panels and is raised with them, without a taskbar entry of its own.
+- Resizing the library or playlist snaps its edges into line with the other panels.
 - The library and video windows snap like the equalizer and playlist, and every panel snaps to every other one, not only to the main window. The arrangement and the library's size are kept for the next start, and the library reopens if it was open.
 - Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
 - Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.
@@ -42,6 +45,8 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Fixed
 
+- The media library wears older classic skins. Those have no library frame of their own (`gen.bmp`), so it is built from their playlist's frame and colors. Before, the library kept the default skin's look.
+- Skin files are found whatever their upper and lower case, such as `Pledit.txt` or `Main.bmp`.
 - A classic skin's playlist colors are no longer lost when the player restarts.
 - About half of Winamp 5's AVS presets crashed the engine. Beats changed by a preset now reach its other effects.
 - On KDE, the equalizer and playlist no longer disappear while the library or another program is active.

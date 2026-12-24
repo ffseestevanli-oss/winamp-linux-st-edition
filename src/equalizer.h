@@ -55,6 +55,7 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *event) override;
     
 private:
+    const char *cursorAt(QPoint pos) const;
     void drawEqFrequencyCurve(QPainter &p);
     void drawEqSlider(QPainter &p, int which, int destX);
     void paintModernEQ(QPainter &p);

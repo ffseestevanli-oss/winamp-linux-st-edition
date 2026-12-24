@@ -77,6 +77,8 @@ add_executable(winamp
     src/equalizer.cpp
     src/panel_dock.h
     src/panel_dock.cpp
+    src/skin_cursors.h
+    src/skin_cursors.cpp
     src/file_dialogs.h
     src/video.h
     src/video.cpp
@@ -317,6 +319,8 @@ add_executable(playlist_tests
     src/equalizer.cpp
     src/panel_dock.h
     src/panel_dock.cpp
+    src/skin_cursors.h
+    src/skin_cursors.cpp
     src/preferences.cpp
     src/video.cpp
     src/tag_metadata.cpp
@@ -346,6 +350,8 @@ add_executable(playback_tests
     src/equalizer.cpp
     src/panel_dock.h
     src/panel_dock.cpp
+    src/skin_cursors.h
+    src/skin_cursors.cpp
     src/preferences.cpp
     src/video.cpp
     src/tag_metadata.cpp
@@ -445,6 +451,19 @@ target_link_libraries(library_tests PRIVATE
     PkgConfig::TAGLIB
 )
 add_test(NAME library_test COMMAND library_tests)
+
+add_executable(skin_cursors_tests
+    tests/test_skin_cursors.cpp
+    src/skin_cursors.h
+    src/skin_cursors.cpp
+)
+target_link_libraries(skin_cursors_tests PRIVATE
+    ${QT_PACKAGE}::Core
+    ${QT_PACKAGE}::Gui
+    ${QT_PACKAGE}::Widgets
+    ${QT_PACKAGE}::Test
+)
+add_test(NAME skin_cursors_test COMMAND skin_cursors_tests)
 
 # CPack Packaging
 # Override from CI with e.g. -DWINAMP_DISTRO_ID=ubuntu-24.04 -DCPACK_GENERATOR="DEB;TGZ"
