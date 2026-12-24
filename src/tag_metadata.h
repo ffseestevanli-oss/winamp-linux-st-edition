@@ -29,7 +29,22 @@ struct MediaAudioInfo {
     bool valid = false;
 };
 
+// Everything the media library keeps for one file.
+struct MediaFacts {
+    MediaTags tags;
+    QString albumArtist;
+    int disc = 0;
+    qint64 lengthMs = 0;
+};
+
 namespace TagMetadata {
+
+// Tags and length from a single open of the file. Safe to call from several
+// threads at once, as long as each call reads a different file.
+MediaFacts readFacts(const QString &filePath);
+
+// Audio types TagLib reads here. Video containers are not included.
+QStringList audioSuffixes();
 
 // Read tags from a local media file. Remote URLs / missing files → invalid.
 MediaTags readTags(const QString &filePath);
