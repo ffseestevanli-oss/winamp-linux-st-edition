@@ -19,7 +19,8 @@ public:
     struct Choice {
         QString id, name;
     };
-    static const QVector<Choice> &solids();   // "red", "Red" ...
+    // The first solid is the color Steventechno Sober starts with. It has no pastel.
+    static const QVector<Choice> &solids();   // "steventechno", then "red", "Red" ...
     static const QVector<Choice> &pastels();  // "pastel-red", "Red" ...
     static const QVector<Choice> &blends();   // "rainbow", "pastel-rainbow"
 

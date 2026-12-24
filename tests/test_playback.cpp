@@ -302,7 +302,8 @@ private slots:
     void testSkinColor() {
         // Every choice gives a color that can be told from the dark skin.
         QVector<SkinAccent::Choice> all = SkinAccent::solids() + SkinAccent::pastels() + SkinAccent::blends();
-        QCOMPARE(all.size(), 26);
+        QCOMPARE(all.size(), 27);
+        QCOMPARE(SkinAccent::fromId("steventechno").at(0), QColor("#29a5d7"));
         all.append(SkinAccent::Choice{"#000000", "Black"});
         for (const auto &choice : all) {
             const SkinAccent accent = SkinAccent::fromId(choice.id);
@@ -326,12 +327,21 @@ private slots:
         // The skin follows a choice at once, and one without colors ignores it.
         ModernSkinEngine engine;
         QVERIFY(engine.loadSkin(QFINDTESTDATA("../skins/Steventechno-Sober")));
+        QCOMPARE(engine.color("accent"), QColor("#29a5d7")); // until another is chosen
         const QImage before = engine.getBitmap("st.play-normal").toImage();
         QVERIFY(!before.isNull());
         engine.applyAccent(blue);
         const QImage after = engine.getBitmap("st.play-normal").toImage();
         QVERIFY(before != after);
         QCOMPARE(engine.color("accent"), blue.at(.5));
+
+        // Only a start without any settings gets the new skin.
+        QTemporaryDir dir;
+        QSettings settings(dir.filePath("winamp.conf"), QSettings::IniFormat);
+        QVERIFY(isFirstStart(settings));
+        QVERIFY(!resolveSkinForLoad(kDefaultSkin).isEmpty() || builtinSkinDir("Steventechno-Party").isEmpty());
+        settings.setValue("MainWindow/x", 5);
+        QVERIFY(!isFirstStart(settings));
 
         SkinColorDialog dialog("blue", nullptr);
         QSignalSpy spy(&dialog, &SkinColorDialog::colorChosen);

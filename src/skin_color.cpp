@@ -28,6 +28,7 @@ constexpr Named kColors[] = {
     {"indigo", "Indigo", 0xff8474ff}, {"purple", "Purple", 0xffb45cf6},
     {"magenta", "Magenta", 0xffff4fd8}, {"pink", "Pink", 0xffff6fa3},
 };
+constexpr Named kOriginal = {"steventechno", "Steventechno Blue", 0xff29a5d7};
 constexpr QRgb kRainbow[] = {0xffff4953, 0xffff9622, 0xffffd041, 0xff63f97f, 0xff3bf69d,
                              0xff30cdee, 0xff5797ff, 0xff8464ff, 0xffcc55e9, 0xffff4fd8};
 
@@ -46,7 +47,7 @@ double luminance(const QColor &color) {
 
 const QVector<SkinAccent::Choice> &SkinAccent::solids() {
     static const auto list = [] {
-        QVector<Choice> out;
+        QVector<Choice> out = {{QString::fromLatin1(kOriginal.id), QString::fromLatin1(kOriginal.name)}};
         for (const auto &c : kColors) out.append({QString::fromLatin1(c.id), QString::fromLatin1(c.name)});
         return out;
     }();
@@ -79,7 +80,9 @@ SkinAccent SkinAccent::fromId(const QString &id) {
     SkinAccent accent;
     const bool soft = id.startsWith(QLatin1String("pastel-"));
     const QString name = soft ? id.mid(7) : id;
-    if (name == QLatin1String("rainbow")) {
+    if (id == QLatin1String(kOriginal.id)) {
+        accent.m_stops.append(QColor(kOriginal.color));
+    } else if (name == QLatin1String("rainbow")) {
         for (const QRgb c : kRainbow) accent.m_stops.append(QColor(c));
     } else if (!soft && id.size() == 7 && id.startsWith('#') && QColor(id).isValid()) {
         accent.m_stops.append(QColor(id));
@@ -264,23 +267,22 @@ SkinColorDialog::SkinColorDialog(const QString &current, QWidget *parent) : QDia
 
     auto *swatches = new QGridLayout;
     swatches->setSpacing(4);
-    int column = 0;
-    for (const auto *list : {&SkinAccent::solids(), &SkinAccent::pastels()}) {
-        const int row = list == &SkinAccent::solids() ? 0 : 1;
-        column = 0;
-        for (const auto &choice : *list) {
-            const QColor color = SkinAccent::fromId(choice.id).at(0);
-            auto *swatch = new QToolButton(this);
-            swatch->setFixedSize(22, 22);
-            swatch->setToolTip(row ? "Pastel " + choice.name.toLower() : choice.name);
-            swatch->setAccessibleName(swatch->toolTip());
-            swatch->setStyleSheet(QString("QToolButton {background:%1; border:1px solid rgba(0,0,0,90); border-radius:4px;}"
-                                          "QToolButton:hover, QToolButton:focus {border:2px solid palette(highlight);}")
-                                      .arg(color.name()));
-            connect(swatch, &QToolButton::clicked, this, [this, color] { show(color, nullptr); });
-            swatches->addWidget(swatch, row, column++);
-        }
-    }
+    const auto addSwatch = [&](const QString &id, const QString &name, int row, int column, int rows = 1) {
+        const QColor color = SkinAccent::fromId(id).at(0);
+        auto *swatch = new QToolButton(this);
+        swatch->setFixedSize(22, 22 * rows + swatches->spacing() * (rows - 1));
+        swatch->setToolTip(name);
+        swatch->setAccessibleName(name);
+        swatch->setStyleSheet(QString("QToolButton {background:%1; border:1px solid rgba(0,0,0,90); border-radius:4px;}"
+                                      "QToolButton:hover, QToolButton:focus {border:2px solid palette(highlight);}")
+                                  .arg(color.name()));
+        connect(swatch, &QToolButton::clicked, this, [this, color] { show(color, nullptr); });
+        swatches->addWidget(swatch, row, column, rows, 1);
+    };
+    const auto &solids = SkinAccent::solids(), &pastels = SkinAccent::pastels();
+    for (int i = 0; i < solids.size(); ++i) addSwatch(solids[i].id, solids[i].name, 0, i, i ? 1 : 2);
+    for (int i = 0; i < pastels.size(); ++i)
+        addSwatch(pastels[i].id, "Pastel " + pastels[i].name.toLower(), 1, i + 1);
     layout->addLayout(swatches);
 
     m_map = new ColorMap(this);

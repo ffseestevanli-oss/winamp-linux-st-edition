@@ -187,7 +187,10 @@ void WinampWindow::addSkinColorMenu(QMenu *skins) {
         group->addAction(act);
         connect(act, &QAction::triggered, this, [this, id = choice.id] { setSkinColor(id); });
     };
-    for (const auto &choice : SkinAccent::solids()) add(menu, choice);
+    for (const auto &choice : SkinAccent::solids()) {
+        add(menu, choice);
+        if (choice.id == standard) menu->addSeparator();
+    }
     menu->addSeparator();
     QMenu *soft = menu->addMenu("Pastel");
     soft->setStyleSheet(menu->styleSheet());

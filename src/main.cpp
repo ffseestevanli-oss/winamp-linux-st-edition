@@ -406,6 +406,8 @@ int main(int argc, char *argv[]) {
     // Load bitmaps — try saved skin, then project skins/default, then resource dir
     QSettings settings(configPath(), QSettings::IniFormat);
     QString skinPath = settings.value("skin").toString();
+    const bool firstStart = isFirstStart(settings);
+    if (firstStart) skinPath = kDefaultSkin;
     const QString loadPath = resolveSkinForLoad(skinPath);
     if (loadPath.isEmpty())
         skinPath.clear();
