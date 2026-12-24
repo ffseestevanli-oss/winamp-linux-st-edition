@@ -315,7 +315,11 @@ private slots:
         w.resize(w.width() + 90, w.height() + 40);
         w.arrangeModern();
         QVERIFY(w.mask().contains(QPoint(w.width() - 1, w.height() - 1)));
-        w.onSkinChanged(QString());
+        // An empty path is ignored, so go back the way Preferences does.
+        const QString classic = QFINDTESTDATA("../skins/default");
+        QVERIFY(!classic.isEmpty());
+        w.onSkinChanged(classic);
+        QVERIFY(!w.isModernSkin);
         QVERIFY(w.mask().isEmpty());
     }
 
