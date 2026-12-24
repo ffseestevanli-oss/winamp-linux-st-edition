@@ -5,19 +5,11 @@
 #include <QPainter>
 #include <QMouseEvent>
 #include <QMenu>
-#include <QTreeWidget>
-#include <QTableWidget>
-#include <QSplitter>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QLabel>
-#include <QHeaderView>
-#include <QFileSystemModel>
-#include <QStandardPaths>
 #include <QCoreApplication>
 #include "constants.h"
 #include "compat.h"
 #include "translator.h"
+#include "library_view.h"
 
 class MediaLibraryWindow : public QWidget {
     Q_OBJECT
@@ -27,40 +19,18 @@ public:
         setWindowTitle(TR("win.library.title", "Winamp Library"));
         setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
         setAttribute(Qt::WA_DeleteOnClose, false);  // Don't delete on close, just hide
-        resize(275, 300);
-        setMinimumSize(275, 200);
+        resize(620, 400);
+        setMinimumSize(480, 240);
         
         // Load gen.bmp and genex.bmp for skinning
         loadSkin();
         
-        // Create tree view for browsing music folders
-        treeView = new QTreeView(this);
-        fileModel = new QFileSystemModel(this);
-        
-        // Start at user's home music directory or home
-        QString musicPath = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
-        if (musicPath.isEmpty() || !QDir(musicPath).exists()) {
-            musicPath = QDir::homePath();
-        }
-        
-        fileModel->setRootPath(musicPath);
-        
-        // Filter for audio files
-        QStringList filters;
-        filters << "*.mp3" << "*.flac" << "*.ogg" << "*.wav" << "*.m4a" << "*.aac" 
-                << "*.wma" << "*.opus" << "*.mp4" << "*.avi" << "*.mkv" << "*.mov" << "*.webm";
-        fileModel->setNameFilters(filters);
-        fileModel->setNameFilterDisables(false); // Hide non-matching files
-        
-        treeView->setModel(fileModel);
-        treeView->setRootIndex(fileModel->index(musicPath));
-        treeView->setColumnWidth(0, 200);
-        treeView->setStyleSheet(QString("QTreeView { background-color: %1; color: %2; border: none; }")
-                               .arg(bgColor.name()).arg(fgColor.name()));
-        treeView->setSelectionMode(QTreeView::ExtendedSelection);
-        
-        // Double-click to add to playlist
-        connect(treeView, &QTreeView::doubleClicked, this, &MediaLibraryWindow::onItemDoubleClicked);
+        index = new MediaIndex(MediaIndex::defaultCacheFile(), this);
+        index->load();
+        view = new LibraryView(index, this);
+        view->setColors(bgColor, fgColor);
+        connect(view, &LibraryView::playRequested, this, &MediaLibraryWindow::playRequested);
+        connect(view, &LibraryView::enqueueRequested, this, &MediaLibraryWindow::enqueueRequested);
         
         updateLayout();
         
@@ -69,11 +39,11 @@ public:
         resizeEdge = NoEdge;
     }
     
-    void setPlaylistWindow(QObject *pl) { playlistWindow = pl; }
+    MediaIndex *mediaIndex() const { return index; }
     
 signals:
-    void addToPlaylist(const QString &filePath);
-    void addToPlaylistRecursive(const QString &dirPath);
+    void playRequested(const QVector<LibraryTrack> &tracks, int start, bool shuffle);
+    void enqueueRequested(const QVector<LibraryTrack> &tracks);
     
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -222,20 +192,6 @@ protected:
         }
     }
     
-private slots:
-    void onItemDoubleClicked(const QModelIndex &index) {
-        QString path = fileModel->filePath(index);
-        QFileInfo info(path);
-        
-        if (info.isFile()) {
-            // Single file - add to playlist
-            emit addToPlaylist(path);
-        } else if (info.isDir()) {
-            // Directory - add all audio files recursively
-            emit addToPlaylistRecursive(path);
-        }
-    }
-    
 private:
     enum ResizeEdge {
         NoEdge = 0,
@@ -340,14 +296,14 @@ private:
     }
     
     void updateLayout() {
-        // Position tree view inside the window frame (24px border on all sides)
-        if (treeView) {
-            treeView->setGeometry(24, 24, width() - 48, height() - 48);
+        // Position the library inside the window frame (24px border on all sides)
+        if (view) {
+            view->setGeometry(24, 24, width() - 48, height() - 48);
         }
     }
     
-    QTreeView *treeView;
-    QFileSystemModel *fileModel;
+    LibraryView *view = nullptr;
+    MediaIndex *index = nullptr;
     QPixmap genBitmap;
     QPixmap genexBitmap;
     QColor bgColor;
@@ -359,7 +315,5 @@ private:
     QPoint dragStartPos;
     QPoint resizeStartPos;
     QRect resizeStartGeometry;
-    
-    QObject *playlistWindow = nullptr;
 };
 

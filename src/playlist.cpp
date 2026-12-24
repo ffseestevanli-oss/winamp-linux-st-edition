@@ -7,8 +7,8 @@
 #include <QRandomGenerator>
 #include <QSpinBox>
 #include <QCheckBox>
+#include <QStandardPaths>
 #include <QThread>
-#include <QDirIterator>
 #include <algorithm>
 #include <limits>
 #include <random>
@@ -18,6 +18,7 @@ PlaylistWindow::~PlaylistWindow() {
     cancelDurationProbes();
     if (folderScanAlive)
         folderScanAlive->store(false);
+    folderScanCancelled->store(true);
     const QList<QThread *> threads = folderScanThreads;
     folderScanThreads.clear();
     for (QThread *thread : threads) {
@@ -27,12 +28,31 @@ PlaylistWindow::~PlaylistWindow() {
     }
 }
 
+// Rows are rebuilt on every sort, move and removal. Opening each file again for
+// its title made that slow on a long playlist.
+QString PlaylistWindow::trackTitle(const QString &filePath) {
+    const auto cached = titleCache.constFind(filePath);
+    if (cached != titleCache.constEnd())
+        return cached.value();
+    const LibraryTrack *known = library ? library->find(filePath) : nullptr;
+    const QString title = known ? known->playlistTitle() : TagMetadata::displayTitle(filePath);
+    titleCache.insert(filePath, title);
+    return title;
+}
+
+void PlaylistWindow::tagsEdited(const QString &filePath) {
+    if (library)
+        library->refreshFile(filePath);
+    titleCache.remove(filePath);
+    rebuildListDisplay();
+}
+
 QString PlaylistWindow::trackDisplayName(int index, const QString &filePath) {
     QString title;
     if (index >= 0 && index < trackSpans.size() && !trackSpans[index].title.isEmpty())
         title = trackSpans[index].title;
     else
-        title = TagMetadata::displayTitle(filePath);
+        title = trackTitle(filePath);
     if (!showTrackNumbersInPlaylist) return title;
     return QString("%1. %2").arg(index + 1).arg(title);
 }
@@ -675,22 +695,31 @@ void PlaylistWindow::removeDuplicates() {
 }
 
 void PlaylistWindow::sortByTitle() {
+    isShuffledOrder = false;
     QVector<int> order(tracks.size());
     for (int i = 0; i < order.size(); ++i)
         order[i] = i;
-    std::sort(order.begin(), order.end(), [this](int a, int b) {
-        const QString ta = (a < trackSpans.size() && !trackSpans[a].title.isEmpty())
-            ? trackSpans[a].title : TagMetadata::sortTitleKey(tracks[a]);
-        const QString tb = (b < trackSpans.size() && !trackSpans[b].title.isEmpty())
-            ? trackSpans[b].title : TagMetadata::sortTitleKey(tracks[b]);
-        return ta < tb;
-    });
+    // One key per row. Reading tags inside the comparison opened every file
+    // many times over.
+    QStringList keys;
+    keys.reserve(tracks.size());
+    for (int i = 0; i < tracks.size(); ++i) {
+        const LibraryTrack *known = library ? library->find(tracks[i]) : nullptr;
+        if (i < trackSpans.size() && !trackSpans[i].title.isEmpty())
+            keys << trackSpans[i].title;
+        else if (known && (!known->artist.isEmpty() || !known->title.isEmpty()))
+            keys << (known->artist + QLatin1Char('\x1f') + known->title).toLower();
+        else
+            keys << TagMetadata::sortTitleKey(tracks[i]);
+    }
+    std::sort(order.begin(), order.end(), [&keys](int a, int b) { return keys[a] < keys[b]; });
     permutePlaylist(&tracks, &trackDurations, &trackSpans, order);
     rebuildListDisplay();
     updateTotalTimeDisplay();
 }
 
 void PlaylistWindow::sortByFilename() {
+    isShuffledOrder = false;
     QVector<int> order(tracks.size());
     for (int i = 0; i < order.size(); ++i)
         order[i] = i;
@@ -703,6 +732,7 @@ void PlaylistWindow::sortByFilename() {
 }
 
 void PlaylistWindow::sortByPath() {
+    isShuffledOrder = false;
     QVector<int> order(tracks.size());
     for (int i = 0; i < order.size(); ++i)
         order[i] = i;
@@ -885,15 +915,39 @@ void PlaylistWindow::addTrack(const QString &filePath, const QString &cueTag) {
         updateTotalTimeDisplay();
         return;
     }
+    if (remote) {
+        updateTotalTimeDisplay();
+        return;
+    }
+    if (const LibraryTrack *known = library ? library->find(location) : nullptr;
+        known && known->lengthMs > 0) {
+        if (trackSpans.last().endMs < 0)
+            trackDurations.last() = qMax(qint64(0), known->lengthMs - trackSpans.last().startMs);
+        updateTotalTimeDisplay();
+        return;
+    }
     updateTotalTimeDisplay();
-
-    if (remote) return;
 
     // Queue async duration probe (non-blocking — replaces old QEventLoop pattern)
     durationProbeQueue.append(location);
     if (!durationProbeActive) {
         startNextDurationProbe();
     }
+}
+
+void PlaylistWindow::addLibraryTracks(const QVector<LibraryTrack> &added) {
+    listWidget->setUpdatesEnabled(false);
+    for (const LibraryTrack &track : added) {
+        titleCache.insert(track.path, track.playlistTitle());
+        tracks.append(track.path);
+        trackSpans.append(CueSpan());
+        trackDurations.append(track.lengthMs);
+        auto *item = new QListWidgetItem(trackDisplayName(tracks.size() - 1, track.path));
+        item->setData(Qt::UserRole, track.path);
+        listWidget->addItem(item);
+    }
+    listWidget->setUpdatesEnabled(true);
+    updateTotalTimeDisplay();
 }
 
 CueSpan PlaylistWindow::spanAt(int index) const {
@@ -936,29 +990,26 @@ void PlaylistWindow::addFolderAsync(const QString &dirPath, bool autoPlay) {
     const auto alive = folderScanAlive;
     const auto scan = scanGeneration;
     const auto request = autoPlay ? ++autoplayGeneration : autoplayGeneration;
-    QThread *thread = QThread::create([this, alive, dirPath, autoPlay, scan, request]() {
-        QDirIterator it(dirPath, {"*.mp3", "*.wav", "*.flac", "*.ogg", "*.m4a", "*.aac", "*.wma", "*.opus",
-                                 "*.avi", "*.mkv", "*.mp4", "*.m4v", "*.webm", "*.mov", "*.mpg", "*.mpeg", "*.wmv", "*.ogv"},
-                        QDir::Files, QDirIterator::Subdirectories);
-        QStringList files;
-        while (it.hasNext()) {
-            if (!alive->load() || QThread::currentThread()->isInterruptionRequested())
-                return;
-            files.append(it.next());
-        }
-        if (!alive->load() || QThread::currentThread()->isInterruptionRequested())
+    const auto cancelled = folderScanCancelled;
+    const QVector<LibraryTrack> known = library ? library->tracks() : QVector<LibraryTrack>();
+    QThread *thread = QThread::create([this, alive, cancelled, known, dirPath, autoPlay, scan, request]() {
+        const auto stop = [alive] {
+            return !alive->load() || QThread::currentThread()->isInterruptionRequested();
+        };
+        if (stop())
             return;
-        std::sort(files.begin(), files.end());
-        if (!alive->load())
+        MediaScanOptions options;
+        options.includeVideo = true;
+        options.cancelled = cancelled.get();
+        const QVector<LibraryTrack> files = scanMedia({dirPath}, known, options);
+        if (stop())
             return;
 
         QMetaObject::invokeMethod(this, [this, alive, files, autoPlay, scan, request]() {
             if (!alive->load() || scan != scanGeneration)
                 return;
             int startIdx = tracks.size();
-            for (const QString &file : files) {
-                addTrack(file);
-            }
+            addLibraryTracks(files);
             if (autoPlay && request == autoplayGeneration && startIdx < tracks.size()) {
                 setCurrentTrackIndex(startIdx);
                 if (mainWindow)
@@ -1065,6 +1116,10 @@ int PlaylistWindow::queuedTrack(bool consume) {
 void PlaylistWindow::clearPlaylist() {
     ++scanGeneration;
     for (auto *thread : folderScanThreads) thread->requestInterruption();
+    folderScanCancelled->store(true);
+    folderScanCancelled = std::make_shared<std::atomic<bool>>(false);
+    titleCache.clear();
+    isShuffledOrder = false;
     cancelFolderAutoplay();
     playQueue.clear();
     cancelDurationProbes();
@@ -1603,6 +1658,7 @@ void PlaylistWindow::saveSettings(QSettings &s) {
         cueEnd << QString::number(span.endMs);
         cueTitle << span.title;
     }
+    s.setValue("shuffledOrder", isShuffledOrder);
     s.setValue("cueStart", cueStart);
     s.setValue("cueEnd", cueEnd);
     s.setValue("cueTitle", cueTitle);
@@ -1644,6 +1700,7 @@ void PlaylistWindow::loadSettings(QSettings &s) {
         QString raw = s.value("tracks").toString();
         savedTracks = raw.split(", ", Qt::SkipEmptyParts);
     }
+    isShuffledOrder = s.value("shuffledOrder", false).toBool();
     const QStringList cueStart = s.value("cueStart").toStringList();
     const QStringList cueEnd = s.value("cueEnd").toStringList();
     const QStringList cueTitle = s.value("cueTitle").toStringList();
@@ -1768,8 +1825,8 @@ void PlaylistWindow::showContextMenu(QPoint globalPos) {
         if (row >= 0 && row < tracks.size()) {
             auto *dlg = new FileInfoDialog(tracks[row], nullptr, this);
             dlg->setAttribute(Qt::WA_DeleteOnClose);
-            connect(dlg, &FileInfoDialog::tagsSaved, this, [this](const QString &) {
-                rebuildListDisplay();
+            connect(dlg, &FileInfoDialog::tagsSaved, this, [this](const QString &path) {
+                tagsEdited(path);
             });
             dlg->exec();
         }
@@ -1912,8 +1969,8 @@ void PlaylistWindow::showMiscMenu(QPoint globalPos) {
         if (row >= 0 && row < tracks.size()) {
             auto *dlg = new FileInfoDialog(tracks[row], nullptr, this);
             dlg->setAttribute(Qt::WA_DeleteOnClose);
-            connect(dlg, &FileInfoDialog::tagsSaved, this, [this](const QString &) {
-                rebuildListDisplay();
+            connect(dlg, &FileInfoDialog::tagsSaved, this, [this](const QString &path) {
+                tagsEdited(path);
             });
             dlg->exec();
         }

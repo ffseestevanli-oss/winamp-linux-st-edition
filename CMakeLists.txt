@@ -75,6 +75,10 @@ add_executable(winamp
     src/video.cpp
     src/milkdrop.h
     src/media_library.h
+    src/media_index.h
+    src/media_index.cpp
+    src/library_view.h
+    src/library_view.cpp
     src/mpris2_adaptors.h
     src/python_plugin.h
     src/python_plugin.cpp
@@ -240,6 +244,10 @@ add_test(NAME eq_dsp_test COMMAND winamp_tests)
 add_executable(playlist_tests
     tests/test_playlist.cpp
     src/playlist.cpp
+    src/media_index.h
+    src/media_index.cpp
+    src/library_view.h
+    src/library_view.cpp
     src/cue_sheet.cpp
     src/disc.cpp
     src/equalizer.cpp
@@ -277,6 +285,10 @@ add_executable(playback_tests
     src/winamp_window.h
     src/modern_player.cpp
     src/media_library.h
+    src/media_index.h
+    src/media_index.cpp
+    src/library_view.h
+    src/library_view.cpp
     src/mpris2_adaptors.h
     src/milkdrop.h
     src/cue_sheet.cpp
@@ -321,6 +333,23 @@ target_link_libraries(tag_metadata_tests PRIVATE
     PkgConfig::TAGLIB
 )
 add_test(NAME tag_metadata_test COMMAND tag_metadata_tests)
+
+add_executable(library_tests
+    tests/test_library.cpp
+    src/media_index.h
+    src/media_index.cpp
+    src/library_view.h
+    src/library_view.cpp
+    src/tag_metadata.cpp
+)
+target_link_libraries(library_tests PRIVATE
+    ${QT_PACKAGE}::Core
+    ${QT_PACKAGE}::Gui
+    ${QT_PACKAGE}::Widgets
+    ${QT_PACKAGE}::Test
+    PkgConfig::TAGLIB
+)
+add_test(NAME library_test COMMAND library_tests)
 
 # CPack Packaging
 # Override from CI with e.g. -DWINAMP_DISTRO_ID=ubuntu-24.04 -DCPACK_GENERATOR="DEB;TGZ"

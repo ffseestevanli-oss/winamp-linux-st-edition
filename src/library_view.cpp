@@ -1,0 +1,527 @@
+// library_view.cpp — what the media library window shows inside its frame
+#include "library_view.h"
+#include "constants.h"
+#include "tag_metadata.h"
+
+#include <QContextMenuEvent>
+#include <QFileDialog>
+#include <QFileSystemModel>
+#include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QLocale>
+#include <QMenu>
+#include <QPushButton>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QStandardPaths>
+#include <QTabBar>
+#include <QTreeView>
+#include <QVBoxLayout>
+#include <algorithm>
+
+namespace {
+
+QString lengthText(qint64 ms) {
+    if (ms <= 0)
+        return QString();
+    const qint64 seconds = ms / 1000;
+    const QString tail = QStringLiteral("%1").arg(seconds % 60, 2, 10, QLatin1Char('0'));
+    if (seconds < 3600)
+        return QStringLiteral("%1:%2").arg(seconds / 60).arg(tail);
+    return QStringLiteral("%1:%2:%3").arg(seconds / 3600)
+        .arg(seconds / 60 % 60, 2, 10, QLatin1Char('0')).arg(tail);
+}
+
+QString trackCountText(int count) {
+    return count == 1 ? QStringLiteral("1 track")
+                      : QStringLiteral("%1 tracks").arg(QLocale().toString(count));
+}
+
+} // namespace
+
+void LibraryTrackModel::setTracks(const QVector<LibraryTrack> &tracks) {
+    beginResetModel();
+    m_tracks = tracks;
+    sortTracks();
+    endResetModel();
+}
+
+int LibraryTrackModel::rowCount(const QModelIndex &parent) const {
+    return parent.isValid() ? 0 : m_tracks.size();
+}
+
+int LibraryTrackModel::columnCount(const QModelIndex &parent) const {
+    return parent.isValid() ? 0 : ColumnCount;
+}
+
+QVariant LibraryTrackModel::data(const QModelIndex &index, int role) const {
+    if (!index.isValid() || index.row() >= m_tracks.size())
+        return {};
+    const LibraryTrack &track = m_tracks.at(index.row());
+    if (role == Qt::TextAlignmentRole && (index.column() == Number || index.column() == Length))
+        return int(Qt::AlignRight | Qt::AlignVCenter);
+    if (role != Qt::DisplayRole && role != Qt::ToolTipRole)
+        return {};
+    switch (index.column()) {
+    case Title: return track.displayTitle();
+    case Artist: return track.artist;
+    case Album: return track.album;
+    case Number: return track.track > 0 ? QString::number(track.track) : QString();
+    case Genre: return track.genre;
+    case Length: return lengthText(track.lengthMs);
+    }
+    return {};
+}
+
+QVariant LibraryTrackModel::headerData(int section, Qt::Orientation orientation, int role) const {
+    static const char *const names[] = {"Title", "Artist", "Album", "#", "Genre", "Length"};
+    if (orientation != Qt::Horizontal || role != Qt::DisplayRole || section < 0
+        || section >= ColumnCount)
+        return {};
+    return QString::fromLatin1(names[section]);
+}
+
+void LibraryTrackModel::sort(int column, Qt::SortOrder order) {
+    m_sortColumn = column;
+    m_sortOrder = order;
+    // Rows move, so a selection kept by row number would point at other songs.
+    beginResetModel();
+    sortTracks();
+    endResetModel();
+}
+
+void LibraryTrackModel::sortTracks() {
+    if (m_sortColumn < 0)
+        return;
+    const auto sortBy = [this](auto value) {
+        const bool up = m_sortOrder == Qt::AscendingOrder;
+        std::stable_sort(m_tracks.begin(), m_tracks.end(),
+                         [&](const LibraryTrack &a, const LibraryTrack &b) {
+            return up ? value(a, b) < 0 : value(a, b) > 0;
+        });
+    };
+    const auto text = [](QString LibraryTrack::*field) {
+        return [field](const LibraryTrack &a, const LibraryTrack &b) {
+            return QString::compare(a.*field, b.*field, Qt::CaseInsensitive);
+        };
+    };
+    switch (m_sortColumn) {
+    case Title:
+        sortBy([](const LibraryTrack &a, const LibraryTrack &b) {
+            return QString::compare(a.displayTitle(), b.displayTitle(), Qt::CaseInsensitive);
+        });
+        break;
+    case Artist: sortBy(text(&LibraryTrack::artist)); break;
+    case Album: sortBy(text(&LibraryTrack::album)); break;
+    case Genre: sortBy(text(&LibraryTrack::genre)); break;
+    case Number:
+        sortBy([](const LibraryTrack &a, const LibraryTrack &b) { return a.track - b.track; });
+        break;
+    case Length:
+        sortBy([](const LibraryTrack &a, const LibraryTrack &b) { return a.lengthMs - b.lengthMs; });
+        break;
+    }
+}
+
+LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), m_index(index) {
+    m_tabs = new QTabBar(this);
+    for (const char *name : {"All tracks", "Artists", "Albums", "Genres", "Folders"})
+        m_tabs->addTab(QString::fromLatin1(name));
+    m_tabs->setDrawBase(false);
+    m_tabs->setExpanding(false);
+    m_search = new QLineEdit(this);
+    m_search->setPlaceholderText("Search");
+    m_search->setClearButtonEnabled(true);
+
+    m_groupList = new QListWidget;
+    m_groupList->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_groupList->setUniformItemSizes(true);
+    m_model = new LibraryTrackModel(this);
+    m_trackView = new QTreeView;
+    m_trackView->setModel(m_model);
+    m_trackView->setRootIsDecorated(false);
+    m_trackView->setUniformRowHeights(true);
+    m_trackView->setAllColumnsShowFocus(true);
+    m_trackView->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_trackView->header()->setSortIndicator(-1, Qt::AscendingOrder);
+    m_trackView->setSortingEnabled(true);
+    m_trackView->header()->setStretchLastSection(false);
+    m_trackView->header()->setSectionResizeMode(LibraryTrackModel::Title, QHeaderView::Stretch);
+    m_trackView->setColumnWidth(LibraryTrackModel::Artist, 110);
+    m_trackView->setColumnWidth(LibraryTrackModel::Album, 110);
+    m_trackView->setColumnWidth(LibraryTrackModel::Number, 32);
+    m_trackView->setColumnWidth(LibraryTrackModel::Genre, 70);
+    m_trackView->setColumnWidth(LibraryTrackModel::Length, 52);
+
+    auto *splitter = new QSplitter;
+    splitter->addWidget(m_groupList);
+    splitter->addWidget(m_trackView);
+    splitter->setStretchFactor(0, 1);
+    splitter->setStretchFactor(1, 3);
+    splitter->setChildrenCollapsible(false);
+
+    m_folderModel = new QFileSystemModel(this);
+    QStringList filters;
+    for (const QString &suffix : TagMetadata::audioSuffixes())
+        filters << "*." + suffix;
+    filters << "*.mp4" << "*.avi" << "*.mkv" << "*.mov" << "*.webm";
+    m_folderModel->setNameFilters(filters);
+    m_folderModel->setNameFilterDisables(false);
+    m_folderView = new QTreeView;
+    m_folderView->setModel(m_folderModel);
+    m_folderView->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_folderView->setColumnWidth(0, 260);
+
+    m_pages = new QStackedWidget(this);
+    m_pages->addWidget(splitter);
+    m_pages->addWidget(m_folderView);
+
+    m_shuffleAll = new QPushButton("Shuffle all", this);
+    m_shuffle = new QPushButton(this);
+    m_play = new QPushButton("Play", this);
+    m_enqueue = new QPushButton("Enqueue", this);
+    auto *folders = new QPushButton("Folders...", this);
+    folders->setToolTip("Choose which folders are in the library");
+    m_rescan = new QPushButton("Rescan", this);
+    m_rescan->setToolTip("Look for new and changed files. Shift+click reads every file again.");
+    m_status = new QLabel(this);
+    m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    for (QPushButton *button : findChildren<QPushButton *>())
+        button->setFocusPolicy(Qt::NoFocus);
+
+    auto *top = new QHBoxLayout;
+    top->addWidget(m_tabs, 1);
+    top->addWidget(m_search);
+    m_search->setFixedWidth(130);
+    auto *actions = new QHBoxLayout;
+    actions->addWidget(m_shuffleAll);
+    actions->addWidget(m_shuffle);
+    actions->addStretch(1);
+    actions->addWidget(m_play);
+    actions->addWidget(m_enqueue);
+    auto *bottom = new QHBoxLayout;
+    bottom->addWidget(m_status, 1);
+    bottom->addWidget(folders);
+    bottom->addWidget(m_rescan);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(2, 2, 2, 2);
+    layout->setSpacing(4);
+    layout->addLayout(top);
+    layout->addWidget(m_pages, 1);
+    layout->addLayout(actions);
+    layout->addLayout(bottom);
+
+    connect(m_tabs, &QTabBar::currentChanged, this, [this] { rebuild(); });
+    connect(m_search, &QLineEdit::textChanged, this, [this] { rebuild(); });
+    connect(m_groupList, &QListWidget::itemSelectionChanged, this, [this] { showSelection(); });
+    connect(m_groupList, &QListWidget::itemDoubleClicked, this, [this] { act(Play); });
+    connect(m_trackView, &QTreeView::doubleClicked, this, [this](const QModelIndex &row) {
+        emit playRequested(m_model->tracks(), row.row(), false);
+    });
+    connect(m_folderView, &QTreeView::doubleClicked, this, [this] { act(Enqueue); });
+    connect(m_trackView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            [this] { updateButtons(); });
+    connect(m_model, &QAbstractItemModel::modelReset, this, [this] { updateButtons(); });
+    connect(m_folderView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            [this] { updateButtons(); });
+    for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_groupList),
+                                    static_cast<QAbstractItemView *>(m_trackView),
+                                    static_cast<QAbstractItemView *>(m_folderView)}) {
+        view->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(view, &QWidget::customContextMenuRequested, this,
+                [this, view](const QPoint &pos) { showContextMenu(view->viewport(), pos); });
+    }
+    connect(m_shuffleAll, &QPushButton::clicked, this, &LibraryView::shuffleAll);
+    connect(m_shuffle, &QPushButton::clicked, this, [this] { act(Shuffle); });
+    connect(m_play, &QPushButton::clicked, this, [this] { act(Play); });
+    connect(m_enqueue, &QPushButton::clicked, this, [this] { act(Enqueue); });
+    connect(folders, &QPushButton::clicked, this, &LibraryView::chooseFolders);
+    connect(m_rescan, &QPushButton::clicked, this, [this] {
+        m_index->rescan(QGuiApplication::keyboardModifiers() & Qt::ShiftModifier);
+        updateStatus();
+    });
+
+    connect(m_index, &MediaIndex::tracksChanged, this, [this] { rebuild(); });
+    connect(m_index, &MediaIndex::scanProgress, this, [this](int done, int total) {
+        m_status->setText(QStringLiteral("Scanning %1 of %2")
+                              .arg(QLocale().toString(done), QLocale().toString(total)));
+    });
+    connect(m_index, &MediaIndex::scanFinished, this, [this] { updateStatus(); });
+    setFolderRoot();
+    rebuild();
+}
+
+void LibraryView::setColors(const QColor &background, const QColor &text) {
+    const auto mix = [&](qreal amount) {
+        return QColor::fromRgbF(background.redF() + (text.redF() - background.redF()) * amount,
+                                background.greenF() + (text.greenF() - background.greenF()) * amount,
+                                background.blueF() + (text.blueF() - background.blueF()) * amount)
+            .name();
+    };
+    setStyleSheet(QStringLiteral(
+        "* { color: %2; font-size: 11px; }"
+        "QListView, QTreeView, QLineEdit { background: %1; border: 1px solid %3; }"
+        "QListView::item:selected, QTreeView::item:selected { background: %3; color: %2; }"
+        "QHeaderView::section { background: %4; border: none; border-right: 1px solid %3; padding: 2px 4px; }"
+        "QPushButton { background: %4; border: 1px solid %3; padding: 3px 8px; }"
+        "QPushButton:hover { background: %3; }"
+        "QPushButton:pressed { background: %1; }"
+        "QPushButton:disabled { color: %5; }"
+        "QTabBar { background: transparent; }"
+        "QTabBar::tab { background: %1; border: 1px solid %3; padding: 3px 7px; margin-right: 1px; }"
+        "QTabBar::tab:selected { background: %3; }"
+        "QMenu { background: %1; border: 1px solid %3; }"
+        "QMenu::item:selected { background: %3; }"
+        "QMenu::item:disabled { color: %5; }")
+        .arg(background.name(), text.name(), mix(0.32), mix(0.12), mix(0.45)));
+}
+
+void LibraryView::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    // The saved library is on screen at once. Look for changes behind it.
+    if (!m_checkedFolders) {
+        m_checkedFolders = true;
+        m_index->rescan();
+        updateStatus();
+    }
+}
+
+LibraryView::Tab LibraryView::tab() const {
+    return static_cast<Tab>(m_tabs->currentIndex());
+}
+
+void LibraryView::rebuild() {
+    const Tab current = tab();
+    const QVector<LibraryTrack> &all = m_index->tracks();
+    const QStringList words =
+        m_search->text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+
+    m_matches.clear();
+    m_matches.reserve(all.size());
+    for (int i = 0; i < all.size(); ++i) {
+        const LibraryTrack &t = all.at(i);
+        const bool match = std::all_of(words.cbegin(), words.cend(), [&t](const QString &word) {
+            return t.displayTitle().contains(word, Qt::CaseInsensitive)
+                || t.artist.contains(word, Qt::CaseInsensitive)
+                || t.albumArtist.contains(word, Qt::CaseInsensitive)
+                || t.album.contains(word, Qt::CaseInsensitive)
+                || t.genre.contains(word, Qt::CaseInsensitive);
+        });
+        if (match)
+            m_matches.append(i);
+    }
+
+    m_pages->setCurrentIndex(current == Folders ? 1 : 0);
+    m_groupList->setVisible(current != Tracks && current != Folders);
+    m_search->setEnabled(current != Folders);
+
+    const QSignalBlocker blocker(m_groupList);
+    m_groupList->clear();
+    m_groups.clear();
+    if (current == Artists || current == Albums || current == Genres) {
+        QHash<QString, int> byKey;
+        for (int i : std::as_const(m_matches)) {
+            const LibraryTrack &t = all.at(i);
+            const QString name = current == Artists ? t.artist
+                : current == Albums ? t.album : t.genre;
+            const QString key = current == Albums ? t.albumKey() : name.toLower();
+            auto it = byKey.find(key);
+            if (it == byKey.end()) {
+                it = byKey.insert(key, m_groups.size());
+                m_groups.append({name, {}});
+            }
+            m_groups[it.value()].tracks.append(i);
+        }
+        if (current == Albums) {
+            for (Group &group : m_groups) {
+                if (group.name.isEmpty())
+                    continue;
+                const LibraryTrack &first = all.at(group.tracks.first());
+                QString artist = first.albumArtist;
+                if (artist.isEmpty()) {
+                    const bool same = std::all_of(
+                        group.tracks.cbegin(), group.tracks.cend(), [&](int i) {
+                            return all.at(i).artist.compare(first.artist, Qt::CaseInsensitive) == 0;
+                        });
+                    artist = same ? first.artist : QStringLiteral("Various artists");
+                }
+                if (!artist.isEmpty())
+                    group.name += QStringLiteral(" - ") + artist;
+            }
+        }
+        const QString unknown = current == Artists ? "Unknown artist"
+            : current == Albums ? "Unknown album" : "No genre";
+        // Files without the tag go last.
+        std::sort(m_groups.begin(), m_groups.end(), [](const Group &a, const Group &b) {
+            if (a.name.isEmpty() != b.name.isEmpty())
+                return b.name.isEmpty();
+            return QString::compare(a.name, b.name, Qt::CaseInsensitive) < 0;
+        });
+        for (Group &group : m_groups) {
+            if (group.name.isEmpty())
+                group.name = unknown;
+            m_groupList->addItem(QStringLiteral("%1 (%2)").arg(group.name).arg(group.tracks.size()));
+        }
+    }
+    showSelection();
+    updateStatus();
+}
+
+QVector<LibraryView::Group> LibraryView::selectedGroups() const {
+    QVector<int> rows;
+    for (const QModelIndex &row : m_groupList->selectionModel()->selectedIndexes())
+        rows.append(row.row());
+    std::sort(rows.begin(), rows.end());
+    QVector<Group> groups;
+    for (int row : std::as_const(rows))
+        groups.append(m_groups.at(row));
+    return groups;
+}
+
+void LibraryView::showSelection() {
+    const QVector<Group> groups = selectedGroups();
+    QVector<int> rows;
+    if (groups.isEmpty())
+        rows = m_matches;
+    for (const Group &group : groups)
+        rows += group.tracks;
+    QVector<LibraryTrack> tracks;
+    tracks.reserve(rows.size());
+    for (int row : std::as_const(rows))
+        tracks.append(m_index->tracks().at(row));
+    m_model->setTracks(tracks);
+    updateButtons();
+}
+
+void LibraryView::updateButtons() {
+    const Tab current = tab();
+    const bool filtered = !m_search->text().trimmed().isEmpty();
+    m_shuffleAll->setText(filtered && current != Folders ? "Shuffle results" : "Shuffle all");
+    m_shuffleAll->setEnabled(current == Folders ? !m_index->tracks().isEmpty()
+                                                : !m_matches.isEmpty());
+
+    static const char *const names[] = {"selected", "artist", "album", "genre", "folder"};
+    const int chosen = current == Tracks ? m_trackView->selectionModel()->selectedRows().size()
+        : current == Folders ? m_folderView->selectionModel()->selectedRows().size()
+                             : m_groupList->selectionModel()->selectedIndexes().size();
+    QString label = QStringLiteral("Shuffle ") + QString::fromLatin1(names[current]);
+    if (chosen > 1 && current != Tracks)
+        label = QStringLiteral("Shuffle %1 %2s").arg(chosen).arg(QString::fromLatin1(names[current]));
+    m_shuffle->setText(label);
+    m_shuffle->setEnabled(chosen > 0);
+    const bool canPlay = current == Folders ? chosen > 0 : !m_model->tracks().isEmpty();
+    m_play->setEnabled(canPlay);
+    m_enqueue->setEnabled(canPlay);
+}
+
+void LibraryView::updateStatus() {
+    if (m_index->isScanning()) {
+        m_status->setText("Scanning...");
+        return;
+    }
+    const int total = m_index->tracks().size();
+    if (m_index->folders().isEmpty())
+        m_status->setText("Choose a music folder to start");
+    else if (m_matches.size() != total)
+        m_status->setText(QStringLiteral("%1 of %2").arg(QLocale().toString(int(m_matches.size())),
+                                                         trackCountText(total)));
+    else
+        m_status->setText(trackCountText(total));
+}
+
+void LibraryView::act(Action action) {
+    const auto send = [this, action](const QVector<LibraryTrack> &tracks) {
+        if (tracks.isEmpty())
+            return;
+        if (action == Enqueue)
+            emit enqueueRequested(tracks);
+        else
+            emit playRequested(tracks, 0, action == Shuffle);
+    };
+
+    if (tab() == Folders) {
+        QStringList paths;
+        for (const QModelIndex &row : m_folderView->selectionModel()->selectedRows())
+            paths << m_folderModel->filePath(row);
+        if (!paths.isEmpty())
+            m_index->collect(paths, send);
+        return;
+    }
+    QVector<int> rows;
+    for (const QModelIndex &row : m_trackView->selectionModel()->selectedRows())
+        rows.append(row.row());
+    // The group button names the group, so songs picked on the right don't narrow it.
+    if (rows.isEmpty() || (action == Shuffle && tab() != Tracks)) {
+        send(m_model->tracks());
+        return;
+    }
+    std::sort(rows.begin(), rows.end());
+    QVector<LibraryTrack> tracks;
+    for (int row : std::as_const(rows))
+        tracks.append(m_model->tracks().at(row));
+    send(tracks);
+}
+
+void LibraryView::shuffleAll() {
+    QVector<LibraryTrack> tracks;
+    if (tab() == Folders) {
+        tracks = m_index->tracks();
+    } else {
+        tracks.reserve(m_matches.size());
+        for (int row : std::as_const(m_matches))
+            tracks.append(m_index->tracks().at(row));
+    }
+    if (!tracks.isEmpty())
+        emit playRequested(tracks, 0, true);
+}
+
+void LibraryView::showContextMenu(QWidget *view, const QPoint &pos) {
+    QMenu menu(this);
+    QAction *play = menu.addAction(m_play->text());
+    play->setEnabled(m_play->isEnabled());
+    QAction *shuffle = menu.addAction(m_shuffle->text());
+    shuffle->setEnabled(m_shuffle->isEnabled());
+    QAction *enqueue = menu.addAction(m_enqueue->text());
+    enqueue->setEnabled(m_enqueue->isEnabled());
+    const QAction *chosen = menu.exec(view->mapToGlobal(pos));
+    if (chosen == play) act(Play);
+    else if (chosen == shuffle) act(Shuffle);
+    else if (chosen == enqueue) act(Enqueue);
+}
+
+void LibraryView::chooseFolders() {
+    QMenu menu(this);
+    QAction *add = menu.addAction("Add folder...");
+    if (!m_index->folders().isEmpty())
+        menu.addSeparator();
+    QHash<QAction *, QString> removals;
+    for (const QString &folder : m_index->folders())
+        removals.insert(menu.addAction("Remove " + folder), folder);
+    QAction *chosen = menu.exec(QCursor::pos());
+    if (!chosen)
+        return;
+    QStringList folders = m_index->folders();
+    if (chosen == add) {
+        const QString folder = QFileDialog::getExistingDirectory(
+            this, "Add a music folder", folders.value(0, QDir::homePath()));
+        if (folder.isEmpty())
+            return;
+        folders << folder;
+    } else {
+        folders.removeAll(removals.value(chosen));
+    }
+    m_index->setFolders(folders);
+    setFolderRoot();
+    updateStatus();
+}
+
+void LibraryView::setFolderRoot() {
+    QString root = m_index->folders().value(0);
+    if (root.isEmpty() || !QDir(root).exists())
+        root = QDir::homePath();
+    m_folderView->setRootIndex(m_folderModel->setRootPath(root));
+}

@@ -200,34 +200,11 @@ public:
         // Create media library window (hidden by default)
         mediaLibraryWindow = new MediaLibraryWindow(this);
         mediaLibraryWindow->hide();
-        connect(mediaLibraryWindow, &MediaLibraryWindow::addToPlaylist, this, [this](const QString &path) {
-            playlistWindow->addTrack(path);
-        });
-        connect(mediaLibraryWindow, &MediaLibraryWindow::addToPlaylistRecursive, this, [this](const QString &dirPath) {
-            // Add all audio files in directory recursively
-            QStringList queue;
-            queue << dirPath;
-            while (!queue.isEmpty()) {
-                QString currentDir = queue.takeFirst();
-                QDir dir(currentDir);
-                
-                // Add audio files
-                QStringList filters;
-                filters << "*.mp3" << "*.flac" << "*.ogg" << "*.wav" << "*.m4a" 
-                       << "*.aac" << "*.wma" << "*.opus" << "*.mp4" << "*.avi" 
-                       << "*.mkv" << "*.mov" << "*.webm";
-                QFileInfoList files = dir.entryInfoList(filters, QDir::Files);
-                for (const QFileInfo &file : files) {
-                    playlistWindow->addTrack(file.absoluteFilePath());
-                }
-                
-                // Add subdirectories to queue
-                QFileInfoList subdirs = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
-                for (const QFileInfo &subdir : subdirs) {
-                    queue << subdir.absoluteFilePath();
-                }
-            }
-        });
+        connect(mediaLibraryWindow, &MediaLibraryWindow::enqueueRequested, this,
+                [this](const QVector<LibraryTrack> &tracks) { playlistWindow->addLibraryTracks(tracks); });
+        connect(mediaLibraryWindow, &MediaLibraryWindow::playRequested, this,
+                &WinampWindow::playLibraryTracks);
+        playlistWindow->setLibrary(mediaLibraryWindow->mediaIndex());
         
         // Hide EQ and playlist when video goes fullscreen (like Milkdrop)
         connect(videoWindow, &VideoWindow::fullscreenChanged, this, [this](bool fs) {
@@ -534,13 +511,37 @@ public slots:
     bool crossfadeWouldStart(qint64 position, qint64 duration) const {
         if (!crossfadeOn || crossfadeSeconds <= 0 || crossfadeActive || retiring)
             return false;
-        if (shuffleOn || (repeatOn && repeatTrack))
+        if (picksRandomTrack() || (repeatOn && repeatTrack))
             return false;
         if (!nextPlayer || !waSource(nextPlayer).isValid() || duration <= 0)
             return false;
         const qint64 windowMs = qint64(crossfadeSeconds) * 1000;
         const qint64 remain = duration - position;
         return remain >= 0 && remain <= windowMs;
+    }
+
+    // Replaces the playlist with songs from the media library and plays them.
+    // Shuffling puts the playlist itself in random order, so every song plays
+    // once and the order can be seen.
+    void playLibraryTracks(const QVector<LibraryTrack> &tracks, int start, bool shuffle) {
+        if (retiring || tracks.isEmpty())
+            return;
+        QVector<LibraryTrack> order = tracks;
+        if (shuffle) {
+            std::shuffle(order.begin(), order.end(), *QRandomGenerator::global());
+            start = 0;
+        }
+        playlistWindow->clearPlaylist();
+        playlistWindow->addLibraryTracks(order);
+        playlistWindow->setShuffledOrder(shuffle);
+        playlistWindow->setCurrentTrackIndex(start);
+        playTrack(playlistWindow->trackAt(start));
+    }
+
+    // With Shuffle on, Next picks any track. A playlist that is already in
+    // random order plays from top to bottom instead, so nothing repeats.
+    bool picksRandomTrack() const {
+        return shuffleOn && !(playlistWindow && playlistWindow->shuffledOrder());
     }
 
     // Advance to the next track, honouring shuffle and repeat-all. Shared by the
@@ -562,7 +563,7 @@ public slots:
         if (cur < 0)
             cur = playlistWindow->currentTrackIndex();
         int next = cur + 1;
-        if (shuffleOn && count > 1) {
+        if (picksRandomTrack() && count > 1) {
             next = QRandomGenerator::global()->bounded(count - 1);  // any track but the current one
             if (next >= cur) next++;
         }
@@ -588,7 +589,7 @@ public slots:
         if (cur < 0)
             cur = playlistWindow->currentTrackIndex();
         int prev;
-        if (shuffleOn && count > 1) {
+        if (picksRandomTrack() && count > 1) {
             if (cur < 0 || cur >= count) {
                 prev = QRandomGenerator::global()->bounded(count);
             } else {
@@ -2866,7 +2867,7 @@ protected:
     }
 
     int successorIndex() const {
-        if (!playlistWindow || shuffleOn || (repeatOn && repeatTrack) ||
+        if (!playlistWindow || picksRandomTrack() || (repeatOn && repeatTrack) ||
             playlistWindow->queuedTrack() >= 0) return -1;
         const int count = playlistWindow->trackCount();
         if (!count) return -1;
@@ -3025,7 +3026,7 @@ public:
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         connect(dlg, &FileInfoDialog::tagsSaved, this, [this](const QString &p) {
             if (playlistWindow)
-                playlistWindow->rebuildListDisplay();
+                playlistWindow->tagsEdited(p);
             if (p == currentFile) {
                 metaTitle = TagMetadata::displayTitle(p);
                 updateTrayTooltip();
@@ -3073,7 +3074,7 @@ public:
         }
         if (!crossfadeOn || crossfadeSeconds <= 0 || dur <= 0 ||
             player->playbackState() != QMediaPlayer::PlayingState || stopAfterCurrent ||
-            shuffleOn || (repeatOn && repeatTrack) ||
+            picksRandomTrack() || (repeatOn && repeatTrack) ||
             !nextPlayer || !waSource(nextPlayer).isValid()) {
             if (crossfadeActive)
                 cancelCrossfade();

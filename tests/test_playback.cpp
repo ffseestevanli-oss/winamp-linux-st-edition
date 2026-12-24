@@ -69,6 +69,44 @@ class TestPlayback : public QObject {
     Q_OBJECT
 
 private slots:
+    void testLibraryShufflePlaysEachTrackOnce() {
+        QTemporaryDir dir;
+        QVector<LibraryTrack> songs;
+        for (int i = 0; i < 40; ++i) {
+            LibraryTrack song;
+            song.path = dir.filePath(QString("%1.wav").arg(i, 2, 10, QChar('0')));
+            QFile file(song.path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            song.title = QString("Song %1").arg(i);
+            song.artist = "Ann";
+            song.lengthMs = 1000;
+            songs.append(song);
+        }
+        WinampWindow w;
+        w.shuffleOn = true;
+        w.repeatOn = false;
+        w.playlistWindow->addTrack("http://example.com/old.mp3");
+        w.playLibraryTracks(songs, 0, true);
+        QCOMPARE(w.playlistWindow->trackCount(), 40);
+        QStringList inOrder;
+        for (const auto &song : songs) inOrder << song.path;
+        QVERIFY(w.playlistWindow->allTracks() != inOrder);
+        QCOMPARE(w.playlistWindow->durationAt(0), qint64(1000));
+
+        // The Shuffle light is on, but the list is already in random order.
+        QStringList played{w.playlistWindow->trackAt(w.playlistWindow->playingTrackIndex())};
+        for (int i = 1; i < 40; ++i) {
+            w.playNext();
+            played << w.playlistWindow->trackAt(w.playlistWindow->playingTrackIndex());
+        }
+        QCOMPARE(played, w.playlistWindow->allTracks());
+
+        w.playLibraryTracks(songs, 3, false);
+        QCOMPARE(w.playlistWindow->allTracks(), inOrder);
+        QCOMPARE(w.playlistWindow->playingTrackIndex(), 3);
+        QVERIFY(w.picksRandomTrack());
+    }
+
     void testModernLayout() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

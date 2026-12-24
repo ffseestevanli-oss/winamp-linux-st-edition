@@ -24,6 +24,7 @@
 #include "translator.h"
 #include "bookmark_manager.h"
 #include "dialogs.h"
+#include "media_index.h"
 #include <QSettings>
 #include <atomic>
 #include <memory>
@@ -98,6 +99,16 @@ public:
     // (playlist directory, or the remote playlist URL). Returns how many were added.
     int addPlaylistText(const QByteArray &data, const QUrl &base);
     void addFolderAsync(const QString &dirPath, bool autoPlay = false);
+    // Adds many tracks at once. Their titles and lengths are already known, so
+    // no file is opened here.
+    void addLibraryTracks(const QVector<LibraryTrack> &added);
+    // Titles and lengths come from the library when it has the file.
+    void setLibrary(MediaIndex *index) { library = index; }
+    // Updates the rows and the library after a file's tags were edited.
+    void tagsEdited(const QString &filePath);
+    // True while the playlist is in the random order the media library gave it.
+    bool shuffledOrder() const { return isShuffledOrder; }
+    void setShuffledOrder(bool shuffled) { isShuffledOrder = shuffled; }
     void clearPlaylist();
     void cancelFolderAutoplay() { ++autoplayGeneration; }
     void queueTrack(int row);
@@ -278,6 +289,7 @@ private:
     void randomizeList();
     void exploreFolderOfSelected();
     void generateHtmlPlaylist();
+    QString trackTitle(const QString &filePath);
     QString trackDisplayName(int index, const QString &filePath);
     // Internal drag reorder. destinationRow is the insertion index in the
     // current list (0..count, count means append). Does not insert copies.
@@ -288,6 +300,9 @@ private:
     void applyRowsMoved(int sourceStart, int sourceEnd, int destinationRow);
 
     PlaylistListWidget *listWidget;
+    MediaIndex *library = nullptr;
+    QHash<QString, QString> titleCache; // file path to "Artist - Title"
+    bool isShuffledOrder = false;
     QList<QString> tracks;
     QList<qint64> trackDurations; // Store durations in milliseconds
     QVector<CueSpan> trackSpans;
@@ -351,6 +366,9 @@ private:
     // are joined in the destructor so a late callback cannot touch a dead window.
     std::shared_ptr<std::atomic<bool>> folderScanAlive =
         std::make_shared<std::atomic<bool>>(true);
+    // Stops the threads that read tags. Replaced each time the list is cleared.
+    std::shared_ptr<std::atomic<bool>> folderScanCancelled =
+        std::make_shared<std::atomic<bool>>(false);
     QList<QThread *> folderScanThreads;
 };
 

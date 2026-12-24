@@ -16,6 +16,9 @@
 #include <flacfile.h>
 #include <vorbisfile.h>
 #include <mp4file.h>
+#include <mp4tag.h>
+#include <xiphcomment.h>
+#include <id3v2frame.h>
 #include <wavfile.h>
 #include <aifffile.h>
 #include <audioproperties.h>
@@ -163,6 +166,40 @@ MediaTags readMpegTags(TagLib::MPEG::File &mpeg) {
     return empty;
 }
 
+qint64 lengthMs(const TagLib::AudioProperties *props) {
+    if (!props)
+        return 0;
+#if TAGLIB_MAJOR_VERSION > 1 || (TAGLIB_MAJOR_VERSION == 1 && TAGLIB_MINOR_VERSION >= 10)
+    const int ms = props->lengthInMilliseconds();
+#else
+    const int ms = props->length() * 1000;
+#endif
+    return ms > 0 ? static_cast<qint64>(ms) : 0;
+}
+
+// Album artist and disc number are not part of TagLib's generic Tag.
+void readAlbumFields(const TagLib::Tag *tag, MediaFacts *facts) {
+    if (auto *v2 = dynamic_cast<const TagLib::ID3v2::Tag *>(tag)) {
+        const auto &frames = v2->frameListMap();
+        const auto text = [&frames](const char *id) {
+            const auto it = frames.find(id);
+            return it == frames.end() || it->second.isEmpty()
+                ? QString() : fromTString(it->second.front()->toString()).trimmed();
+        };
+        facts->albumArtist = text("TPE2");
+        facts->disc = text("TPOS").section(QLatin1Char('/'), 0, 0).toInt();
+    } else if (auto *xiph = dynamic_cast<const TagLib::Ogg::XiphComment *>(tag)) {
+        const auto &fields = xiph->fieldListMap();
+        const auto text = [&fields](const char *id) {
+            const auto it = fields.find(id);
+            return it == fields.end() || it->second.isEmpty()
+                ? QString() : fromTString(it->second.front()).trimmed();
+        };
+        facts->albumArtist = text("ALBUMARTIST");
+        facts->disc = text("DISCNUMBER").section(QLatin1Char('/'), 0, 0).toInt();
+    }
+}
+
 bool writeMpegTags(TagLib::MPEG::File &mpeg, const MediaTags &tags) {
     // Winamp 2.x writes both tags. ID3v2.3 (UTF-16) is the default: a lot of
     // older players and hardware reject v2.4. ID3v1 gets a Latin-1 prefix.
@@ -256,15 +293,19 @@ bool isMpegAudioFile(const QString &filePath) {
     });
 }
 
-bool isKnownAudioFile(const QString &filePath) {
-    if (isMpegAudioFile(filePath))
-        return true;
-    return suffixIn(filePath, {
+QStringList audioSuffixes() {
+    static const QStringList suffixes = {
+        QStringLiteral("mp3"), QStringLiteral("mp2"), QStringLiteral("mpa"),
         QStringLiteral("wav"), QStringLiteral("flac"), QStringLiteral("ogg"),
         QStringLiteral("oga"), QStringLiteral("opus"), QStringLiteral("m4a"),
         QStringLiteral("aac"), QStringLiteral("wma"), QStringLiteral("aiff"),
         QStringLiteral("aif"), QStringLiteral("aifc"), QStringLiteral("wv")
-    });
+    };
+    return suffixes;
+}
+
+bool isKnownAudioFile(const QString &filePath) {
+    return suffixIn(filePath, audioSuffixes());
 }
 
 MediaTags readTags(const QString &filePath) {
@@ -288,6 +329,44 @@ MediaTags readTags(const QString &filePath) {
         return out;
     out = extractTagFields(ref.tag());
     return out;
+}
+
+MediaFacts readFacts(const QString &filePath) {
+    MediaFacts facts;
+    if (!canTagFile(filePath) || isVideoContainer(filePath) || !isKnownAudioFile(filePath))
+        return facts;
+
+    const QByteArray pathUtf8 = QFile::encodeName(filePath);
+    const TagLib::FileName fn(pathUtf8.constData());
+
+    if (isMpegAudioFile(filePath)) {
+        TagLib::MPEG::File mpeg(fn, true, TagLib::AudioProperties::Fast);
+        if (!mpeg.isValid())
+            return facts;
+        facts.tags = readMpegTags(mpeg);
+        if (mpeg.hasID3v2Tag())
+            readAlbumFields(mpeg.ID3v2Tag(), &facts);
+        facts.lengthMs = lengthMs(mpeg.audioProperties());
+        return facts;
+    }
+
+    TagLib::FileRef ref(fn, true, TagLib::AudioProperties::Fast);
+    if (ref.isNull())
+        return facts;
+    facts.tags = extractTagFields(ref.tag());
+    if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(ref.file())) {
+        if (flac->hasXiphComment())
+            readAlbumFields(flac->xiphComment(), &facts);
+    } else if (auto *mp4 = dynamic_cast<TagLib::MP4::Tag *>(ref.tag())) {
+        if (mp4->contains("aART"))
+            facts.albumArtist = fromTString(mp4->item("aART").toStringList().toString(", ")).trimmed();
+        if (mp4->contains("disk"))
+            facts.disc = mp4->item("disk").toIntPair().first;
+    } else {
+        readAlbumFields(ref.tag(), &facts);
+    }
+    facts.lengthMs = lengthMs(ref.audioProperties());
+    return facts;
 }
 
 bool writeTags(const QString &filePath, const MediaTags &tags, QString *errorOut) {
@@ -441,15 +520,7 @@ qint64 mediaLengthMs(const QString &filePath) {
     if (ref.isNull() || !ref.audioProperties())
         return 0;
 
-    TagLib::AudioProperties *props = ref.audioProperties();
-#if TAGLIB_MAJOR_VERSION >= 2
-    const int ms = props->lengthInMilliseconds();
-#elif (TAGLIB_MAJOR_VERSION == 1 && TAGLIB_MINOR_VERSION >= 10)
-    const int ms = props->lengthInMilliseconds();
-#else
-    const int ms = props->length() * 1000;
-#endif
-    return ms > 0 ? static_cast<qint64>(ms) : 0;
+    return lengthMs(ref.audioProperties());
 }
 
 QStringList id3v1Genres() {

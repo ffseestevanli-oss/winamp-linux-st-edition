@@ -1,0 +1,95 @@
+// library_view.h — what the media library window shows inside its frame
+#pragma once
+
+#include <QAbstractTableModel>
+#include <QVector>
+#include <QWidget>
+#include "media_index.h"
+
+class QFileSystemModel;
+class QLabel;
+class QLineEdit;
+class QListWidget;
+class QPushButton;
+class QStackedWidget;
+class QTabBar;
+class QTreeView;
+
+class LibraryTrackModel : public QAbstractTableModel {
+    Q_OBJECT
+public:
+    enum Column { Title, Artist, Album, Number, Genre, Length, ColumnCount };
+
+    using QAbstractTableModel::QAbstractTableModel;
+    void setTracks(const QVector<LibraryTrack> &tracks);
+    const QVector<LibraryTrack> &tracks() const { return m_tracks; }
+
+    int rowCount(const QModelIndex &parent = {}) const override;
+    int columnCount(const QModelIndex &parent = {}) const override;
+    QVariant data(const QModelIndex &index, int role) const override;
+    QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
+    void sort(int column, Qt::SortOrder order) override;
+
+private:
+    void sortTracks();
+
+    QVector<LibraryTrack> m_tracks;
+    int m_sortColumn = -1; // library order
+    Qt::SortOrder m_sortOrder = Qt::AscendingOrder;
+};
+
+class LibraryView : public QWidget {
+    Q_OBJECT
+    friend class TestLibrary;
+public:
+    enum Tab { Tracks, Artists, Albums, Genres, Folders };
+
+    explicit LibraryView(MediaIndex *index, QWidget *parent = nullptr);
+    void setColors(const QColor &background, const QColor &text);
+
+signals:
+    // Replaces the playlist. `start` is the first track to play.
+    void playRequested(const QVector<LibraryTrack> &tracks, int start, bool shuffle);
+    void enqueueRequested(const QVector<LibraryTrack> &tracks);
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
+private:
+    enum Action { Play, Shuffle, Enqueue };
+    struct Group {
+        QString name;
+        QVector<int> tracks; // positions in MediaIndex::tracks()
+    };
+
+    Tab tab() const;
+    void rebuild();        // after the tab, the search or the library changed
+    void showSelection();  // tracks of the chosen artists, albums or genres
+    void updateButtons();
+    void updateStatus();
+    QVector<Group> selectedGroups() const;
+    void act(Action action);
+    void shuffleAll();
+    void showContextMenu(QWidget *view, const QPoint &pos);
+    void chooseFolders();
+    void setFolderRoot();
+
+    MediaIndex *m_index;
+    QTabBar *m_tabs;
+    QLineEdit *m_search;
+    QStackedWidget *m_pages;
+    QListWidget *m_groupList;
+    QTreeView *m_trackView;
+    LibraryTrackModel *m_model;
+    QTreeView *m_folderView;
+    QFileSystemModel *m_folderModel;
+    QPushButton *m_shuffleAll;
+    QPushButton *m_shuffle;
+    QPushButton *m_play;
+    QPushButton *m_enqueue;
+    QPushButton *m_rescan;
+    QLabel *m_status;
+    QVector<Group> m_groups;
+    QVector<int> m_matches; // tracks that match the search
+    bool m_checkedFolders = false;
+};
