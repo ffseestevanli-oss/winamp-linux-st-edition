@@ -186,10 +186,10 @@ struct AppTheme {
     }
 };
 
-// Stylesheet for every menu of the player
 // On while the window has its phone layout, where menus need room for a finger
 inline bool g_roomyMenus = false;
 
+// Stylesheet for every menu of the player
 static inline QString waMenuStyle() {
     const QString style = AppTheme::current().fill(QStringLiteral(
         "QMenu { background: @window; color: @text; border: 1px solid @line; padding: 4px 0; menu-scrollable: 1; }"

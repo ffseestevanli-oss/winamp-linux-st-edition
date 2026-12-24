@@ -642,6 +642,7 @@ void LibraryView::openGroup(bool open) {
     if (open) updatePanes();
     else m_groupList->clearSelection();
     showSelection();
+    if (open) m_trackView->scrollToTop(); // not where the last songs were left
 }
 
 void LibraryView::setCompact(bool on) {
