@@ -274,6 +274,11 @@ void LibraryView::setColors(const QColor &background, const QColor &text) {
         "QTabBar { background: transparent; }"
         "QTabBar::tab { background: %1; border: 1px solid %3; padding: 3px 7px; margin-right: 1px; }"
         "QTabBar::tab:selected { background: %3; }"
+        "QScrollBar { background: %1; }"
+        "QScrollBar:vertical { width: 12px; } QScrollBar:horizontal { height: 12px; }"
+        "QScrollBar::handle { background: %3; min-width: 20px; min-height: 20px; }"
+        "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+        "QScrollBar::add-page, QScrollBar::sub-page { background: %4; }"
         "QMenu { background: %1; border: 1px solid %3; }"
         "QMenu::item:selected { background: %3; }"
         "QMenu::item:disabled { color: %5; }")
@@ -318,6 +323,10 @@ void LibraryView::rebuild() {
     m_pages->setCurrentIndex(current == Folders ? 1 : 0);
     m_groupList->setVisible(current != Tracks && current != Folders);
     m_search->setEnabled(current != Folders);
+    // The list on the left already says this, so leave the room to the titles.
+    m_trackView->setColumnHidden(LibraryTrackModel::Artist, current == Artists);
+    m_trackView->setColumnHidden(LibraryTrackModel::Album, current == Albums);
+    m_trackView->setColumnHidden(LibraryTrackModel::Genre, current == Genres);
 
     const QSignalBlocker blocker(m_groupList);
     m_groupList->clear();

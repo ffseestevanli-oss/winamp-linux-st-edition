@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QHash>
+#include <QMetaType>
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -33,6 +34,7 @@ struct LibraryTrack {
     // Tracks with the same key are on the same album.
     QString albumKey() const;
 };
+Q_DECLARE_METATYPE(LibraryTrack)
 
 struct MediaScanOptions {
     bool includeVideo = false;
