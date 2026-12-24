@@ -38,4 +38,6 @@ cp "$src/LICENSE.TXT" "$dest/"
 cp "$src/avs/vis_avs/presets/"*.avs "$dest/presets/"
 # Draws only with the FyrewurX plug-in, which was never open source.
 rm "$dest/presets/justin - fireworks kaliadascope mk 2.avs"
-echo "AVS engine and $(find "$dest/presets" -name '*.avs' | wc -l) presets are in $dest"
+# Our own presets, in a folder that the preset list shows as a group.
+python3 -B "$root/packaging/avs/make_presets.py" "$dest/steventechno"
+echo "AVS engine and $(find "$dest" -name '*.avs' | wc -l) presets are in $dest"

@@ -211,7 +211,7 @@ ninja -C build package
 
 ## Optional AVS engine
 
-For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32-bit libuuid development files (on Ubuntu `g++-multilib uuid-dev:i386`), Git, CMake and Ninja. From the repository root, run `packaging/avs/build.sh build` after building the player. The script fetches a pinned vis_avs revision, applies `packaging/avs/vis_avs.patch`, and writes the helper, license and presets into `build/avs/`. Keep that directory next to the executable. The AppImage script runs it too; `WITH_AVS=0` leaves AVS out. The distribution packages do not include it.
+For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32-bit libuuid development files (on Ubuntu `g++-multilib uuid-dev:i386`), Git, CMake and Ninja. From the repository root, run `packaging/avs/build.sh build` after building the player. The script fetches a pinned vis_avs revision, applies `packaging/avs/vis_avs.patch`, and writes the helper, license and presets into `build/avs/`. Our own presets are readable code in `packaging/avs/make_presets.py`, which the script turns into `.avs` files (this needs Python 3). Keep that directory next to the executable. The AppImage script runs it too; `WITH_AVS=0` leaves AVS out. The distribution packages do not include it.
 
 ## AppImage
 

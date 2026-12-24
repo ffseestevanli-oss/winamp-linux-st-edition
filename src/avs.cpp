@@ -119,6 +119,7 @@ void AvsPlayer::loadPresets() {
     list.clear();
     history.clear();
     scan(helperDir() + "/presets", {});
+    scan(helperDir() + "/steventechno", QStringLiteral("Steventechno"));
     if (QFileInfo(userPresetDir()).isDir()) scan(userPresetDir(), tr("My presets"));
     for (const QString &dir : std::as_const(extraFolders))
         if (QFileInfo(dir).isDir()) scan(dir, QFileInfo(dir).fileName());

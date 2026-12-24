@@ -125,7 +125,7 @@ Keep both folders side by side, because Bento uses files from Big Bento. The pla
 
 ## 🌀 AVS
 
-Winamp's Advanced Visualization Studio is back, with the 34 presets that come with its source code. Both Steventechno skins show it on their Visualizer tab, and **Winamp windows → AVS visualization** opens it in a window of its own with any skin. HeadAMP shows it in its small display: the yellow star turns it on and off, and a click goes to the next preset.
+Winamp's Advanced Visualization Studio is back, with the 34 presets that come with its source code and 100 new ones made for this edition. Both Steventechno skins show it on their Visualizer tab, and **Winamp windows → AVS visualization** opens it in a window of its own with any skin. HeadAMP shows it in its small display: the yellow star turns it on and off, and a click goes to the next preset.
 
 The preset changes every 30 seconds in random order. Right-click the picture to change that, to pick a preset, or to set the detail. Double-click for full screen. In the AVS window, Space picks a random preset, `Y` and `U` step back and forward, `R` turns random order on and off, `L` stays on one preset, and Esc closes it.
 

@@ -25,7 +25,7 @@ class QTreeWidget;
 
 struct AvsPreset {
     QString path;
-    QString group;  // folder shown in the preset list; empty for the ones that come with AVS
+    QString group;  // folder shown in the preset list; empty for Winamp's own
     QString root;   // where the pictures it refers to are
     QString name() const;
 };

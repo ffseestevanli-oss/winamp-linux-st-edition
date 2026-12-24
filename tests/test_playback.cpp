@@ -646,7 +646,10 @@ private slots:
         AvsPlayer avs;
         avs.setChangeSeconds(0);
         const int shipped = avs.presets().size();
-        QVERIFY(shipped > 30);
+        int own = 0;
+        for (const auto &preset : avs.presets()) own += preset.group == "Steventechno";
+        QCOMPARE(own, 100);
+        QVERIFY(shipped - own > 30);
         QAudioFormat format;
         format.setSampleRate(44100);
         format.setChannelCount(1);

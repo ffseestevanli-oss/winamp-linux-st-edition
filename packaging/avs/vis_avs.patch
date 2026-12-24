@@ -65,6 +65,20 @@ index 05a50e3..223f060 100644
  #endif           // _MSC_VER
              }  // end mmx
  #endif
+diff --git a/avs/vis_avs/e_colormap.cpp b/avs/vis_avs/e_colormap.cpp
+index 188abf1..ec566aa 100644
+--- a/avs/vis_avs/e_colormap.cpp
++++ b/avs/vis_avs/e_colormap.cpp
+@@ -155,8 +155,8 @@ void E_ColorMap::bake_full_map(size_t map_index) {
+             uint32_t from_color = (uint32_t)(from.color & AVS_PIXEL_COLOR_MASK_RGB0_8);
+             uint32_t to_color = (uint32_t)(to.color & AVS_PIXEL_COLOR_MASK_RGB0_8);
+             blend_adjustable_1px(
+-                &from_color,
+                 &to_color,
++                &from_color,
+                 (uint32_t*)&this->config.maps[map_index].baked_map[cache_index],
+                 lerp);
+         }
 diff --git a/avs/vis_avs/e_convolution.cpp b/avs/vis_avs/e_convolution.cpp
 index be8ec97..1e7f792 100644
 --- a/avs/vis_avs/e_convolution.cpp
