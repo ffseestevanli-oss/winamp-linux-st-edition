@@ -112,6 +112,13 @@ void WinampWindow::arrangeModern() {
     if (!layout.resizable) return;
     modernSkin.arrange(size());
     modernHovered = -1;
+    // A skin can cut the two top corners off its window.
+    const int cut = isMaximized() || isFullScreen() ? 0 : layout.cornerCut();
+    if (cut > 0)
+        setMask(QRegion(QPolygon({{cut, 0}, {width() - cut, 0}, {width(), cut}, {width(), height()},
+                                  {0, height()}, {0, cut}})));
+    else
+        clearMask();
     if (layout.hasPlaylist && playlistWindow->trackList()->parentWidget() != this)
         playlistWindow->embedList(this, &modernSkin);
     if (layout.hasLibrary && !mediaLibraryWindow->isEmbedded()) {
@@ -125,7 +132,7 @@ void WinampWindow::arrangeModern() {
         look.header = part("column.background", Qt::black);
         look.headerText = look.windowText;
         look.selection = look.line = part("text.selected.background", Qt::darkGray);
-        const QString style = QString(
+        QString style = QString(
             "* {font-size:12px;} QPushButton, QLineEdit, QTabBar::tab {border-radius:3px;}"
             "QListView, QTreeView {border:none; outline:0;}"
             "QHeaderView::section {border-color:%1;}"
@@ -136,6 +143,17 @@ void WinampWindow::arrangeModern() {
             "QScrollBar::handle {background:%2; border-radius:4px; margin:1px;}")
             .arg(look.window.name(), look.selection.name(),
                  part("text.selected", Qt::white).name(), look.header.name());
+        const auto button = [&](const char *id) {
+            return modernSkin.color(QStringLiteral("library.button.") + id, QColor()).name();
+        };
+        if (layout.colors.contains("library.button.top"))
+            style += QString(
+                "QPushButton, QTabBar::tab, QTabBar QToolButton {border:1px solid %5;"
+                "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %2,stop:0.5 %3,stop:1 %4);}"
+                "QPushButton:hover, QTabBar::tab:selected, #allAlbums:checked {color:%6;"
+                "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %5,stop:0.5 %4,stop:1 %5);}")
+                .arg(button("top"), button("middle"), button("bottom"), button("glow"), button("edge"),
+                     part("text.selected", Qt::white).name());
         mediaLibraryWindow->embed(this, look, style);
     }
     QRect list, library;

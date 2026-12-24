@@ -15,7 +15,7 @@ Release package text that only repeats the distro matrix is summarized, not copi
 - The Albums tab shows cover art, from the songs' tags or a picture such as `cover.jpg` in the album folder. **Names** switches back to a list.
 - File dialogs reopen in the last folder used, starting from Music. Media and playlists are remembered separately.
 - Alt+L shows and hides the media library, as the menu already said.
-- Steventechno Bento, a resizable single-window skin with library, playlist, equalizer, visualizer and cover art.
+- Steventechno Bento, a resizable single-window skin in the "DD Party" style: rainbow edges, magenta accents and glass buttons, with library, playlist, equalizer, visualizer and cover art.
 - Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
 - Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.
 

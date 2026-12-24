@@ -97,7 +97,7 @@ The XML renderer supports main layouts, groups, bitmap controls, text, spectrum 
 
 ### Bento
 
-**Steventechno Bento** ships with the player: one resizable window with the library, playlist, equalizer, visualizer and cover art. Pick it under **Preferences → Skins → Modern Skins**. Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws its artwork.
+**Steventechno Bento** ships with the player in the "DD Party" style, with rainbow edges, magenta accents and glass buttons: one resizable window with the library, playlist, equalizer, visualizer and cover art. Pick it under **Preferences → Skins → Modern Skins**. Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws its artwork.
 
 Winamp's own **Bento** and **Big Bento** work too, but belong to Winamp and are not included. Copy them from any Winamp 5.5+ installer:
 

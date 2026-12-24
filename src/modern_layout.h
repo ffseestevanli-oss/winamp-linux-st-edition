@@ -353,6 +353,9 @@ public:
     }
 
     // Double-clicking above this line maximizes a resizable window.
+    int cornerCut() const {
+        return current < 0 ? 0 : qBound(0, layouts[current].root.number("cornercut", 0), 64);
+    }
     int titleHeight() const {
         return current < 0 ? 0 : layouts[current].root.number("titleheight", 24);
     }

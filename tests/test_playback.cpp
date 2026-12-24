@@ -305,6 +305,18 @@ private slots:
             QCOMPARE(found, 1);
         }
         QCOMPARE(resolveSkinForLoad("builtin:../default"), QString());
+
+        WinampWindow w;
+        w.onSkinChanged(path);
+        const int cut = w.modernSkin.layout.cornerCut();
+        QVERIFY(cut > 0);
+        QVERIFY(!w.mask().contains(QPoint(0, 0)) && !w.mask().contains(QPoint(w.width() - 1, 0)));
+        QVERIFY(w.mask().contains(QPoint(cut + 1, 1)) && w.mask().contains(QPoint(0, w.height() - 1)));
+        w.resize(w.width() + 90, w.height() + 40);
+        w.arrangeModern();
+        QVERIFY(w.mask().contains(QPoint(w.width() - 1, w.height() - 1)));
+        w.onSkinChanged(QString());
+        QVERIFY(w.mask().isEmpty());
     }
 
     void testUnusedPlayerCleanup() {
