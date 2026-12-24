@@ -151,7 +151,8 @@ QVector<LibraryTrack> scanMedia(const QStringList &paths, const QVector<LibraryT
             continue;
         }
         QDirIterator it(path, filters, QDir::Files,
-                        QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
+                        options.subfolders ? QDirIterator::Subdirectories | QDirIterator::FollowSymlinks
+                                           : QDirIterator::NoIteratorFlags);
         while (it.hasNext()) {
             if (cancelled())
                 return {};

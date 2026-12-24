@@ -29,6 +29,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Changed
 
+- Opening a song from a file manager plays it in the Winamp that is already running. The playlist then shows that song's folder. **List → Back to my playlist** brings the earlier playlist back. Several files opened together play by themselves, and `--enqueue` still adds to the end.
 - The window title and the taskbar show the song, as in "Artist - Title - Winamp SE".
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
 - The AppImage bundles Qt 6.9 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.

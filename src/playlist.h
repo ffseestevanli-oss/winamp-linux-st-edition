@@ -28,6 +28,7 @@
 #include "media_index.h"
 #include <QSettings>
 #include <atomic>
+#include <functional>
 #include <memory>
 
 class QThread;
@@ -100,6 +101,14 @@ public:
     // (playlist directory, or the remote playlist URL). Returns how many were added.
     int addPlaylistText(const QByteArray &data, const QUrl &base);
     void addFolderAsync(const QString &dirPath, bool autoPlay = false);
+    // Shows the folder of a song that a file manager opened: the song at once,
+    // the others around it when they have been read. Subfolders are left out.
+    void showFolderOf(const QString &filePath);
+    // Empties the list for files that a file manager opened. A list the user
+    // made is kept, and restorePreviousPlaylist() brings it back.
+    void clearForOpenedFiles();
+    bool hasPreviousPlaylist() const;
+    void restorePreviousPlaylist();
     // Adds many tracks at once. Their titles and lengths are already known, so
     // no file is opened here.
     void addLibraryTracks(const QVector<LibraryTrack> &added);
@@ -303,6 +312,12 @@ private:
     MediaIndex *library = nullptr;
     QHash<QString, QString> titleCache; // file path to "Artist - Title"
     bool isShuffledOrder = false;
+    bool showsOpenedFiles = false; // the user's own list is in previousPlaylistPath()
+    static QString previousPlaylistPath();
+    void saveTracks(QSettings &s) const;
+    void loadTracks(QSettings &s);
+    void scanFolder(const QString &dirPath, bool subfolders,
+                    std::function<void(const QVector<LibraryTrack> &)> done);
     QList<QString> tracks;
     QList<qint64> trackDurations; // Store durations in milliseconds
     QVector<CueSpan> trackSpans;

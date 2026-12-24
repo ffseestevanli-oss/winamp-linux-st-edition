@@ -212,13 +212,19 @@ QWidget *PreferencesDialog::createFileTypesPage() {
             // Create .desktop file for Winamp
             QString desktopPath = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation) + "/winamp.desktop";
             QFile file(desktopPath);
+            // An AppImage is not on the PATH, so name the file itself.
+            QString program = qEnvironmentVariable("APPIMAGE", "winamp");
+            program.replace("\\", "\\\\\\\\");
+            for (const char *special : {"\"", "`", "$"})
+                program.replace(special, QString("\\\\") + special);
+            program.replace("%", "%%");
             if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
                 QTextStream out(&file);
                 out << "[Desktop Entry]\n"
                     << "Type=Application\n"
                     << "Name=Winamp - Linux (Steventechno Edition)\n"
                     << "Comment=Winamp Media Player for Linux\n"
-                    << "Exec=winamp %F\n"
+                    << "Exec=\"" << program << "\" %F\n"
                     << "MimeType=audio/mpeg;audio/x-wav;audio/flac;audio/ogg;audio/aac;audio/mp4;\n"
                     << "Categories=AudioVideo;Audio;Player;\n"
                     << "Terminal=false\n";

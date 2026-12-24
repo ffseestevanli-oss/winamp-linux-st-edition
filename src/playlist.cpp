@@ -1,5 +1,6 @@
 #include "playlist.h"
 #include "file_dialogs.h"
+#include <QCollator>
 #include <QSaveFile>
 #include <QStyledItemDelegate>
 #include <QScrollBar>
@@ -1070,13 +1071,13 @@ int PlaylistWindow::addCueTracks(const CueSheet &sheet) {
     return added;
 }
 
-void PlaylistWindow::addFolderAsync(const QString &dirPath, bool autoPlay) {
+void PlaylistWindow::scanFolder(const QString &dirPath, bool subfolders,
+                                std::function<void(const QVector<LibraryTrack> &)> done) {
     const auto alive = folderScanAlive;
     const auto scan = scanGeneration;
-    const auto request = autoPlay ? ++autoplayGeneration : autoplayGeneration;
     const auto cancelled = folderScanCancelled;
     const QVector<LibraryTrack> known = library ? library->tracks() : QVector<LibraryTrack>();
-    QThread *thread = QThread::create([this, alive, cancelled, known, dirPath, autoPlay, scan, request]() {
+    QThread *thread = QThread::create([this, alive, cancelled, known, dirPath, subfolders, scan, done]() {
         const auto stop = [alive] {
             return !alive->load() || QThread::currentThread()->isInterruptionRequested();
         };
@@ -1084,21 +1085,15 @@ void PlaylistWindow::addFolderAsync(const QString &dirPath, bool autoPlay) {
             return;
         MediaScanOptions options;
         options.includeVideo = true;
+        options.subfolders = subfolders;
         options.cancelled = cancelled.get();
         const QVector<LibraryTrack> files = scanMedia({dirPath}, known, options);
         if (stop())
             return;
 
-        QMetaObject::invokeMethod(this, [this, alive, files, autoPlay, scan, request]() {
-            if (!alive->load() || scan != scanGeneration)
-                return;
-            int startIdx = tracks.size();
-            addLibraryTracks(files);
-            if (autoPlay && request == autoplayGeneration && startIdx < tracks.size()) {
-                setCurrentTrackIndex(startIdx);
-                if (mainWindow)
-                    mainWindow->playTrack(tracks[startIdx]);
-            }
+        QMetaObject::invokeMethod(this, [this, alive, files, scan, done]() {
+            if (alive->load() && scan == scanGeneration)
+                done(files);
         }, Qt::QueuedConnection);
     });
 
@@ -1108,6 +1103,87 @@ void PlaylistWindow::addFolderAsync(const QString &dirPath, bool autoPlay) {
         thread->deleteLater();
     });
     thread->start();
+}
+
+void PlaylistWindow::addFolderAsync(const QString &dirPath, bool autoPlay) {
+    const auto request = autoPlay ? ++autoplayGeneration : autoplayGeneration;
+    scanFolder(dirPath, true, [this, autoPlay, request](const QVector<LibraryTrack> &files) {
+        int startIdx = tracks.size();
+        addLibraryTracks(files);
+        if (autoPlay && request == autoplayGeneration && startIdx < tracks.size()) {
+            setCurrentTrackIndex(startIdx);
+            if (mainWindow)
+                mainWindow->playTrack(tracks[startIdx]);
+        }
+    });
+}
+
+void PlaylistWindow::showFolderOf(const QString &filePath) {
+    clearForOpenedFiles();
+    addTrack(filePath);
+    setCurrentTrackIndex(0);
+    scanFolder(QFileInfo(filePath).absolutePath(), false, [this, filePath](QVector<LibraryTrack> files) {
+        // The order a file manager shows: "2" comes before "10".
+        // The C locale cannot sort numbers this way.
+        const QLocale locale = QLocale::system();
+        QCollator order(locale.language() == QLocale::C ? QLocale(QLocale::English) : locale);
+        order.setNumericMode(true);
+        order.setCaseSensitivity(Qt::CaseInsensitive);
+        std::stable_sort(files.begin(), files.end(), [&order](const LibraryTrack &a, const LibraryTrack &b) {
+            return order.compare(QFileInfo(a.path).fileName(), QFileInfo(b.path).fileName()) < 0;
+        });
+        const auto opened = std::find_if(files.begin(), files.end(),
+            [&filePath](const LibraryTrack &track) { return track.path == filePath; });
+        const int row = opened == files.end() ? -1 : int(opened - files.begin());
+        if (row < 0 || tracks != QStringList{filePath}) {
+            // The list was changed meanwhile. Keep that, and add the others below.
+            if (row >= 0) files.removeAt(row);
+            addLibraryTracks(files);
+        } else {
+            cancelDurationProbes();
+            listWidget->clear();
+            tracks.clear();
+            trackDurations.clear();
+            trackSpans.clear();
+            addLibraryTracks(files);
+            setCurrentTrackIndex(row);
+        }
+        if (mainWindow) mainWindow->playlistChanged();
+    });
+}
+
+QString PlaylistWindow::previousPlaylistPath() {
+    return QFileInfo(configPath()).absolutePath() + "/previous-playlist.ini";
+}
+
+void PlaylistWindow::clearForOpenedFiles() {
+    if (!showsOpenedFiles && !tracks.isEmpty()) {
+        QSettings s(previousPlaylistPath(), QSettings::IniFormat);
+        s.clear();
+        saveTracks(s);
+        s.sync();
+        if (s.status() != QSettings::NoError)
+            qWarning() << "Could not keep the playlist in" << previousPlaylistPath();
+    }
+    const bool kept = showsOpenedFiles || !tracks.isEmpty();
+    clearPlaylist();
+    showsOpenedFiles = kept;
+}
+
+bool PlaylistWindow::hasPreviousPlaylist() const {
+    return showsOpenedFiles && QFile::exists(previousPlaylistPath());
+}
+
+void PlaylistWindow::restorePreviousPlaylist() {
+    if (!hasPreviousPlaylist()) return;
+    clearPlaylist();
+    QSettings s(previousPlaylistPath(), QSettings::IniFormat);
+    listWidget->setUpdatesEnabled(false);
+    loadTracks(s);
+    listWidget->setUpdatesEnabled(true);
+    // The song that is playing goes on. Next continues from it if it is here.
+    setCurrentTrackIndex(qMax(0, playingTrackIndex()));
+    if (mainWindow) mainWindow->playlistChanged();
 }
 
 void PlaylistWindow::startNextDurationProbe() {
@@ -1204,6 +1280,7 @@ void PlaylistWindow::clearPlaylist() {
     folderScanCancelled = std::make_shared<std::atomic<bool>>(false);
     titleCache.clear();
     isShuffledOrder = false;
+    showsOpenedFiles = false;
     cancelFolderAutoplay();
     playQueue.clear();
     cancelDurationProbes();
@@ -1718,15 +1795,7 @@ void PlaylistWindow::dragEnterEvent(QDragEnterEvent *event) {
         event->acceptProposedAction();
 }
 
-void PlaylistWindow::saveSettings(QSettings &s) {
-    s.beginGroup("Playlist");
-    s.setValue("x", x());
-    s.setValue("y", y());
-    const auto classic = playlistSkin ? classicSize : size();
-    s.setValue("width", classic.width());
-    s.setValue("height", classic.height());
-    const auto framed = playlistSkin ? size() : framedSize;
-    if (framed.isValid()) s.setValue("framedSize", framed);
+void PlaylistWindow::saveTracks(QSettings &s) const {
     // Save track list as a proper string list
     s.setValue("trackList", QVariant(tracks));
     QStringList cueStart, cueEnd, cueTitle;
@@ -1739,6 +1808,56 @@ void PlaylistWindow::saveSettings(QSettings &s) {
     s.setValue("cueStart", cueStart);
     s.setValue("cueEnd", cueEnd);
     s.setValue("cueTitle", cueTitle);
+}
+
+void PlaylistWindow::loadTracks(QSettings &s) {
+    // Restore tracks — try new format first, then legacy comma-separated
+    QStringList savedTracks;
+    if (s.contains("trackList")) {
+        savedTracks = s.value("trackList").toStringList();
+    } else if (s.contains("tracks")) {
+        // Legacy format: comma-separated
+        QString raw = s.value("tracks").toString();
+        savedTracks = raw.split(", ", Qt::SkipEmptyParts);
+    }
+    isShuffledOrder = s.value("shuffledOrder", false).toBool();
+    const QStringList cueStart = s.value("cueStart").toStringList();
+    const QStringList cueEnd = s.value("cueEnd").toStringList();
+    const QStringList cueTitle = s.value("cueTitle").toStringList();
+
+    // addTrack queues a duration probe for local files. Restoring through it
+    // is what fills lengths after a restart; appending by hand left every
+    // saved row at 0:00 until the track was played. Cue spans are applied
+    // before the probe timer runs, so a bounded row keeps end-start.
+    for (int n = 0; n < savedTracks.size(); ++n) {
+        const int before = tracks.size();
+        addTrack(savedTracks[n].trimmed());
+        if (tracks.size() != before + 1 || n >= cueStart.size() || n >= cueEnd.size())
+            continue;
+        CueSpan span;
+        span.startMs = cueStart[n].toLongLong();
+        span.endMs = cueEnd[n].toLongLong();
+        if (n < cueTitle.size())
+            span.title = cueTitle[n];
+        trackSpans.last() = span;
+        if (span.endMs >= 0 && !trackDurations.isEmpty())
+            trackDurations.last() = qMax(qint64(0), span.endMs - span.startMs);
+        if (!span.title.isEmpty() && listWidget->item(tracks.size() - 1))
+            listWidget->item(tracks.size() - 1)->setText(trackDisplayName(tracks.size() - 1, tracks.last()));
+    }
+}
+
+void PlaylistWindow::saveSettings(QSettings &s) {
+    s.beginGroup("Playlist");
+    s.setValue("x", x());
+    s.setValue("y", y());
+    const auto classic = playlistSkin ? classicSize : size();
+    s.setValue("width", classic.width());
+    s.setValue("height", classic.height());
+    const auto framed = playlistSkin ? size() : framedSize;
+    if (framed.isValid()) s.setValue("framedSize", framed);
+    saveTracks(s);
+    s.setValue("showsOpenedFiles", showsOpenedFiles);
     s.setValue("useCustomFont", useCustomPlaylistFont);
     s.setValue("fontFamily", playlistFontFamily);
     s.setValue("fontSize", playlistFontSize);
@@ -1766,41 +1885,9 @@ void PlaylistWindow::loadSettings(QSettings &s) {
     showTrackNumbersInPlaylist = s.value("showTrackNumbers", true).toBool();
     applyPlaylistColors();
 
-    // Restore tracks — try new format first, then legacy comma-separated
-    QStringList savedTracks;
-    if (s.contains("trackList")) {
-        savedTracks = s.value("trackList").toStringList();
-    } else if (s.contains("tracks")) {
-        // Legacy format: comma-separated
-        QString raw = s.value("tracks").toString();
-        savedTracks = raw.split(", ", Qt::SkipEmptyParts);
-    }
-    isShuffledOrder = s.value("shuffledOrder", false).toBool();
-    const QStringList cueStart = s.value("cueStart").toStringList();
-    const QStringList cueEnd = s.value("cueEnd").toStringList();
-    const QStringList cueTitle = s.value("cueTitle").toStringList();
+    loadTracks(s);
+    showsOpenedFiles = s.value("showsOpenedFiles", false).toBool();
     s.endGroup();
-
-    // addTrack queues a duration probe for local files. Restoring through it
-    // is what fills lengths after a restart; appending by hand left every
-    // saved row at 0:00 until the track was played. Cue spans are applied
-    // before the probe timer runs, so a bounded row keeps end-start.
-    for (int n = 0; n < savedTracks.size(); ++n) {
-        const int before = tracks.size();
-        addTrack(savedTracks[n].trimmed());
-        if (tracks.size() != before + 1 || n >= cueStart.size() || n >= cueEnd.size())
-            continue;
-        CueSpan span;
-        span.startMs = cueStart[n].toLongLong();
-        span.endMs = cueEnd[n].toLongLong();
-        if (n < cueTitle.size())
-            span.title = cueTitle[n];
-        trackSpans.last() = span;
-        if (span.endMs >= 0 && !trackDurations.isEmpty())
-            trackDurations.last() = qMax(qint64(0), span.endMs - span.startMs);
-        if (!span.title.isEmpty() && listWidget->item(tracks.size() - 1))
-            listWidget->item(tracks.size() - 1)->setText(trackDisplayName(tracks.size() - 1, tracks.last()));
-    }
 }
 
 // Right-click context menu on playlist items (matches Windows Winamp)
@@ -2088,6 +2175,9 @@ void PlaylistWindow::showListMenu(QPoint globalPos) {
     QAction *newPl = menu.addAction("New playlist\tCtrl+N");
     QAction *openPl = menu.addAction("Open playlist...\tCtrl+O");
     QAction *savePl = menu.addAction("Save playlist...\tCtrl+S");
+    QAction *previousPl = menu.addAction("Back to my playlist");
+    previousPl->setEnabled(hasPreviousPlaylist());
+    previousPl->setToolTip("Brings back the playlist from before a file manager opened a song");
     menu.addSeparator();
     QAction *genPl = menu.addAction("Generate playlist...");
 
@@ -2102,6 +2192,8 @@ void PlaylistWindow::showListMenu(QPoint globalPos) {
             "Playlist Files (*.m3u *.m3u8 *.pls);;All Files (*)", kPlaylistDirKey);
         if (!fileName.isEmpty() && !loadPlaylistFile(fileName, true))
             QMessageBox::warning(this, "Open Playlist", "Cannot read playlist or no playable entries:\n" + fileName);
+    } else if (selected == previousPl) {
+        restorePreviousPlaylist();
     } else if (selected == savePl) {
         promptSavePlaylist();
     } else if (selected == genPl) {
