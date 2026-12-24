@@ -72,6 +72,16 @@ inline bool waDrainMediaLoad(QMediaPlayer *player) {
     timeout.setSingleShot(true);
     QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
     timeout.start(8000);
+    // Qt's GLib dispatcher can leave the "load finished" event queued when it is
+    // posted just as a nested loop starts. It then sat there until the timeout,
+    // so each skip past an unplayable file took 8 seconds. Deliver it ourselves.
+    QTimer wake;
+    QObject::connect(&wake, &QTimer::timeout, &loop, [&loop, alive]() {
+        QCoreApplication::sendPostedEvents();
+        if (!alive || alive->mediaStatus() != QMediaPlayer::LoadingMedia)
+            loop.quit();
+    });
+    wake.start(20);
     loop.exec();
     QObject::disconnect(statusConn);
     if (!alive)

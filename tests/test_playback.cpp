@@ -401,6 +401,7 @@ private slots:
     void testEasyMoveAndCrossfadeSettings();
     void testCueTrackBounds();
     void testVideoWindowMenuState();
+    void testSkippingDamagedSongsIsQuick();
     void testLibraryFrameSprites();
     void testFileDialogRemembersFolder();
     void testVideoFrameSpritesAndFallback();
@@ -1096,6 +1097,24 @@ void TestPlayback::testVideoFrameSpritesAndFallback() {
     QPixmap pledit(QFINDTESTDATA("../skins/default/Pledit.bmp"));
     QVERIFY(!pledit.isNull());
     QVERIFY(!VideoBmpLayout::fits(QSize()));
+}
+
+void TestPlayback::testSkippingDamagedSongsIsQuick() {
+    QTemporaryDir dir;
+    WinampWindow w;
+    for (int i = 0; i < 20; ++i) {
+        QFile damaged(dir.filePath(QString("%1.wav").arg(i)));
+        QVERIFY(damaged.open(QIODevice::WriteOnly));
+        w.playlistWindow->addTrack(damaged.fileName());
+    }
+    w.playlistWindow->setCurrentTrackIndex(0);
+    w.playTrack(w.playlistWindow->trackAt(0));
+    QElapsedTimer clock;
+    clock.start();
+    for (int i = 1; i < 20; ++i)
+        w.playNext();
+    QCOMPARE(w.playlistWindow->playingTrackIndex(), 19);
+    QVERIFY2(clock.elapsed() < 4000, qPrintable(QString::number(clock.elapsed())));
 }
 
 void TestPlayback::testLibraryFrameSprites() {

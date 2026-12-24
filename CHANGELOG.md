@@ -19,11 +19,12 @@ Release package text that only repeats the distro matrix is summarized, not copi
 ### Changed
 
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
-- The AppImage bundles Qt 6.8 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
+- The AppImage bundles Qt 6.9 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
 - The AppImage uses the desktop's own file dialog through the desktop portal.
 
 ### Fixed
 
+- Skipping past damaged songs no longer waits 8 seconds for each one.
 - The media library draws its frame from the individual `gen.bmp` pieces instead of showing the raw sprite sheet, follows the selected skin, and has a working close button.
 
 ## [1.5.2] - 2026-12-22

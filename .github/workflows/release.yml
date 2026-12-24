@@ -239,7 +239,7 @@ jobs:
           retention-days: 14
 
   # Ubuntu 22.04 (glibc 2.35) so the AppImage runs on 22.04 and newer.
-  # Qt 6.8 comes from the Qt project because 22.04 has 6.2, which cannot tap
+  # Qt 6.9 comes from the Qt project because 22.04 has 6.2, which cannot tap
   # audio for the equalizer, spectrum, Milkdrop, and balance.
   # Qt, FFmpeg, TagLib, and projectM are bundled; libGL stays on the host.
   appimage:
@@ -276,17 +276,17 @@ jobs:
             libfuse2 zsync desktop-file-utils appstream fonts-dejavu-core \
             libssl3 libfribidi0
 
-      - name: Install Qt 6.8
+      - name: Install Qt 6.9
         run: |
           python3 -m venv /opt/aqt
           /opt/aqt/bin/pip install aqtinstall==3.3.0
-          /opt/aqt/bin/aqt install-qt linux desktop 6.8.3 linux_gcc_64 \
+          /opt/aqt/bin/aqt install-qt linux desktop 6.9.3 linux_gcc_64 \
             -m qtmultimedia qtimageformats --outputdir /opt/qt
 
       - name: Build AppImage
         env:
           APPIMAGE_SMOKE: "1"
-          QMAKE: /opt/qt/6.8.3/gcc_64/bin/qmake6
+          QMAKE: /opt/qt/6.9.3/gcc_64/bin/qmake6
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             export VERSION="${GITHUB_REF_NAME#v}"
@@ -361,9 +361,9 @@ jobs:
             | **.rpm** | Fedora 43, 44, 45 · openSUSE Tumbleweed |
             | **.pkg.tar.zst** | Arch Linux (`projectm` 3.1.12, not `libprojectm` 4.x) |
             | **.tar.gz** | Same matrix, including Arch (portable install layout) |
-            | **AppImage** | `Winamp-<version>-x86_64.AppImage` (Ubuntu 22.04 base, Qt 6.8 + plugins, FFmpeg, TagLib, projectM) and a `.zsync` update file |
+            | **AppImage** | `Winamp-<version>-x86_64.AppImage` (Ubuntu 22.04 base, Qt 6.9 + plugins, FFmpeg, TagLib, projectM) and a `.zsync` update file |
 
-            Pick the package matching your distribution, or the AppImage if you want one file that bundles Qt and the codecs. The AppImage bundles Qt 6.8, so the equalizer, spectrum, Milkdrop, and balance work on every distribution. It still uses the host's OpenGL driver, and plugins need a host `python3`. Distro packages use that system's Qt Multimedia / GStreamer (or FFmpeg) stack.
+            Pick the package matching your distribution, or the AppImage if you want one file that bundles Qt and the codecs. The AppImage bundles Qt 6.9, so the equalizer, spectrum, Milkdrop, and balance work on every distribution. It still uses the host's OpenGL driver, and plugins need a host `python3`. Distro packages use that system's Qt Multimedia / GStreamer (or FFmpeg) stack.
 
             On Arch, install `projectm` (3.1.12). `libprojectm` 4.x does not provide the API this build uses.
         env:

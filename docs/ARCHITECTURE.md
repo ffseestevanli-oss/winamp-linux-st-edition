@@ -169,7 +169,7 @@ winamp-linux/
 ## Known limits
 
 - Classic skins are the primary path. Modern/XML skins are limited.
-- Spectrum, EQ processing, Milkdrop samples, and balance need Qt 6.8 `QAudioBufferOutput`. Qt 5 and Qt 6 before 6.8 (Ubuntu 22.04’s 6.2, Ubuntu 24.04’s 6.4, and Debian Bookworm) compile that path out. Playback continues through `QAudioOutput`. Fedora 43, Fedora 44, Fedora 45, openSUSE Tumbleweed, Ubuntu 26.10, Arch, and the AppImage (Qt 6.8.3) in CI are new enough to build the tap.
+- Spectrum, EQ processing, Milkdrop samples, and balance need Qt 6.8 `QAudioBufferOutput`. Qt 5 and Qt 6 before 6.8 (Ubuntu 22.04’s 6.2, Ubuntu 24.04’s 6.4, and Debian Bookworm) compile that path out. Playback continues through `QAudioOutput`. Fedora 43, Fedora 44, Fedora 45, openSUSE Tumbleweed, Ubuntu 26.10, Arch, and the AppImage (Qt 6.9.3) in CI are new enough to build the tap.
 - On Qt 6.8+, changing tracks or quitting while a file is still opening waits until that open finishes or fails before the player is destroyed.
 - MPRIS2 is Qt 6 with D-Bus only.
 - Plugin restart backoff is 500 ms, 1 s, 2 s, 4 s, 8 s, then stop after five tries. Thirty seconds up resets the count.

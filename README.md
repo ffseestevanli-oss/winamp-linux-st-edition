@@ -51,7 +51,7 @@ Drop files, load a `.wsz`, and hit play. Qt 6 (Qt 5 still builds) talks to GStre
 
 ## 📻 Download & install
 
-[v1.5.2](https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2). Each distro package uses that system’s Qt. The AppImage is one file. Builds after 1.5.2 bundle Qt 6.8 with the PCM tap; the 1.5.2 one is Qt 6.2 without it.
+[v1.5.2](https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2). Each distro package uses that system’s Qt. The AppImage is one file. Builds after 1.5.2 bundle Qt 6.9 with the PCM tap; the 1.5.2 one is Qt 6.2 without it.
 
 | Distro | Package | Install |
 |--------|---------|---------|

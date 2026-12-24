@@ -2,7 +2,7 @@
 # Build Winamp-<version>-x86_64.AppImage. Build on an old glibc (the release
 # workflow uses Ubuntu 22.04) so the result runs on newer distributions.
 # Qt 6.8+, its FFmpeg media backend, TagLib, and projectM are bundled.
-# QMAKE selects the Qt to bundle, for example ~/Qt/6.8.3/gcc_64/bin/qmake6.
+# QMAKE selects the Qt to bundle, for example ~/Qt/6.9.3/gcc_64/bin/qmake6.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -37,6 +37,11 @@ echo "  Qt:     $QT_VERSION ($QT_PREFIX)"
 # Milkdrop, and balance are compiled out.
 if [[ "$(printf '%s\n' 6.8.0 "$QT_VERSION" | sort -V | head -n1)" != "6.8.0" ]]; then
     echo "The AppImage needs Qt 6.8 or newer, found $QT_VERSION. Set QMAKE to a newer Qt." >&2
+    exit 1
+fi
+# Qt 6.8.3 never starts an MP3 that has embedded cover art. 6.8.2 and 6.9 do.
+if [[ "$QT_VERSION" == "6.8.3" ]]; then
+    echo "Qt 6.8.3 cannot play MP3 files with cover art. Use 6.8.2, or 6.9 and newer." >&2
     exit 1
 fi
 # QAudioBufferOutput only works with Qt's FFmpeg backend.
@@ -100,7 +105,7 @@ export ARCH=x86_64
 # offscreen is what headless smoke tests and QT_QPA_PLATFORM=offscreen use.
 export EXTRA_PLATFORM_PLUGINS="${EXTRA_PLATFORM_PLUGINS:-libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so}"
 export LDAI_OUTPUT="$OUTPUT"
-export LDAI_UPDATE_INFORMATION="${LDAI_UPDATE_INFORMATION:-gh-releases-zsync|lord3nd3r|winamp-linux|latest|Winamp-*x86_64.AppImage.zsync}"
+export LDAI_UPDATE_INFORMATION="${LDAI_UPDATE_INFORMATION:-gh-releases-zsync|ffseestevanli-oss|winamp-linux-st-edition|latest|Winamp-*x86_64.AppImage.zsync}"
 export UPDATE_INFORMATION="$LDAI_UPDATE_INFORMATION"
 export VERSION
 
