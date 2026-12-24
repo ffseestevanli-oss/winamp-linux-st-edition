@@ -216,6 +216,7 @@ public:
         view->setStyleSheet(view->styleSheet() + extraStyle);
     }
     bool isEmbedded() const { return embedded; }
+    void setCompact(bool on) { view->setCompact(on); }
     
 signals:
     void playRequested(const QVector<LibraryTrack> &tracks, int start, bool shuffle);

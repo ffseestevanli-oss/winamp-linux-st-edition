@@ -56,6 +56,8 @@ def gradient(w, h, stops, vertical=False):
 def save(img, name):
     size = (img.width // S, img.height // S)
     img.resize(size, Image.LANCZOS).save(OUT / f"{name}.png")
+    # For screens with small pixels, see getSharpBitmap in src/modern_skin.h
+    img.resize((size[0] * 2, size[1] * 2), Image.LANCZOS).save(OUT / f"{name}@2x.png")
 
 
 def glow(w, h, color, strength):
@@ -101,11 +103,12 @@ def plate(w, h, state, radius, tint=MAGENTA):
     return img
 
 
-def flat_caption_button(name, w, h, left_cut=0, right_cut=0, sober=False):
+def flat_caption_button(name, w, h, left_cut=0, right_cut=0, sober=False, icon=None):
     """Minimize, maximize and close as one flat strip (Party)."""
+    icon = icon or name
     for state in ("normal", "hover", "down"):
         shape = [(0, 0), (w, 0), (w, h - right_cut), (w - right_cut, h), (left_cut, h), (0, h - left_cut)]
-        if name == "close":
+        if icon == "close":
             face = {"normal": RED, "hover": (255, 104, 130), "down": (190, 30, 62)}[state]
             img = canvas(w, h)
             ImageDraw.Draw(img).polygon([(x * S, y * S) for x, y in shape], fill=face + (255,))
@@ -125,10 +128,10 @@ def flat_caption_button(name, w, h, left_cut=0, right_cut=0, sober=False):
         cx, cy = w / 2, h / 2
         white = (255, 255, 255, 255)
         soft = ((214, 214, 214, 255) if sober else (208, 200, 222, 255)) if state == "normal" else white
-        if name == "close":
+        if icon == "close":
             line(d, cx, cy, [(-4.5, -4.5), (4.5, 4.5)], white, 2)
             line(d, cx, cy, [(-4.5, 4.5), (4.5, -4.5)], white, 2)
-        elif name == "maximize":
+        elif icon == "maximize":
             x, y = round(cx) - 5, round(cy) - 5
             d.rectangle((x * S, y * S, (x + 11) * S - 1, (y + 10) * S - 1), outline=soft, width=S)
             d.rectangle((x * S, y * S, (x + 11) * S - 1, (y + 2) * S - 1), fill=soft)
@@ -387,8 +390,8 @@ def flat_text(name, label, w, h, tint, size=9, toggle=False):
         save(img, f"{name}-{state}")
 
 
-def flat_tab(name, label, w, h):
-    font = ImageFont.truetype(str(FONT), 11 * S)
+def flat_tab(name, label, w, h, size=11):
+    font = ImageFont.truetype(str(FONT), size * S)
     for state in ("normal", "hover", "down", "active"):
         lit = state in ("active", "down")
         img = flat(w, h, (255, 255, 255, 26 if lit else 14 if state == "hover" else 0), 0)
@@ -397,6 +400,75 @@ def flat_tab(name, label, w, h):
         ink = TEXT if state != "normal" else (196, 172, 198)
         ImageDraw.Draw(img).text((w * S / 2, h * S / 2), label, font=font, fill=ink + (255,), anchor="mm")
         save(img, f"tab-{name}-{state}")
+
+
+def stamp(img, icon, ink, zoom):
+    """Draw an enlarged icon in the middle."""
+    small = Image.new("RGBA", (round(img.width / zoom), round(img.height / zoom)), (0, 0, 0, 0))
+    glyph(ImageDraw.Draw(small), icon, small.width / S / 2, small.height / S / 2, ink + (255,))
+    img.alpha_composite(small.resize(img.size, Image.LANCZOS))
+
+
+def mark(name, icon, w, h, ink, zoom):
+    """A bare icon. The picture is the area that reacts to a tap."""
+    img = canvas(w, h)
+    stamp(img, icon, ink, zoom)
+    save(img, name)
+
+
+# Sizes in the narrow layout, for fingers. The names start with "n-".
+NARROW_TABS = (("library", "LIBRARY"), ("playlist", "PLAYLIST"), ("visualizer", "VISUALIZER"),
+               ("equalizer", "EQUALIZER"))
+NARROW_TEXTS = (("eq-on", "ON", 60, True), ("eq-auto", "AUTO", 66, True), ("eq-presets", "PRESETS", 100, False),
+                ("eq-reset", "RESET", 84, False), ("milkdrop", "OPEN MILKDROP", 140, False))
+
+
+def narrow_captions(sober):
+    flat_caption_button("n-minimize", 37, 30, left_cut=6, sober=sober, icon="minimize")
+    flat_caption_button("n-maximize", 37, 30, sober=sober, icon="maximize")
+    flat_caption_button("n-close", 44, 30, right_cut=6, icon="close")
+
+
+def narrow_party():
+    for i, name in enumerate(("prev", "play", "pause", "stop", "next", "eject")):
+        play = name == "play"
+        flat_icon("n-" + name, 60 if play else 46, RAINBOW[(0, 1, 2, 4, 5, 6)[i]], name, scale=1.9 if play else 1.3)
+    flat_icon("n-shuffle", 40, RAINBOW[8], "shuffle", toggle=True, scale=1.15)
+    flat_icon("n-repeat", 40, MAGENTA, "repeat", toggle=True, scale=1.15)
+    one = flat(40, 40, MAGENTA + (255,), 20)
+    stamp(one, "repeat1", NIGHT, 1.15)
+    save(one, "n-repeat-one")
+    for state, ink in (("normal", TEXT), ("hover", MAGENTA), ("down", CYAN)):
+        mark(f"n-mute-{state}", "speaker", 36, 40, ink, 1.2)
+        mark(f"n-menu-{state}", "menu", 44, 40, MAGENTA if state == "normal" else TEXT, 1.3)
+    narrow_captions(False)
+    for name, label in NARROW_TABS:
+        flat_tab("n-" + name, label, 84, 40, 10)
+    for name, color in zip(("add", "rem", "sel", "misc", "list"), (4, 0, 2, 6, 8)):
+        flat_text("n-pl-" + name, name.upper(), 62, 38, RAINBOW[color], 11)
+    for (name, label, w, toggle), color in zip(NARROW_TEXTS, (4, 5, 7, 0, 9)):
+        flat_text("n-" + name, label, w, 38, RAINBOW[color], 11, toggle=toggle)
+    thumb("n-seek-thumb", 22, 22)
+    thumb("n-volume-thumb", 18, 18)
+    thumb("n-eq-thumb", 28, 18)
+
+
+def narrow_sober():
+    sober_transport("n-", 46, 60, 1.3, 1.9)
+    sober_toggles("n-", 40, 1.15)
+    for state, ink in (("normal", grey(255)), ("hover", KEY), ("down", grey(170))):
+        mark(f"n-mute-{state}", "speaker", 36, 40, ink, 1.2)
+        mark(f"n-menu-{state}", "menu", 44, 40, KEY if state == "normal" else grey(255), 1.3)
+    narrow_captions(True)
+    for name, label in NARROW_TABS:
+        sober_tab("n-" + name, label, 84, 40, 10)
+    for name in ("add", "rem", "sel", "misc", "list"):
+        sober_text("n-pl-" + name, name.upper(), 62, 38, 11)
+    for name, label, w, toggle in NARROW_TEXTS:
+        sober_text("n-" + name, label, w, 38, 11, toggle=toggle)
+    sober_thumb("n-seek-thumb", 22, 22)
+    sober_thumb("n-volume-thumb", 18, 18)
+    sober_thumb("n-eq-thumb", 28, 18)
 
 
 def draw_party():
@@ -434,6 +506,7 @@ def draw_party():
     thumb("eq-thumb", 18, 12)
     tracks()
     no_cover()
+    narrow_party()
 
 
 def grey(v):
@@ -478,8 +551,8 @@ def sober_text(name, label, w, h, size=9, toggle=False):
         save(img, f"{name}-{state}")
 
 
-def sober_tab(name, label, w, h):
-    font = ImageFont.truetype(str(FONT), 11 * S)
+def sober_tab(name, label, w, h, size=11):
+    font = ImageFont.truetype(str(FONT), size * S)
     for state in ("normal", "hover", "down", "active"):
         lit = state in ("active", "down")
         img = flat(w, h, (255, 255, 255, 26 if lit else 14 if state == "hover" else 0), 0)
@@ -513,24 +586,32 @@ def sober_no_cover():
     save(img, "no-cover")
 
 
-def draw_sober():
+def sober_transport(prefix, size, play, zoom, play_zoom):
     white, ink = grey(255), grey(18)
     for name in ("prev", "pause", "stop", "next", "eject"):
-        sober_icon(name, 36, (54, 54, 54, 255), KEY)
-        sober_icon(name, 36, KEY + (255,), ink, state="hover")
-        sober_icon(name, 36, mix(KEY, ink, .3) + (255,), ink, state="down")
+        sober_icon(prefix + name, size, (54, 54, 54, 255), KEY, name, zoom)
+        sober_icon(prefix + name, size, KEY + (255,), ink, name, zoom, "hover")
+        sober_icon(prefix + name, size, mix(KEY, ink, .3) + (255,), ink, name, zoom, "down")
     for state, fill in (("normal", KEY), ("hover", mix(KEY, white, .35)), ("down", mix(KEY, ink, .3))):
-        sober_icon("play", 46, fill + (255,), ink, scale=1.45, state=state)
+        sober_icon(prefix + "play", play, fill + (255,), ink, "play", play_zoom, state)
+
+
+def sober_toggles(prefix, size, zoom):
+    white, ink = grey(255), grey(18)
     for name in ("shuffle", "repeat"):
-        for state, fill, mark in (("normal", (255, 255, 255, 34), grey(225)), ("hover", (255, 255, 255, 80), white),
+        for state, fill, face in (("normal", (255, 255, 255, 34), grey(225)), ("hover", (255, 255, 255, 80), white),
                                   ("down", mix(KEY, ink, .3) + (255,), ink), ("active", KEY + (255,), ink)):
-            sober_icon(name, 36, fill, mark, state=state)
-    one = flat(36, 36, KEY + (255,), 18)
-    glyph(ImageDraw.Draw(one), "repeat1", 18, 18, ink + (255,))
-    save(one, "repeat-one")
-    for state, mark in (("normal", white), ("hover", KEY), ("down", grey(170))):
+            sober_icon(prefix + name, size, fill, face, name, zoom, state)
+    sober_icon(prefix + "repeat", size, KEY + (255,), ink, "repeat1", zoom, "one")
+
+
+def draw_sober():
+    white, ink = grey(255), grey(18)
+    sober_transport("", 36, 46, 1.0, 1.45)
+    sober_toggles("", 36, 1.0)
+    for state, face in (("normal", white), ("hover", KEY), ("down", grey(170))):
         img = canvas(26, 22)
-        glyph(ImageDraw.Draw(img), "speaker", 13, 11, mark + (255,))
+        glyph(ImageDraw.Draw(img), "speaker", 13, 11, face + (255,))
         save(img, f"mute-{state}")
         img = canvas(24, 18)
         glyph(ImageDraw.Draw(img), "menu", 12, 9, (KEY if state == "normal" else white) + (255,))
@@ -557,6 +638,7 @@ def draw_sober():
     for band in range(11):
         gradient(6, 160, [mix(KEY, white, .3), KEY, mix(KEY, ink, .45)], True).save(OUT / f"eq-fill-{band}.png")
     sober_no_cover()
+    narrow_sober()
 
 
 def main():

@@ -444,6 +444,77 @@ private slots:
         QTest::newRow("sober") << "Steventechno-Sober" << true;
     }
 
+    void testNarrowLayout_data() {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("party") << "Steventechno-Party";
+        QTest::newRow("sober") << "Steventechno-Sober";
+    }
+
+    void testNarrowLayout() {
+        QFETCH(QString, name);
+        WinampWindow w;
+        w.onSkinChanged(QFINDTESTDATA("../skins/" + name));
+        auto &layout = w.modernSkin.layout;
+        const auto actions = [&] {
+            QSet<QString> found;
+            for (const auto &c : layout.controls)
+                if (!c.action.isEmpty() && c.action != "SPLIT") found << c.action + ":" + c.get("param");
+            return found;
+        };
+        w.resize(1040, 680);
+        w.arrangeModern();
+        QVERIFY(!layout.isNarrow());
+        const auto wide = actions();
+        QList<QWidget *> bodies{w.playlistWindow->trackList(), w.mediaLibraryWindow};
+
+        for (const QSize size : {QSize(350, 480), QSize(360, 720), QSize(899, 700)}) {
+            w.resize(size);
+            w.arrangeModern();
+            QCOMPARE(w.size(), size);
+            QVERIFY(layout.isNarrow());
+            // Everything is still there, and the playlist has a page.
+            auto narrow = actions();
+            QVERIFY(narrow.remove("TAB:playlist"));
+            QCOMPARE(narrow, wide);
+            // Nothing lies outside the window or under something else. The title
+            // buttons share a border.
+            for (const QString &page : QStringList(layout.tabs)) {
+                w.showModernTab(page);
+                QCOMPARE(layout.page(), page);
+                QVector<SkinControl> shown;
+                for (const auto &c : layout.controls) {
+                    if (!w.modernVisible(c)) continue;
+                    if (!c.get("image").isEmpty()) QVERIFY2(w.modernSkin.hasBitmap(c.get("image")), qPrintable(c.get("image")));
+                    if (c.action.isEmpty()) continue;
+                    QVERIFY2(w.rect().contains(c.rect), qPrintable(c.action));
+                    for (const auto &other : shown)
+                        QVERIFY2(!other.rect.adjusted(0, 0, -1, 0).intersects(c.rect.adjusted(0, 0, -1, 0)), qPrintable(other.action + " and " + c.action));
+                    shown << c;
+                }
+                QCOMPARE(bodies[0]->isHidden(), page != "playlist");
+                QCOMPARE(bodies[1]->isHidden(), page != "library");
+            }
+        }
+
+        // The playlist's own switch opens its page, and closes it again.
+        w.showModernTab("library");
+        w.togglePanel(false);
+        QCOMPARE(layout.page(), QString("playlist"));
+        QVERIFY(w.playlistOpen());
+        // The wide layout has no such page. It comes back with the narrow one.
+        w.resize(1040, 680);
+        w.arrangeModern();
+        QCOMPARE(layout.page(), QString("library"));
+        QVERIFY(!bodies[0]->isHidden() && !bodies[1]->isHidden());
+        w.resize(360, 720);
+        w.arrangeModern();
+        QCOMPARE(layout.page(), QString("playlist"));
+        w.togglePanel(false);
+        QCOMPARE(layout.page(), QString("library"));
+        w.onSkinChanged(QFINDTESTDATA("../skins/default"));
+        QVERIFY(!g_roomyMenus && !w.playlistWindow->isCompact());
+    }
+
     void testShippedBentoSkin() {
         QFETCH(QString, name);
         QFETCH(bool, glass);

@@ -140,6 +140,13 @@ public:
         return loadedBitmaps.value(id.toLower());
     }
 
+    // The same picture at twice the size for screens that can show it, from
+    // "name@2x.png" beside "name.png".
+    QPixmap getSharpBitmap(const QString &id, qreal scale) const {
+        const QPixmap sharp = scale > 1.25 ? sharpBitmaps.value(id.toLower()) : QPixmap();
+        return sharp.isNull() ? getBitmap(id) : sharp;
+    }
+
     bool hasBitmap(const QString &id) const {
         return loadedBitmaps.contains(id.toLower());
     }
@@ -482,6 +489,15 @@ private:
             if (!def.accent.isEmpty()) accent.tint(part, def.accent);
             loadedBitmaps[id] = QPixmap::fromImage(part);
         }
+
+        if (def.x || def.y || def.w > 0 || def.h > 0) return; // part of a sheet
+        const int dot = fullPath.lastIndexOf('.');
+        QImage sharp(fullPath.left(dot) + "@2x" + fullPath.mid(dot));
+        if (sharp.isNull()) return;
+        if (!def.accent.isEmpty()) accent.tint(sharp, def.accent);
+        QPixmap &pixmap = sharpBitmaps[id];
+        pixmap = QPixmap::fromImage(sharp);
+        pixmap.setDevicePixelRatio(2);
     }
 
     qint64 xmlRemaining = 0;
@@ -490,7 +506,7 @@ private:
     bool valid = false;
 
     QMap<QString, ModernBitmapDef> bitmapDefs;
-    QMap<QString, QPixmap> loadedBitmaps;
+    QMap<QString, QPixmap> loadedBitmaps, sharpBitmaps;
     QMap<QString, QImage> imageCache;
     QMap<QString, ModernBitmapFontDef> bitmapFonts;
 };

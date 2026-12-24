@@ -154,6 +154,7 @@ class AvsBar : public QWidget {
     Q_OBJECT
 public:
     explicit AvsBar(AvsPlayer *player, QWidget *parent = nullptr);
+    void setCompact(bool on);   // shorter captions, so that all buttons fit
 
 signals:
     void toggled();

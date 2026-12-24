@@ -65,10 +65,23 @@ private:
     AlbumGrid *m_grid;
 };
 
+class NameRowDelegate : public QStyledItemDelegate {
+public:
+    explicit NameRowDelegate(AlbumGrid *grid) : QStyledItemDelegate(grid), m_grid(grid) {}
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        const QSize size = QStyledItemDelegate::sizeHint(option, index);
+        return m_grid->m_roomyRows ? size.expandedTo(QSize(0, 44)) : size;
+    }
+
+private:
+    AlbumGrid *m_grid;
+};
+
 AlbumGrid::AlbumGrid(CoverLoader *covers, QWidget *parent)
-    : QListWidget(parent), m_covers(covers), m_rows(itemDelegate()),
+    : QListWidget(parent), m_covers(covers), m_rows(new NameRowDelegate(this)),
       m_tiles(new AlbumTileDelegate(this)) {
     setUniformItemSizes(true);
+    setItemDelegate(m_rows);
     setMouseTracking(true);
     connect(m_covers, &CoverLoader::coverReady, viewport(), qOverload<>(&QWidget::update));
     connect(m_covers, &CoverLoader::cleared, viewport(), qOverload<>(&QWidget::update));
@@ -92,6 +105,11 @@ void AlbumGrid::setCoverMode(bool on) {
         updateTiles();
     else
         setGridSize(QSize());
+}
+
+void AlbumGrid::setRoomyRows(bool on) {
+    m_roomyRows = on;
+    scheduleDelayedItemsLayout();
 }
 
 void AlbumGrid::setTileSide(int side) {

@@ -187,6 +187,9 @@ public:
     void setPlaylistSkin(const ModernSkinEngine *skin);
     // Show the track list inside another window. A null host brings it back.
     void embedList(QWidget *host, const ModernSkinEngine *skin);
+    // Taller rows for fingers. Takes effect with the next embedList().
+    void setCompact(bool on) { compact = on; }
+    bool isCompact() const { return compact; }
     QListWidget *trackList() const { return listWidget; }
     QString totalTimeText() const { return totalTimeStr; }
     void showPanelMenu(const QString &name, QPoint globalPos);
@@ -341,6 +344,7 @@ private:
     
     // Scrollbar dragging
     const ModernSkinEngine *listHostSkin = nullptr;
+    bool compact = false;
     bool isDraggingScrollbar = false;
     
     // Font settings

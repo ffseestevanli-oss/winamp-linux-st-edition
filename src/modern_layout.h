@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QMap>
 #include <QRect>
+#include <QStringList>
 #include <QVector>
 #include <QXmlStreamReader>
 #include "skin_element.h"
@@ -28,6 +29,28 @@ class ModernLayout {
     int budget = 0;
     QRect clip;
     int current = -1;
+    int shown = -1;   // the layout on screen: `current`, or its narrow version
+
+    int find(const QString &id) const {
+        for (int i = 0; i < layouts.size(); ++i)
+            if (!id.isEmpty() && layouts[i].root.id() == id.toLower()) return i;
+        return -1;
+    }
+    // Which pages this arrangement has. The narrow one can have more.
+    void readTabs() {
+        tabs.clear();
+        playlistTab.clear();
+        for (const auto &c : controls) {
+            if (c.action == "TAB" && !c.get("param").startsWith("side:")) tabs << c.get("param").toLower();
+            if (c.action == "PLAYLIST") playlistTab = c.tab;
+        }
+    }
+    // relatx="0.5" and the like: a share of the parent's width.
+    static int share(const SkinElement &e, const char *key, int extent) {
+        const QString value = e.get(QLatin1String(key));
+        if (value == QLatin1String("1")) return extent;
+        return value.startsWith(QLatin1String("0.")) ? qRound(value.toDouble() * extent) : 0;
+    }
 
     void placeBentoPanes(SkinElement &e) {
         const QString id = e.id();
@@ -116,16 +139,16 @@ class ModernLayout {
             }
             if (e.get("visible") == "0") continue;
             const QString id = e.id();
-            int x = parent.x() + e.number("x") + (e.get("relatx") == "1") * parent.width();
-            int y = parent.y() + e.number("y") + (e.get("relaty") == "1") * parent.height();
+            int x = parent.x() + e.number("x") + share(e, "relatx", parent.width());
+            int y = parent.y() + e.number("y") + share(e, "relaty", parent.height());
             const auto group = groups.constFind(id);
             const bool isGroup = e.tag == "group";
             if (isGroup && group == groups.constEnd()) continue;
             const auto image = bitmap(e.get("image") + (e.tag == "nstatesbutton" ? "0" : ""));
             int w = e.number("w", isGroup ? group->root.number("w", parent.width()) : image.width());
             int h = e.number("h", isGroup ? group->root.number("h", parent.height()) : image.height());
-            if (e.get("relatw") == "1") w += parent.width();
-            if (e.get("relath") == "1") h += parent.height();
+            w += share(e, "relatw", parent.width());
+            h += share(e, "relath", parent.height());
             if (const int fit = e.number("fitparent")) {
                 const int inset = qMax(0, -fit);
                 if (!e.attributes.contains("y") || fit < 0) y = parent.y() + inset;
@@ -202,6 +225,8 @@ public:
     bool resizable = false;
     QSize minimumSize;
     QString activeTab, activeSide = "side:info", eqTab, libraryTab;
+    QString playlistTab;   // set when the playlist is a page of its own
+    QStringList tabs;
     QMap<QString, int> splits;
     QMap<QString, QString> colors;
     QMap<QString, QString> fontFiles;
@@ -303,9 +328,11 @@ public:
                 if (budget >= 0 && c.action == "PLAY" && canvas.intersects(c.rect)
                         && !bitmap(c.get("image")).isNull()) {
                     hasEq = hasPlaylist = hasAvs = hasLibrary = false;
-                    current = index;
+                    current = shown = index;
                     resizable = flexible;
                     minimumSize = least;
+                    if (const int slim = find(layout.root.get("narrow")); slim >= 0)
+                        minimumSize = QSize(layouts[slim].root.number("minimum_w"), least.height());
                     activeTab.clear();
                     eqTab.clear();
                     libraryTab.clear();
@@ -334,6 +361,7 @@ public:
                     }
                     background = bg;
                     size = extent;
+                    readTabs();
                     return true;
                 }
             }
@@ -348,10 +376,14 @@ public:
     void arrange(QSize extent, const Lookup &bitmap) {
         if (current < 0 || !resizable) return;
         size = extent;
+        const auto &root = layouts[current].root;
+        const int slim = size.width() < root.number("narrowbelow") ? find(root.get("narrow")) : -1;
+        shown = slim < 0 ? current : slim;
         controls.clear();
         budget = 4096;
         clip = QRect(QPoint(), size);
-        expand(layouts[current], QRect(QPoint(), size), QString(), QString(), bitmap, 0);
+        expand(layouts[shown], QRect(QPoint(), size), QString(), QString(), bitmap, 0);
+        readTabs();
     }
 
     // Double-clicking above this line maximizes a resizable window.
@@ -369,13 +401,38 @@ public:
         return current >= 0 && resizable && layouts[current].root.number("glass", 0) != 0;
     }
     int titleHeight() const {
-        return current < 0 ? 0 : layouts[current].root.number("titleheight", 24);
+        return current < 0 ? 0 : layouts[shown].root.number("titleheight", 24);
     }
 
     QString layoutId() const { return current < 0 ? QString() : layouts[current].root.id(); }
 
+    // The layout for windows too narrow for the usual one, such as on a phone
+    bool isNarrow() const { return shown != current; }
+
+    // The chosen page. A page that only the other arrangement has is kept in
+    // mind, and the first one stands in for it.
+    QString page() const {
+        return tabs.isEmpty() || tabs.contains(activeTab) ? activeTab : tabs.first();
+    }
+
+    // Whether this layout or its narrow version has a button for the page
+    bool hasTab(const QString &tab) const {
+        const auto has = [&](const QVector<SkinElement> &items) {
+            for (const auto &e : items)
+                if (e.get("action").toUpper() == "TAB" && e.get("param").toLower() == tab) return true;
+            return false;
+        };
+        if (tabs.contains(tab)) return true;
+        if (current < 0) return false;
+        const int slim = find(layouts[current].root.get("narrow"));
+        if (slim < 0) return false;
+        for (const auto &e : layouts[slim].children)
+            if (has(groups.value(e.id()).children)) return true;
+        return has(layouts[slim].children);
+    }
+
     // Pages named "side:..." share a second pane with a selection of its own.
     bool pageShown(const QString &tab) const {
-        return tab.isEmpty() || tab == (tab.startsWith("side:") ? activeSide : activeTab);
+        return tab.isEmpty() || tab == (tab.startsWith("side:") ? activeSide : page());
     }
 };

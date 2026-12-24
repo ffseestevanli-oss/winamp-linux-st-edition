@@ -15,10 +15,13 @@
 #include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
+#include <QPainter>
 #include <QPushButton>
+#include <QScroller>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStandardPaths>
+#include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QTreeView>
 #include <QVBoxLayout>
@@ -36,6 +39,44 @@ QString lengthText(qint64 ms) {
     return QStringLiteral("%1:%2:%3").arg(seconds / 3600)
         .arg(seconds / 60 % 60, 2, 10, QLatin1Char('0')).arg(tail);
 }
+
+// The title, with the artist and album in a smaller line under it
+class TwoLineDelegate : public QStyledItemDelegate {
+public:
+    TwoLineDelegate(const LibraryTrackModel *model, QObject *parent) : QStyledItemDelegate(parent), m_model(model) {}
+
+    void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        QStyleOptionViewItem opt = option;
+        initStyleOption(&opt, index);
+        const QString title = opt.text;
+        opt.text.clear();
+        opt.widget->style()->drawControl(QStyle::CE_ItemViewItem, &opt, p, opt.widget);
+        const LibraryTrack &track = m_model->tracks().at(index.row());
+        QStringList parts = {track.artist, track.album};
+        parts.removeAll(QString());
+        const bool selected = opt.state & QStyle::State_Selected;
+        QColor color = opt.palette.color(selected ? QPalette::HighlightedText : QPalette::Text);
+        const QRect line = opt.rect.adjusted(6, 5, -4, -5);
+        p->save();
+        p->setPen(color);
+        p->setFont(opt.font);
+        p->drawText(line, Qt::AlignLeft | (parts.isEmpty() ? Qt::AlignVCenter : Qt::AlignTop),
+                    opt.fontMetrics.elidedText(title, Qt::ElideRight, line.width()));
+        QFont small = opt.font;
+        small.setPixelSize(12);
+        p->setFont(small);
+        if (!selected) color.setAlpha(175);
+        p->setPen(color);
+        p->drawText(line, Qt::AlignLeft | Qt::AlignBottom,
+                    p->fontMetrics().elidedText(parts.join(QStringLiteral(" \u00b7 ")), Qt::ElideRight, line.width()));
+        p->restore();
+    }
+
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {60, 48}; }
+
+private:
+    const LibraryTrackModel *m_model;
+};
 
 // Offered in the menu of the album pane. The first one is the default. Sizes
 // divide by three so that wheel clicks land on whole rows.
@@ -187,6 +228,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_albumPane->setTileSide(paneCoverSizes[0].side);
     m_albumPane->setCoverMode(true);
     auto *trackPane = new QSplitter(Qt::Vertical);
+    m_trackPane = trackPane;
     trackPane->addWidget(m_albumPane);
     trackPane->addWidget(m_trackView);
     trackPane->setStretchFactor(0, 0);
@@ -205,6 +247,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_folderModel->setNameFilters(filters);
     m_folderModel->setNameFilterDisables(false);
     m_folderView = new QTreeView;
+    m_folderView->setObjectName("folders");
     m_folderView->setModel(m_folderModel);
     m_folderView->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_folderView->setColumnWidth(0, 260);
@@ -217,19 +260,24 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_shuffle = new QPushButton(this);
     m_play = new QPushButton("Play", this);
     m_enqueue = new QPushButton("Enqueue", this);
-    auto *folders = new QPushButton("Folders...", this);
-    folders->setToolTip("Choose which folders are in the library");
+    m_folders = new QPushButton("Folders...", this);
+    m_folders->setToolTip("Choose which folders are in the library");
     m_rescan = new QPushButton("Rescan", this);
     m_rescan->setToolTip("Look for new and changed files. Shift+click reads every file again.");
+    m_more = new QPushButton("More", this);
+    m_back = new QPushButton(this);
+    m_back->setObjectName("back");
+    m_more->hide();
+    m_back->hide();
     m_status = new QLabel(this);
     // In a narrow window the count gives way before the buttons do.
     m_status->setMinimumWidth(1);
     for (QPushButton *button : findChildren<QPushButton *>())
         button->setFocusPolicy(Qt::NoFocus);
 
-    auto *top = new QHBoxLayout;
-    top->addWidget(m_tabs, 1);
-    top->addWidget(m_search);
+    m_top = new QHBoxLayout;
+    m_top->addWidget(m_tabs, 1);
+    m_top->addWidget(m_search);
     m_search->setFixedWidth(130);
     auto *bottom = new QHBoxLayout;
     bottom->addWidget(m_status);
@@ -238,16 +286,25 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     bottom->addStretch(1);
     bottom->addWidget(m_play);
     bottom->addWidget(m_enqueue);
-    bottom->addWidget(folders);
+    bottom->addWidget(m_folders);
     bottom->addWidget(m_rescan);
+    bottom->addWidget(m_more);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(2, 2, 2, 2);
     layout->setSpacing(4);
-    layout->addLayout(top);
+    layout->addLayout(m_top);
+    layout->addWidget(m_back);
     layout->addWidget(m_pages, 1);
     layout->addLayout(bottom);
 
-    connect(m_tabs, &QTabBar::currentChanged, this, [this] { rebuild(); });
+    connect(m_tabs, &QTabBar::currentChanged, this, [this] {
+        m_opened = false;
+        rebuild();
+    });
+    connect(m_back, &QPushButton::clicked, this, [this] { openGroup(false); });
+    connect(m_more, &QPushButton::clicked, this, &LibraryView::showMore);
+    connect(m_groupList, &QListWidget::itemClicked, this, [this] { openGroup(true); });
+    connect(m_allGroups, &QPushButton::clicked, this, [this] { openGroup(true); });
     connect(m_search, &QLineEdit::textChanged, this, [this] { rebuild(); });
     connect(m_groupList, &QListWidget::itemSelectionChanged, this, [this] { showSelection(); });
     connect(m_allGroups, &QPushButton::clicked, this, [this] {
@@ -282,7 +339,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     connect(m_shuffle, &QPushButton::clicked, this, [this] { act(Shuffle); });
     connect(m_play, &QPushButton::clicked, this, [this] { act(Play); });
     connect(m_enqueue, &QPushButton::clicked, this, [this] { act(Enqueue); });
-    connect(folders, &QPushButton::clicked, this, &LibraryView::chooseFolders);
+    connect(m_folders, &QPushButton::clicked, this, &LibraryView::chooseFolders);
     connect(m_rescan, &QPushButton::clicked, this, [this] {
         m_covers->clear();
         m_index->rescan(QGuiApplication::keyboardModifiers() & Qt::ShiftModifier);
@@ -296,7 +353,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
         const QString widest = QLocale().toString(total);
         m_status->setMinimumWidth(qMin(width() / 4, m_status->fontMetrics().horizontalAdvance(
             QStringLiteral("Scanning %1 of %1").arg(widest))));
-        m_status->setText(QStringLiteral("Scanning %1 of %2")
+        showStatus(QStringLiteral("Scanning %1 of %2")
                               .arg(QLocale().toString(done), QLocale().toString(total)));
     });
     connect(m_index, &MediaIndex::scanFinished, this, [this] { updateStatus(); });
@@ -419,12 +476,7 @@ void LibraryView::rebuild() {
     }
 
     m_pages->setCurrentIndex(current == Folders ? 1 : 0);
-    m_groupPane->setVisible(current != Tracks && current != Folders);
     m_search->setEnabled(current != Folders);
-    // The list on the left already says this, so leave the room to the titles.
-    m_trackView->setColumnHidden(LibraryTrackModel::Artist, current == Artists);
-    m_trackView->setColumnHidden(LibraryTrackModel::Album, current == Albums);
-    m_trackView->setColumnHidden(LibraryTrackModel::Genre, current == Genres);
 
     const QSignalBlocker blocker(m_groupList);
     m_groupList->clear();
@@ -553,7 +605,89 @@ void LibraryView::showTracks() {
         tracks.append(m_index->tracks().at(row));
     m_model->setTracks(tracks);
     updateGroupHeader();
+    updatePanes();
     updateButtons();
+}
+
+void LibraryView::updatePanes() {
+    const Tab current = tab();
+    const bool groups = current != Tracks && current != Folders;
+    m_groupPane->setVisible(groups && !(m_compact && m_opened));
+    m_trackPane->setVisible(!groups || !m_compact || m_opened);
+    m_back->setVisible(m_compact && groups && m_opened);
+    const auto chosen = m_groupList->selectedItems();
+    m_back->setText(QChar(0x2039) + QStringLiteral("  ")
+                    + (chosen.size() == 1 ? QString(m_groups.at(m_groupList->row(chosen.first())).name).replace('&', "&&")
+                                          : m_tabs->tabText(current)));
+    // The list on the left already says this, so leave the room to the titles.
+    // In the compact view the title's second line has the artist and album.
+    using M = LibraryTrackModel;
+    m_trackView->setColumnHidden(M::Artist, m_compact || current == Artists);
+    m_trackView->setColumnHidden(M::Album, m_compact || current == Albums);
+    m_trackView->setColumnHidden(M::Genre, m_compact || current == Genres);
+    m_trackView->setColumnHidden(M::Number, m_compact);
+    // Without a folder there is nothing to shuffle yet.
+    const bool empty = m_index->folders().isEmpty();
+    for (QWidget *w : {static_cast<QWidget *>(m_shuffle), static_cast<QWidget *>(m_rescan),
+                       static_cast<QWidget *>(m_status)})
+        w->setVisible(!m_compact);
+    m_folders->setVisible(!m_compact || empty);
+    m_shuffleAll->setVisible(!m_compact || !empty);
+    m_more->setVisible(m_compact);
+}
+
+void LibraryView::openGroup(bool open) {
+    if (!m_compact || open == m_opened) return;
+    m_opened = open;
+    if (open) updatePanes();
+    else m_groupList->clearSelection();
+    showSelection();
+}
+
+void LibraryView::setCompact(bool on) {
+    if (on == m_compact) return;
+    m_compact = on;
+    m_opened = on && m_groupList->selectionModel()->hasSelection();
+    m_top->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    m_search->setMinimumWidth(on ? 0 : 130);
+    m_search->setMaximumWidth(on ? QWIDGETSIZE_MAX : 130);
+    m_tabs->setExpanding(on);
+    m_tabs->setTabText(Tracks, on ? "Songs" : "All tracks");
+    m_tabs->setUsesScrollButtons(!on);
+    if (on && !m_twoLines) m_twoLines = new TwoLineDelegate(m_model, this);
+    m_trackView->setColumnWidth(LibraryTrackModel::Length, on ? 64 : 52);
+    m_trackView->setItemDelegateForColumn(LibraryTrackModel::Title, on ? m_twoLines : nullptr);
+    m_groupList->setRoomyRows(on);
+    for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_groupList),
+                                    static_cast<QAbstractItemView *>(m_albumPane),
+                                    static_cast<QAbstractItemView *>(m_trackView),
+                                    static_cast<QAbstractItemView *>(m_folderView)}) {
+        if (on) QScroller::grabGesture(view->viewport(), QScroller::TouchGesture);
+        else QScroller::ungrabGesture(view->viewport());
+    }
+    m_trackView->setVerticalScrollMode(on ? QAbstractItemView::ScrollPerPixel : QAbstractItemView::ScrollPerItem);
+    for (int column = 1; column < m_folderModel->columnCount(); ++column)
+        m_folderView->setColumnHidden(column, on); // size, type and date
+    m_folderView->header()->setStretchLastSection(true);
+    m_folderView->setVerticalScrollMode(m_trackView->verticalScrollMode());
+    updatePanes();
+    updateStatus();
+    m_trackView->doItemsLayout();
+}
+
+void LibraryView::showMore() {
+    QMenu menu(this);
+    menu.setStyleSheet(waMenuStyle());
+    QAction *shuffle = menu.addAction(m_shuffle->text());
+    shuffle->setEnabled(m_shuffle->isEnabled());
+    menu.addSeparator();
+    QAction *folders = menu.addAction(m_folders->text());
+    QAction *rescan = menu.addAction(m_rescan->text());
+    const QSize size = menu.sizeHint();
+    const QAction *chosen = menu.exec(m_more->mapToGlobal(QPoint(m_more->width() - size.width(), -size.height() - 2)));
+    if (chosen == shuffle) act(Shuffle);
+    else if (chosen == folders) chooseFolders();
+    else if (chosen == rescan) m_rescan->click();
 }
 
 void LibraryView::updateButtons() {
@@ -581,20 +715,28 @@ void LibraryView::updateButtons() {
     m_enqueue->setEnabled(canPlay);
 }
 
+void LibraryView::showStatus(const QString &text) {
+    m_status->setText(text);
+    // The compact view has no line for it. A hint in the search field says it there.
+    const bool count = !m_index->isScanning() && !m_index->folders().isEmpty();
+    m_search->setPlaceholderText(!m_compact ? "Search" : count ? "Search " + trackCountText(m_index->tracks().size()) : text);
+}
+
 void LibraryView::updateStatus() {
+    updatePanes();
     if (m_index->isScanning()) {
-        m_status->setText("Scanning...");
+        showStatus("Scanning...");
         return;
     }
     m_status->setMinimumWidth(1);
     const int total = m_index->tracks().size();
     if (m_index->folders().isEmpty())
-        m_status->setText("Choose a music folder to start");
+        showStatus("Choose a music folder to start");
     else if (m_matches.size() != total)
-        m_status->setText(QStringLiteral("%1 of %2").arg(QLocale().toString(int(m_matches.size())),
+        showStatus(QStringLiteral("%1 of %2").arg(QLocale().toString(int(m_matches.size())),
                                                          trackCountText(total)));
     else
-        m_status->setText(trackCountText(total));
+        showStatus(trackCountText(total));
 }
 
 void LibraryView::act(Action action) {

@@ -244,6 +244,23 @@ void TestLibrary::testGroupsAndShuffle() {
     view.m_groupList->selectAll();
     QCOMPARE(view.m_shuffle->text(), QString("Shuffle 3 genres"));
 
+    // On a phone, choosing a group opens its songs in place of the list.
+    view.setCompact(true);
+    view.m_tabs->setCurrentIndex(LibraryView::Artists);
+    QVERIFY(view.m_trackPane->isHidden() && !view.m_groupPane->isHidden() && view.m_back->isHidden());
+    view.m_groupList->setCurrentRow(0);
+    emit view.m_groupList->itemClicked(view.m_groupList->item(0));
+    QVERIFY(!view.m_trackPane->isHidden() && view.m_groupPane->isHidden() && !view.m_back->isHidden());
+    QVERIFY(view.m_back->text().endsWith("Ann"));
+    QCOMPARE(view.m_model->rowCount(), 2);
+    view.m_back->click();
+    QVERIFY(view.m_trackPane->isHidden() && !view.m_groupPane->isHidden());
+    view.m_allGroups->click();
+    QVERIFY(!view.m_trackPane->isHidden());
+    QVERIFY(view.m_back->text().endsWith("Artists"));
+    view.setCompact(false);
+    QVERIFY(!view.m_trackPane->isHidden() && !view.m_groupPane->isHidden() && view.m_back->isHidden());
+
     view.m_tabs->setCurrentIndex(LibraryView::Tracks);
     view.m_search->setText("jazz bob");
     QCOMPARE(view.m_model->rowCount(), 1);

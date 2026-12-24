@@ -8,6 +8,8 @@
 #include "media_index.h"
 
 class AlbumGrid;
+class QAbstractItemDelegate;
+class QBoxLayout;
 class CoverLoader;
 class QFileSystemModel;
 class QLabel;
@@ -63,6 +65,9 @@ public:
     // Cover size in the album pane of the Artists and Genres tabs, in pixels.
     void setPaneCoverSize(int side);
     int paneCoverSize() const;
+    // For a phone: big rows, and one list at a time. Choosing an artist opens
+    // its songs, with a button to go back.
+    void setCompact(bool on);
 
 signals:
     // Replaces the playlist. `start` is the first track to play.
@@ -88,7 +93,11 @@ private:
     void fillList(AlbumGrid *list, const QVector<Group> &groups, bool albums) const;
     void updateButtons();
     void updateStatus();
+    void showStatus(const QString &text);
     void updateGroupHeader();
+    void updatePanes();
+    void openGroup(bool open);
+    void showMore();
     static QVector<Group> selectedGroups(const AlbumGrid *list, const QVector<Group> &groups);
     void act(Action action);
     void shuffleAll();
@@ -115,6 +124,14 @@ private:
     QPushButton *m_play;
     QPushButton *m_enqueue;
     QPushButton *m_rescan;
+    QPushButton *m_folders;
+    QPushButton *m_more;     // what has no room of its own in the compact view
+    QPushButton *m_back;
+    QWidget *m_trackPane;
+    QBoxLayout *m_top;
+    QAbstractItemDelegate *m_twoLines = nullptr;
+    bool m_compact = false;
+    bool m_opened = false;   // compact: the songs of a group are showing
     QLabel *m_status;
     QVector<Group> m_groups;
     QVector<Group> m_albumGroups; // rows of m_albumPane
