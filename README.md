@@ -30,7 +30,7 @@
 
 <p align="center">
   <a href="docs/images/steventechno-party-desktop.png"><img src="docs/images/steventechno-party-desktop.png" alt="Steventechno Party on a KDE Plasma desktop: a frosted glass player with cover art, spectrum, media library and playlist, next to two other windows and a colorful wallpaper" width="100%"></a><br>
-  <sub>Steventechno Party on Steven's KDE Plasma desktop (Wayland), next to other windows in the DD Party theme</sub>
+  <sub>Steventechno Party on Steventechno's KDE Plasma desktop (Wayland), next to other windows in the DD Party theme</sub>
 </p>
 
 ## 🎉 Steventechno Edition
