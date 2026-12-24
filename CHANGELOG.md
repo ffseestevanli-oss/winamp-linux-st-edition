@@ -20,6 +20,9 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - Alt+L shows and hides the media library, as the menu already said.
 - Two resizable single-window skins in the "DD Party" style, with rainbow edges and magenta accents. Steventechno Glossy Retro has solid panels and glossy title buttons. Steventechno Party has one frosted glass panel on top and flat, colorful buttons. Both hold library, playlist, equalizer, visualizer and cover art.
 - Frosted glass: skins can show the desktop blurred behind the window where the desktop offers it (KDE Plasma, GNOME 51, Hyprland, niri and COSMIC). **Options → Frosted glass** turns it off.
+- Super+drag moves every attached panel together, whichever one you grab. Drag a panel by its titlebar to take it out.
+- The library opens attached to the other panels and is raised with them, without a taskbar entry of its own.
+- The library and video windows snap like the equalizer and playlist, and every panel snaps to every other one, not only to the main window. The arrangement and the library's size are kept for the next start.
 - Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
 - Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.
 
@@ -31,6 +34,9 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Fixed
 
+- On KDE, the equalizer and playlist no longer disappear while the library or another program is active.
+- The equalizer and playlist stay open for the next start after quitting from the main window or the tray.
+- Attached panels keep their places when the group is dragged past the screen edge on KDE, and when the equalizer or playlist is shaded.
 - Skipping past damaged songs no longer waits 8 seconds for each one.
 - The media library draws its frame from the individual `gen.bmp` pieces instead of showing the raw sprite sheet, follows the selected skin, and has a working close button.
 

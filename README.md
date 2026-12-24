@@ -53,7 +53,7 @@ Drop files, load a `.wsz`, and hit play. Qt 6 (Qt 5 still builds) talks to GStre
 - **MPRIS2.** Media keys on Qt 6 with D-Bus. Preferences can also bind system-wide shortcuts (off until you set one): the Wayland global-shortcuts portal, or X11 key grabs when xcb is available.
 - **Plugins.** Python, out of process. Not a sandbox.
 - **Desktop.** Tray, bookmarks, recent files, English / German / Spanish packs. Video files open in a skinned video window with a right-click menu (fullscreen, size, aspect, always on top).
-- **Windows.** Snap and dock on X11 and XWayland. Native Wayland does not let the app place them.
+- **Windows.** Every panel snaps to the others and attached panels move together, also with Super+drag, on X11 and XWayland. Native Wayland does not let the app place them.
 
 ## 📻 Download & install
 

@@ -71,6 +71,8 @@ add_executable(winamp
     src/playlist.cpp
     src/equalizer.h
     src/equalizer.cpp
+    src/panel_dock.h
+    src/panel_dock.cpp
     src/file_dialogs.h
     src/video.h
     src/video.cpp
@@ -179,6 +181,8 @@ endif()
 # uses the same system library). Without it that output just stays.
 pkg_check_modules(AVUTIL IMPORTED_TARGET libavutil)
 pkg_check_modules(XCB xcb xcb-keysyms)
+# Lets attached panels follow a group past the screen edge (src/panel_dock.cpp).
+pkg_check_modules(XCB_CORE IMPORTED_TARGET xcb)
 
 # Optical discs are optional. The player builds and the menu items stay
 # disabled when a library is missing. -DENABLE_DISC=OFF skips the search.
@@ -203,6 +207,10 @@ if(QT_PACKAGE STREQUAL "Qt6" AND ${QT_DBUS_FOUND_VAR})
         ${QT_PACKAGE}::DBus
     )
     target_compile_definitions(winamp PRIVATE QT_DBUS_LIB)
+endif()
+if(XCB_CORE_FOUND)
+    target_link_libraries(winamp PkgConfig::XCB_CORE)
+    target_compile_definitions(winamp PRIVATE HAVE_XCB)
 endif()
 if(XCB_FOUND)
     target_compile_definitions(winamp PRIVATE HAVE_XCB_HOTKEYS)
@@ -299,6 +307,8 @@ add_executable(playlist_tests
     src/cue_sheet.cpp
     src/disc.cpp
     src/equalizer.cpp
+    src/panel_dock.h
+    src/panel_dock.cpp
     src/preferences.cpp
     src/video.cpp
     src/tag_metadata.cpp
@@ -326,6 +336,8 @@ add_executable(playback_tests
     tests/test_playback.cpp
     src/playlist.cpp
     src/equalizer.cpp
+    src/panel_dock.h
+    src/panel_dock.cpp
     src/preferences.cpp
     src/video.cpp
     src/tag_metadata.cpp
@@ -375,6 +387,20 @@ if(XCB_FOUND)
 endif()
 winamp_link_disc(playback_tests)
 add_test(NAME playback_test COMMAND playback_tests)
+
+add_executable(panel_dock_tests
+    tests/test_panel_dock.cpp
+    src/panel_dock.h
+    src/panel_dock.cpp
+)
+target_link_libraries(panel_dock_tests PRIVATE
+    ${QT_PACKAGE}::Core
+    ${QT_PACKAGE}::Gui
+    ${QT_PACKAGE}::Widgets
+    ${QT_PACKAGE}::Multimedia
+    ${QT_PACKAGE}::Test
+)
+add_test(NAME panel_dock_test COMMAND panel_dock_tests)
 
 add_executable(tag_metadata_tests
     tests/test_tag_metadata.cpp

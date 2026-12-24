@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QRect>
 #include <QSize>
+#include "panel_dock.h"
 
 class QVideoWidget;
 class QPixmap;
@@ -62,8 +63,7 @@ public:
     bool alwaysOnTop() const { return alwaysOnTopOn; }
     QMenu *createContextMenu();
     void setStatusText(const QString &text);
-    void checkSnap();
-    void followMain();
+    void setDock(PanelDock *panelDock) { dock = panelDock; }
     void saveSettings(QSettings &settings) const;
     void loadSettings(QSettings &settings);
     
@@ -136,11 +136,8 @@ private:
     int heldControl = -1;
     QString statusText;
     QSize preShadeSize;
-    int snapMode = 0;
-    int snapOffsetY = 0;
-    bool isSnappedToMain = false;
     ResizeEdge resizeEdge = NoEdge;
-    QPoint dragStartPos;
+    PanelDock *dock = nullptr;
     QPoint resizeStartPos;
     QRect resizeStartGeometry;
 };

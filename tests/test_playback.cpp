@@ -343,6 +343,35 @@ private slots:
         QVERIFY(w.mask().isEmpty());
     }
 
+    void testPanelsDockAgainAfterASingleWindowSkin() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        const QString party = QFINDTESTDATA("../skins/Steventechno-Party");
+        QVERIFY(!classic.isEmpty() && !party.isEmpty());
+        WinampWindow w;
+        w.onSkinChanged(classic);
+        w.eqBtnOn = w.plBtnOn = true;
+        w.showPlayer();
+        w.toggleLibrary();
+        QVERIFY(w.eqWindow->isSnapped() && w.playlistWindow->isSnapped());
+        QVERIFY(w.dock->isAttached(w.mediaLibraryWindow));
+        const QPoint library = w.mediaLibraryWindow->pos() - w.pos();
+
+        w.onSkinChanged(party);
+        QVERIFY(w.mediaLibraryWindow->isEmbedded());
+        QVERIFY(!w.dock->isAttached(w.mediaLibraryWindow));
+        w.move(w.pos() + QPoint(40, 30));
+
+        w.onSkinChanged(classic);
+        QVERIFY(w.eqWindow->isVisible() && w.eqWindow->isSnapped());
+        QCOMPARE(w.eqWindow->pos(), w.pos() + QPoint(0, 116));
+        QCOMPARE(w.playlistWindow->pos(), w.pos() + QPoint(275, 0));
+        if (!w.mediaLibraryWindow->isVisible())
+            w.toggleLibrary();
+        QCOMPARE(w.mediaLibraryWindow->pos(), w.pos() + library);
+        w.eqWindow->toggleShadeMode();
+        QVERIFY(w.eqWindow->isSnapped() && w.playlistWindow->isSnapped());
+    }
+
     void testUnusedPlayerCleanup() {
         // An idle second player can be released without ever loading a URL.
         auto *unused = new QMediaPlayer;

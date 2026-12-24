@@ -12,7 +12,7 @@
 EqualizerWindow::EqualizerWindow(WinampWindow *parent) : QWidget(nullptr), mainWindow(parent) {
     setFixedSize(275, 116);
     setWindowTitle(TR("win.equalizer.title", "Winamp Equalizer"));
-    setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
+    waSetPanelFlags(this);
     
     // Initialize EQ bands to center position (32 out of 63)
     for (int i = 0; i < 10; i++) {
@@ -22,89 +22,9 @@ EqualizerWindow::EqualizerWindow(WinampWindow *parent) : QWidget(nullptr), mainW
 }
 
 void EqualizerWindow::dockBelowMain() {
-    if (!mainWindow || !waCanPositionWindows()) return;
-    move(mainWindow->pos().x(), mainWindow->pos().y() + mainWindow->height());
-    isSnappedToMain = true;
-    snapEdge = 1;
+    if (mainWindow && dock)
+        dock->place(this, mainWindow->pos() + QPoint(0, mainWindow->height()));
 }
-
-void EqualizerWindow::checkSnap() {
-    if (!mainWindow || !waCanPositionWindows()) {
-        isSnappedToMain = false;
-        snapEdge = 0;
-        return;
-    }
-    if (!g_snapWindowsEnabled) {
-        isSnappedToMain = false;
-        snapEdge = 0;
-        return;
-    }
-
-    // Classic Winamp snap distance (~10-20px); slightly generous for HiDPI / tool windows.
-    const int snapDist = g_snapDistance;
-    const QPoint mainPos = mainWindow->pos();
-    const QSize mainSize = mainWindow->size();
-    const QPoint myPos = pos();
-    const QSize mySize = size();
-
-    // Below main, left-aligned (default stack)
-    if (qAbs(myPos.x() - mainPos.x()) <= snapDist &&
-        qAbs(myPos.y() - (mainPos.y() + mainSize.height())) <= snapDist) {
-        move(mainPos.x(), mainPos.y() + mainSize.height());
-        isSnappedToMain = true;
-        snapEdge = 1;
-        return;
-    }
-    // Below main, any horizontal overlap within threshold of left edge
-    if (qAbs(myPos.y() - (mainPos.y() + mainSize.height())) <= snapDist &&
-        myPos.x() + mySize.width() > mainPos.x() - snapDist &&
-        myPos.x() < mainPos.x() + mainSize.width() + snapDist) {
-        move(mainPos.x(), mainPos.y() + mainSize.height());
-        isSnappedToMain = true;
-        snapEdge = 1;
-        return;
-    }
-    // Right of main, top-aligned
-    if (qAbs(myPos.x() - (mainPos.x() + mainSize.width())) <= snapDist &&
-        qAbs(myPos.y() - mainPos.y()) <= snapDist) {
-        move(mainPos.x() + mainSize.width(), mainPos.y());
-        isSnappedToMain = true;
-        snapEdge = 2;
-        return;
-    }
-    // Above main (rare but classic snap allows)
-    if (qAbs(myPos.x() - mainPos.x()) <= snapDist &&
-        qAbs(myPos.y() + mySize.height() - mainPos.y()) <= snapDist) {
-        move(mainPos.x(), mainPos.y() - mySize.height());
-        isSnappedToMain = true;
-        snapEdge = 3;
-        return;
-    }
-
-    isSnappedToMain = false;
-    snapEdge = 0;
-}
-
-void EqualizerWindow::followMain() {
-    if (!isSnappedToMain || !mainWindow || !isVisible() || !waCanPositionWindows())
-        return;
-    const QPoint mainPos = mainWindow->pos();
-    const QSize mainSize = mainWindow->size();
-
-    switch (snapEdge) {
-        case 2:  // right of main
-            move(mainPos.x() + mainSize.width(), mainPos.y());
-            break;
-        case 3:  // above main
-            move(mainPos.x(), mainPos.y() - height());
-            break;
-        case 1:  // below main
-        default:
-            move(mainPos.x(), mainPos.y() + mainSize.height());
-            break;
-    }
-}
-
 
 float EqualizerWindow::getBandGainDb(int band) const {
     if (band < 0 || band >= 10) return 0.0f;
@@ -239,8 +159,6 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
         for (int i = 0; i < 10; i++) {
             s.setValue(QString("band%1").arg(i), eqValues[i]);
         }
-        s.setValue("snapped", isSnappedToMain);
-        s.setValue("snapEdge", snapEdge);
         s.endGroup();
     }
     
@@ -262,8 +180,6 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
         for (int i = 0; i < 10; i++) {
             eqValues[i] = s.value(QString("band%1").arg(i), 32).toInt();
         }
-        isSnappedToMain = s.value("snapped", false).toBool();
-        snapEdge = s.value("snapEdge", isSnappedToMain ? 1 : 0).toInt();
         s.endGroup();
         update();
     }
@@ -617,8 +533,7 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
             // Titlebar
             if (y < tbH) {
                 if (x >= width() - 18) { close(); return; }
-                isDragging = !waSystemMove(this);
-                dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+                isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
                 return;
             }
             // Content offset: center 318px EQ in window
@@ -654,8 +569,7 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
                 }
             }
             if (mainWindow && mainWindow->easyMoveEnabled() && event->button() == Qt::LeftButton) {
-                isDragging = !waSystemMove(this);
-                dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+                isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
             }
             return;
         }
@@ -664,8 +578,7 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
         // Title bar
         if (y < 14) {
             if (x >= 264) { close(); return; }
-            isDragging = !waSystemMove(this);
-            dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+            isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
             return;
         }
         
@@ -706,8 +619,7 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
             }
         }
         if (mainWindow && mainWindow->easyMoveEnabled() && event->button() == Qt::LeftButton) {
-            isDragging = !waSystemMove(this);
-            dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+            isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
         }
     }
 
@@ -749,13 +661,12 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
             return;
         }
         if (isDragging) {
-            QPoint newPos = waMouseGlobalPos(event) - dragPosition;
-            move(newPos);
-            checkSnap();
+            dock->dragTo(waMouseGlobalPos(event));
         }
     }
     
     void EqualizerWindow::mouseReleaseEvent(QMouseEvent *event) {
+        if (isDragging) dock->endDrag();
         isDragging = false;
         draggingSlider = -1;
     }

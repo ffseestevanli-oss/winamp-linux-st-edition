@@ -20,6 +20,7 @@
 #include <QVector>
 #include <QPair>
 #include "constants.h"
+#include "panel_dock.h"
 #include "modern_layout.h"
 #include "translator.h"
 #include "bookmark_manager.h"
@@ -113,15 +114,9 @@ public:
     void cancelFolderAutoplay() { ++autoplayGeneration; }
     void queueTrack(int row);
     int queuedTrack(bool consume = false);
-    bool isSnapped() const { return isSnappedToMain && snapMode != 0; }
-    void followMain();
-    void checkSnap();
-    void setSnapMode(int mode) {
-        snapMode = mode;
-        isSnappedToMain = (mode != 0);
-    }
-    int currentSnapMode() const { return snapMode; }
-    // Place flush to the right of main and mark docked (Winamp 2.x default).
+    void setDock(PanelDock *panelDock) { dock = panelDock; }
+    bool isSnapped() const { return dock && dock->isAttached(this); }
+    // Place flush to the right of the main window (Winamp 2.x default).
     void dockRightOfMain();
     void saveSettings(QSettings &s);
     void loadSettings(QSettings &s);
@@ -315,12 +310,9 @@ private:
     struct QueuedTrack { QString file; CueSpan span; int row; };
     QList<QueuedTrack> playQueue;
     QString totalTimeStr; // Formatted string for display
-    QPoint dragPosition;
+    PanelDock *dock = nullptr;
     bool isDragging = false;
-    bool isSnappedToMain = false;
     WinampWindow *mainWindow = nullptr;
-    int snapMode = 0;  // 0=none, 1=right of main, 2=below EQ, 3=below main
-    int snapOffsetY = 0; // vertical offset from the main window when snapped to its side
     
     // Shade mode
     bool shadeMode = false;

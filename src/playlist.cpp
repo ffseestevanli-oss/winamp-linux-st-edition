@@ -64,7 +64,7 @@ PlaylistWindow::PlaylistWindow(WinampWindow *parent) : QWidget(nullptr), mainWin
     setMinimumSize(275, 116);
     resize(275, 232);
     setWindowTitle(TR("win.playlist.title", "Winamp Playlist Editor"));
-    setWindowFlags(Qt::Tool | Qt::FramelessWindowHint);
+    waSetPanelFlags(this);
     
     // Position list widget within the skin frame
     // Titlebar=20px, left border=12px, right border=20px (incl scrollbar), bottom=38px
@@ -1449,18 +1449,17 @@ void PlaylistListWidget::mouseReleaseEvent(QMouseEvent *event) {
 }
 
 void PlaylistWindow::beginWindowDrag(const QPoint &globalPos) {
-    isDragging = !waSystemMove(this);
-    dragPosition = globalPos - frameGeometry().topLeft();
+    isDragging = dock && dock->beginDrag(this, globalPos);
 }
 
 void PlaylistWindow::continueWindowDrag(const QPoint &globalPos) {
-    if (!isDragging)
-        return;
-    move(globalPos - dragPosition);
-    checkSnap();
+    if (isDragging)
+        dock->dragTo(globalPos);
 }
 
 void PlaylistWindow::endWindowDrag() {
+    if (isDragging)
+        dock->endDrag();
     isDragging = false;
 }
 
@@ -1505,8 +1504,7 @@ void PlaylistWindow::mousePressEvent(QMouseEvent *event) {
             if (mainWindow)
                 mainWindow->notePlaylistClosed();
         } else {
-            isDragging = !waSystemMove(this);
-            dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+            isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
         }
         event->accept();
         return;
@@ -1605,8 +1603,7 @@ void PlaylistWindow::mousePressEvent(QMouseEvent *event) {
                 return;
             }
         }
-        isDragging = !waSystemMove(this);
-        dragPosition = waMouseGlobalPos(event) - frameGeometry().topLeft();
+        isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
         event->accept();
     }
 }
@@ -1683,15 +1680,12 @@ void PlaylistWindow::mouseMoveEvent(QMouseEvent *event) {
             setCursor(Qt::ArrowCursor);
     }
     
-    if (isDragging) {
-        move(waMouseGlobalPos(event) - dragPosition);
-        checkSnap();
-    }
+    continueWindowDrag(waMouseGlobalPos(event));
 }
 
 void PlaylistWindow::mouseReleaseEvent(QMouseEvent *event) {
     Q_UNUSED(event);
-    isDragging = false;
+    endWindowDrag();
     isResizing = false;
     isDraggingScrollbar = false;
     resizeEdge = NoEdge;
@@ -1716,7 +1710,6 @@ void PlaylistWindow::saveSettings(QSettings &s) {
     s.beginGroup("Playlist");
     s.setValue("x", x());
     s.setValue("y", y());
-    s.setValue("snapMode", snapMode);
     const auto classic = playlistSkin ? classicSize : size();
     s.setValue("width", classic.width());
     s.setValue("height", classic.height());
@@ -1754,8 +1747,6 @@ void PlaylistWindow::loadSettings(QSettings &s) {
         int h = qMax(minimumHeight(), s.value("height").toInt());
         resize(w, h);
     }
-    snapMode = s.value("snapMode", 0).toInt();
-    isSnappedToMain = (snapMode != 0);
     useCustomPlaylistFont = s.value("useCustomFont", false).toBool();
     playlistFontFamily = s.value("fontFamily", playlistFontFamily).toString();
     playlistFontSize = s.value("fontSize", playlistFontSize).toInt();
@@ -2208,107 +2199,6 @@ void PlaylistWindow::showListMenu(QPoint globalPos) {
 
 
 void PlaylistWindow::dockRightOfMain() {
-    if (!mainWindow || !waCanPositionWindows()) return;
-    move(mainWindow->pos().x() + mainWindow->width(), mainWindow->pos().y());
-    snapMode = 1;
-    snapOffsetY = 0;
-    isSnappedToMain = true;
-}
-
-void PlaylistWindow::checkSnap() {
-    if (!mainWindow || !waCanPositionWindows()) {
-        isSnappedToMain = false;
-        snapMode = 0;
-        return;
-    }
-    if (!g_snapWindowsEnabled) {
-        isSnappedToMain = false;
-        snapMode = 0;
-        return;
-    }
-
-    const int snapDist = g_snapDistance;
-    const QPoint mainPos = mainWindow->pos();
-    const QSize mainSize = mainWindow->size();
-    const QPoint myPos = pos();
-    const QSize mySize = size();
-
-    // Right of main, top-aligned (default stack)
-    if (qAbs(myPos.x() - (mainPos.x() + mainSize.width())) <= snapDist &&
-        qAbs(myPos.y() - mainPos.y()) <= snapDist) {
-        move(mainPos.x() + mainSize.width(), mainPos.y());
-        snapMode = 1;
-        snapOffsetY = 0;
-        isSnappedToMain = true;
-        return;
-    }
-    // Beside the main window, but keep the playlist's own vertical position.
-    if (qAbs(myPos.x() - (mainPos.x() + mainSize.width())) <= snapDist &&
-        myPos.y() + mySize.height() > mainPos.y() - snapDist &&
-        myPos.y() < mainPos.y() + mainSize.height() + snapDist) {
-        move(mainPos.x() + mainSize.width(), myPos.y());
-        snapMode = 1;
-        snapOffsetY = myPos.y() - mainPos.y();
-        isSnappedToMain = true;
-        return;
-    }
-
-    // Below EQ (main + classic EQ height)
-    const int eqH = g_isModernSkin ? 113 : 116;
-    const int eqBottom = mainPos.y() + mainSize.height() + eqH;
-    if (qAbs(myPos.x() - mainPos.x()) <= snapDist &&
-        qAbs(myPos.y() - eqBottom) <= snapDist) {
-        move(mainPos.x(), eqBottom);
-        snapMode = 2;
-        isSnappedToMain = true;
-        return;
-    }
-
-    // Below main directly
-    if (qAbs(myPos.x() - mainPos.x()) <= snapDist &&
-        qAbs(myPos.y() - (mainPos.y() + mainSize.height())) <= snapDist) {
-        move(mainPos.x(), mainPos.y() + mainSize.height());
-        snapMode = 3;
-        isSnappedToMain = true;
-        return;
-    }
-
-    // Left of main
-    if (qAbs(myPos.x() + mySize.width() - mainPos.x()) <= snapDist &&
-        qAbs(myPos.y() - mainPos.y()) <= snapDist) {
-        move(mainPos.x() - mySize.width(), mainPos.y());
-        snapMode = 4;
-        isSnappedToMain = true;
-        return;
-    }
-
-    snapMode = 0;
-    snapOffsetY = 0;
-    isSnappedToMain = false;
-}
-
-void PlaylistWindow::followMain() {
-    if (!mainWindow || !isVisible() || snapMode == 0 || !waCanPositionWindows())
-        return;
-    const QPoint mainPos = mainWindow->pos();
-
-    switch (snapMode) {
-        case 1:  // right of main
-            move(mainPos.x() + mainWindow->width(), mainPos.y() + snapOffsetY);
-            break;
-        case 2:  // below EQ
-        {
-            const int eqH = g_isModernSkin ? 113 : 116;
-            move(mainPos.x(), mainPos.y() + mainWindow->height() + eqH);
-            break;
-        }
-        case 3:  // below main
-            move(mainPos.x(), mainPos.y() + mainWindow->height());
-            break;
-        case 4:  // left of main
-            move(mainPos.x() - width(), mainPos.y());
-            break;
-        default:
-            break;
-    }
+    if (mainWindow && dock)
+        dock->place(this, mainWindow->pos() + QPoint(mainWindow->width(), 0));
 }

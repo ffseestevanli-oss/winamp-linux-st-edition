@@ -8,6 +8,7 @@
 #include <QMenu>
 #include <QSettings>
 #include "constants.h"
+#include "panel_dock.h"
 
 class WinampWindow;
 
@@ -18,11 +19,9 @@ public:
     
     void setMainWindow(WinampWindow *main) { mainWindow = main; }
     
-    void followMain();
-    void checkSnap();
-    bool isSnapped() const { return isSnappedToMain && snapEdge != 0; }
-    void setSnapped(bool snapped) { isSnappedToMain = snapped; snapEdge = snapped ? 1 : 0; }
-    // Place flush under the main window and mark docked (Winamp 2.x default).
+    void setDock(PanelDock *panelDock) { dock = panelDock; }
+    bool isSnapped() const { return dock && dock->isAttached(this); }
+    // Place flush under the main window (Winamp 2.x default).
     void dockBelowMain();
     
     float getBandGainDb(int band) const;
@@ -77,9 +76,7 @@ private:
     bool autoEnabled = false;
     bool shadeMode = false;
     int draggingSlider = -1;
-    QPoint dragPosition;
+    PanelDock *dock = nullptr;
     bool isDragging = false;
     WinampWindow *mainWindow = nullptr;
-    bool isSnappedToMain = false;
-    int snapEdge = 0;  // 0=none, 1=below main, 2=right of main, 3=above main
 };

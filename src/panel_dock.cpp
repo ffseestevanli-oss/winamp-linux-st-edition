@@ -1,0 +1,560 @@
+#include "panel_dock.h"
+#include "compat.h"
+#include "constants.h"
+
+#include <QEvent>
+#include <QScreen>
+#include <QSettings>
+#include <QTimer>
+#include <QWidget>
+#include <QWindow>
+#include <cmath>
+#include <cstdlib>
+#if defined(HAVE_XCB) && QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
+#include <xcb/xcb.h>
+#define WA_DOCK_XCB 1
+#endif
+
+namespace {
+// QRect::right() and bottom() are inclusive; these are the first pixel outside.
+int endX(const QRect &r) { return r.x() + r.width(); }
+int endY(const QRect &r) { return r.y() + r.height(); }
+
+constexpr int kSettleMs = 700;
+constexpr int kReportMs = 1000;
+constexpr int kTileMs = 500;
+
+// KWin keeps a window on the screen when the window itself asks to move, which
+// would pull an attached panel over its neighbours at the screen edge. A move
+// request marked as coming from the user is followed exactly.
+bool askManagerToMove(QWidget *widget, const QPoint &pos) {
+#if defined(WA_DOCK_XCB)
+    auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+    const QScreen *screen = widget->screen();
+    if (!x11 || !x11->connection() || !screen || !widget->isVisible() || !widget->windowHandle()
+        || screen->availableVirtualGeometry().contains(QRect(pos, widget->size())))
+        return false;
+    xcb_connection_t *conn = x11->connection();
+    static const xcb_atom_t atom = [conn] {
+        const char name[] = "_NET_MOVERESIZE_WINDOW";
+        auto *reply = xcb_intern_atom_reply(conn, xcb_intern_atom(conn, 0, sizeof(name) - 1, name), nullptr);
+        const xcb_atom_t value = reply ? reply->atom : xcb_atom_t(XCB_ATOM_NONE);
+        std::free(reply);
+        return value;
+    }();
+    if (atom == XCB_ATOM_NONE)
+        return false;
+    // Qt scales positions from the screen's own corner.
+    const QPoint origin = screen->geometry().topLeft();
+    const qreal scale = widget->devicePixelRatioF();
+    xcb_client_message_event_t event = {};
+    event.response_type = XCB_CLIENT_MESSAGE;
+    event.format = 32;
+    event.window = xcb_window_t(widget->winId());
+    event.type = atom;
+    event.data.data32[0] = XCB_GRAVITY_NORTH_WEST | (1u << 8) | (1u << 9) | (2u << 12);
+    event.data.data32[1] = uint32_t(int32_t(origin.x() + std::lround((pos.x() - origin.x()) * scale)));
+    event.data.data32[2] = uint32_t(int32_t(origin.y() + std::lround((pos.y() - origin.y()) * scale)));
+    const xcb_window_t root = xcb_setup_roots_iterator(xcb_get_setup(conn)).data->root;
+    xcb_send_event(conn, 0, root, XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT | XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,
+                   reinterpret_cast<const char *>(&event));
+    xcb_flush(conn);
+    return true;
+#else
+    Q_UNUSED(widget);
+    Q_UNUSED(pos);
+    return false;
+#endif
+}
+}
+
+namespace PanelLayout {
+
+bool touching(const QRect &a, const QRect &b) {
+    if (a.isEmpty() || b.isEmpty())
+        return false;
+    const bool meetX = endX(a) == b.x() || endX(b) == a.x();
+    const bool meetY = endY(a) == b.y() || endY(b) == a.y();
+    const bool shareX = a.x() <= endX(b) && b.x() <= endX(a);
+    const bool shareY = a.y() <= endY(b) && b.y() <= endY(a);
+    return (meetX && shareY) || (meetY && shareX);
+}
+
+QVector<int> connected(const QVector<QRect> &rects, int start) {
+    QVector<int> found{start};
+    for (int i = 0; i < found.size(); ++i) {
+        for (int other = 0; other < rects.size(); ++other) {
+            if (!found.contains(other) && touching(rects[found[i]], rects[other]))
+                found.append(other);
+        }
+    }
+    return found;
+}
+
+QPoint snapOffset(const QVector<QRect> &moving, const QVector<QRect> &fixed, int distance) {
+    int bestX = distance + 1;
+    int bestY = distance + 1;
+    const auto consider = [](int &best, int offset) {
+        if (std::abs(offset) < std::abs(best))
+            best = offset;
+    };
+    for (const QRect &m : moving) {
+        for (const QRect &f : fixed) {
+            if (m.isEmpty() || f.isEmpty())
+                continue;
+            const int toRight = endX(f) - m.x();
+            const int toLeft = f.x() - endX(m);
+            const int toBottom = endY(f) - m.y();
+            const int toTop = f.y() - endY(m);
+            const bool nearX = toRight >= -distance && toLeft <= distance;
+            const bool nearY = toBottom >= -distance && toTop <= distance;
+            if (!nearX || !nearY)
+                continue;
+            consider(bestX, toRight);
+            consider(bestX, toLeft);
+            consider(bestY, toBottom);
+            consider(bestY, toTop);
+            // Line up edges only along a side that is being joined.
+            if (std::abs(toBottom) <= distance || std::abs(toTop) <= distance) {
+                consider(bestX, f.x() - m.x());
+                consider(bestX, endX(f) - endX(m));
+            }
+            if (std::abs(toRight) <= distance || std::abs(toLeft) <= distance) {
+                consider(bestY, f.y() - m.y());
+                consider(bestY, endY(f) - endY(m));
+            }
+        }
+    }
+    return QPoint(std::abs(bestX) <= distance ? bestX : 0, std::abs(bestY) <= distance ? bestY : 0);
+}
+
+QVector<QRect> resized(const QVector<QRect> &rects, int changed, const QSize &size) {
+    const QRect before = rects[changed];
+    const int dx = size.width() - before.width();
+    const int dy = size.height() - before.height();
+    QVector<QRect> out = rects;
+    out[changed].setSize(size);
+
+    QVector<int> order;
+    QHash<int, QPoint> shift;
+    for (int i = 0; i < rects.size(); ++i) {
+        if (i == changed || !touching(before, rects[i]))
+            continue;
+        if (rects[i].y() == endY(before))
+            shift[i] = QPoint(0, dy);
+        else if (rects[i].x() == endX(before))
+            shift[i] = QPoint(dx, 0);
+        else
+            shift[i] = QPoint();
+        order.append(i);
+    }
+    for (int i = 0; i < order.size(); ++i) {
+        for (int other = 0; other < rects.size(); ++other) {
+            if (other != changed && !shift.contains(other) && touching(rects[order[i]], rects[other])) {
+                shift[other] = shift[order[i]];
+                order.append(other);
+            }
+        }
+    }
+    for (int i : order)
+        out[i].translate(shift[i]);
+
+    // A panel that also rests against one that stays put must not slide under it.
+    for (int pass = 0; pass < order.size(); ++pass) {
+        bool changedAny = false;
+        for (int i : order) {
+            if (out[i] == rects[i])
+                continue;
+            for (int other = 0; other < rects.size(); ++other) {
+                if (other != i && other != changed && out[i].intersects(out[other])
+                    && !rects[i].intersects(rects[other]) && out[other] == rects[other]) {
+                    out[i] = rects[i];
+                    changedAny = true;
+                    break;
+                }
+            }
+        }
+        if (!changedAny)
+            break;
+    }
+    return out;
+}
+
+}  // namespace PanelLayout
+
+PanelDock::PanelDock(QWidget *main) : QObject(main) {
+    addPanel(main, QStringLiteral("Main"));
+}
+
+void PanelDock::addPanel(QWidget *widget, const QString &name) {
+    Panel panel;
+    panel.widget = widget;
+    panel.name = name;
+    panel.rect = widget->geometry();
+    panel.seen = widget->pos();
+    panels.append(panel);
+    widget->installEventFilter(this);
+}
+
+int PanelDock::indexOf(const QObject *widget) const {
+    for (int i = 0; i < panels.size(); ++i) {
+        if (panels[i].widget == widget)
+            return i;
+    }
+    return -1;
+}
+
+// Panels shown inside the main window, by a skin such as Bento, are not windows.
+bool PanelDock::active(int index) const {
+    const QWidget *w = panels[index].widget;
+    return w->isVisible() && w->isWindow()
+        && !(w->windowState() & (Qt::WindowFullScreen | Qt::WindowMaximized));
+}
+
+QVector<QRect> PanelDock::rects() const {
+    QVector<QRect> out;
+    for (int i = 0; i < panels.size(); ++i)
+        out.append(active(i) ? panels[i].rect : QRect());
+    return out;
+}
+
+// Closed panels count at the place they will reopen in, so that the order in
+// which a stack is reopened does not matter.
+QVector<QRect> PanelDock::rectsWithClosed() const {
+    QVector<QRect> out = rects();
+    for (int i = 1; i < panels.size(); ++i) {
+        if (panels[i].hasOffset && !panels[i].widget->isVisible())
+            out[i] = QRect(panels[0].rect.topLeft() + panels[i].offset, panels[i].rect.size());
+    }
+    return out;
+}
+
+QVector<int> PanelDock::attachedTo(int index) const {
+    if (!g_snapWindowsEnabled)
+        return {index};
+    return PanelLayout::connected(rects(), index);
+}
+
+bool PanelDock::isAttached(const QWidget *widget) const {
+    const int index = indexOf(widget);
+    return index > 0 && active(index) && attachedTo(0).contains(index);
+}
+
+void PanelDock::moveTo(int index, const QPoint &pos) {
+    Panel &panel = panels[index];
+    panel.rect.moveTopLeft(pos);
+    if (panel.widget->pos() == pos)
+        return;
+    if (panel.lastRequest.isValid() && panel.lastRequest.elapsed() > kReportMs)
+        panel.requested.clear();
+    panel.requested.append(pos);
+    panel.lastRequest.start();
+    panel.widget->move(pos);
+    askManagerToMove(panel.widget, pos);
+}
+
+void PanelDock::place(QWidget *widget, const QPoint &pos) {
+    const int index = indexOf(widget);
+    if (index < 0 || !waCanPositionWindows())
+        return;
+    panels[index].rect.setSize(widget->size());
+    moveTo(index, pos);
+}
+
+bool PanelDock::hasPlace(const QWidget *widget) const {
+    const int index = indexOf(widget);
+    return index >= 0 && (panels[index].hasOffset || panels[index].opened);
+}
+
+void PanelDock::placeByStack(QWidget *widget) {
+    const int index = indexOf(widget);
+    if (index < 0 || !waCanPositionWindows())
+        return;
+    QRect stack = panels[0].rect;
+    const QVector<int> attached = attachedTo(0);
+    for (int i : attached)
+        stack |= panels[i].rect;
+    const QScreen *screen = panels[0].widget->screen();
+    const QRect room = screen ? screen->availableGeometry() : stack;
+    const QPoint below(stack.x(), endY(stack));
+    for (const QPoint &spot : {below, QPoint(endX(stack), stack.y()),
+                               QPoint(stack.x() - widget->width(), stack.y()),
+                               QPoint(stack.x(), stack.y() - widget->height())}) {
+        if (room.contains(QRect(spot, widget->size()))) {
+            place(widget, spot);
+            return;
+        }
+    }
+    const int height = endY(room) - below.y();
+    if (height >= widget->minimumHeight()) {
+        widget->resize(widget->width(), qMin(height, widget->height()));
+        place(widget, below);
+    }
+}
+
+void PanelDock::startGroup(int index, const QVector<int> &members) {
+    leader = index;
+    carrier = -1;
+    group = members;
+    groupOffsets.clear();
+    groupStart.clear();
+    for (int i : group) {
+        groupStart[i] = panels[i].rect.topLeft();
+        groupOffsets[i] = panels[i].rect.topLeft() - panels[leader].rect.topLeft();
+    }
+}
+
+void PanelDock::snapGroup(const QVector<int> &members, const QPoint &leaderPos) {
+    QPoint pos = leaderPos;
+    if (g_snapWindowsEnabled) {
+        QVector<QRect> moving;
+        QVector<QRect> fixed;
+        for (int i = 0; i < panels.size(); ++i) {
+            if (members.contains(i))
+                moving.append(QRect(leaderPos + groupOffsets[i], panels[i].rect.size()));
+            else if (active(i))
+                fixed.append(panels[i].rect);
+        }
+        pos += PanelLayout::snapOffset(moving, fixed, g_snapDistance);
+    }
+    for (int i : members)
+        moveTo(i, pos + groupOffsets[i]);
+}
+
+bool PanelDock::beginDrag(QWidget *widget, const QPoint &globalPos) {
+    if (waSystemMove(widget))
+        return false;
+    const int index = indexOf(widget);
+    if (index < 0)
+        return false;
+    endOutsideMove();
+    startGroup(index, index == 0 ? attachedTo(0) : QVector<int>{index});
+    grab = globalPos - panels[index].rect.topLeft();
+    return true;
+}
+
+void PanelDock::dragTo(const QPoint &globalPos) {
+    if (leader >= 0 && !outsideMove)
+        snapGroup(group, globalPos - grab);
+}
+
+void PanelDock::endDrag() {
+    if (!outsideMove)
+        leader = -1;
+}
+
+bool PanelDock::eventFilter(QObject *watched, QEvent *event) {
+    const int index = indexOf(watched);
+    if (index < 0 || !waCanPositionWindows())
+        return false;
+    switch (event->type()) {
+    case QEvent::Move:
+        panelMoved(index);
+        break;
+    case QEvent::Resize:
+        panelResized(index);
+        break;
+    case QEvent::Show:
+        panelShown(index);
+        break;
+    case QEvent::Hide:
+        panelHidden(index);
+        break;
+    // While the window manager moves a panel it holds the pointer, so any of
+    // these means that the panel was let go.
+    case QEvent::Enter:
+    case QEvent::MouseMove:
+    case QEvent::MouseButtonPress:
+        endOutsideMove();
+        break;
+    default:
+        break;
+    }
+    return false;
+}
+
+void PanelDock::panelShown(int index) {
+    Panel &panel = panels[index];
+    if (!panel.widget->isWindow())
+        return;
+    panel.rect = panel.widget->geometry();
+    panel.seen = panel.widget->pos();
+    panel.settling = true;
+    panel.opened = true;
+    if (outsideMove)
+        dropGroup();
+    panel.shown.start();
+    if (index == 0 || !panel.hasOffset)
+        return;
+    // The main window may have moved while this panel was closed.
+    panel.hasOffset = false;
+    const QPoint back = panels[0].rect.topLeft() + panel.offset;
+    QVector<QRect> all = rectsWithClosed();
+    all[index].moveTopLeft(back);
+    if (PanelLayout::connected(all, 0).contains(index))
+        moveTo(index, back);
+}
+
+void PanelDock::panelHidden(int index) {
+    Panel &panel = panels[index];
+    if (outsideMove || leader == index)
+        dropGroup();
+    if (!panel.widget->isWindow() || !g_snapWindowsEnabled)
+        return;
+    if (index == 0) {
+        rememberPlaces();
+    } else if (active(0) && !panel.hasOffset) {
+        rememberOffsets({index});
+    }
+}
+
+void PanelDock::rememberPlaces() {
+    QVector<int> open;
+    for (int i = 1; i < panels.size(); ++i) {
+        if (active(i))
+            open.append(i);
+    }
+    rememberOffsets(open);
+    // Only for panels that close now. One that stays open can still be moved.
+    QTimer::singleShot(0, this, [this] {
+        for (int i = 1; i < panels.size(); ++i) {
+            if (active(i))
+                panels[i].hasOffset = false;
+        }
+    });
+}
+
+void PanelDock::rememberOffsets(const QVector<int> &closing) {
+    if (!g_snapWindowsEnabled)
+        return;
+    QVector<QRect> all = rects();
+    all[0] = panels[0].rect;
+    for (int i : closing)
+        all[i] = panels[i].rect;
+    const QVector<int> attached = PanelLayout::connected(all, 0);
+    for (int i : closing) {
+        panels[i].hasOffset = attached.contains(i);
+        panels[i].offset = panels[i].rect.topLeft() - panels[0].rect.topLeft();
+    }
+}
+
+void PanelDock::panelMoved(int index) {
+    Panel &panel = panels[index];
+    const QPoint pos = panel.widget->pos();
+    panel.seen = pos;
+    if (!panel.widget->isWindow() || pos == panel.rect.topLeft())
+        return;
+    if (!active(index)) {
+        if (!panel.widget->isVisible())
+            panel.rect.moveTopLeft(pos);
+        return;
+    }
+    // Resized from its left or top edge: the panels around it stay.
+    if (panel.widget->size() != panel.rect.size()) {
+        panel.rect.moveTopLeft(pos);
+        return;
+    }
+    // A late report of a move we asked for, already replaced by a newer one.
+    if (panel.lastRequest.isValid() && panel.lastRequest.elapsed() < kReportMs && panel.requested.contains(pos))
+        return;
+    // The window manager chose its own place for a panel that just opened.
+    if (index != 0 && panel.settling && panel.shown.elapsed() < kSettleMs) {
+        panel.settling = false;
+        moveTo(index, panel.rect.topLeft());
+        return;
+    }
+    if (leader >= 0 && leader != index)
+        return;
+    if (leader < 0) {
+        startGroup(index, attachedTo(index));
+        outsideMove = true;
+    }
+    if (!outsideMove)
+        return;
+    panel.rect.moveTopLeft(pos);
+    for (int i : group) {
+        if (i != index)
+            moveTo(i, pos + groupOffsets[i]);
+    }
+}
+
+void PanelDock::dropGroup() {
+    if (outsideMove) {
+        carrier = leader;
+        carried.start();
+    }
+    outsideMove = false;
+    leader = -1;
+}
+
+void PanelDock::endOutsideMove() {
+    if (!outsideMove)
+        return;
+    const int moved = leader;
+    dropGroup();
+    if (active(moved))
+        snapGroup(group, panels[moved].rect.topLeft());
+}
+
+void PanelDock::panelResized(int index) {
+    Panel &panel = panels[index];
+    const QSize size = panel.widget->size();
+    if (!panel.widget->isWindow() || size == panel.rect.size())
+        return;
+    if (!active(index)) {
+        if (!panel.widget->isVisible())
+            panel.rect.setSize(size);
+        return;
+    }
+    // The window manager gave the panel a new position with its new size, as when
+    // KDE tiles a window dragged to the screen edge. That is no group move: the
+    // panels it was carrying go back. The matching Move event comes after this one.
+    const QWindow *window = panel.widget->windowHandle();
+    if (window && window->size() == size && window->position() != panel.rect.topLeft()) {
+        // The tiling can come just after the pointer was released.
+        dropGroup();
+        panel.rect = QRect(window->position(), size);
+        if (carrier == index && carried.elapsed() < kTileMs) {
+            carrier = -1;
+            for (int i : group) {
+                if (i != index)
+                    moveTo(i, groupStart[i]);
+            }
+        }
+        return;
+    }
+    if (outsideMove)
+        dropGroup();
+    const QVector<QRect> before = rects();
+    panel.rect.setSize(size);
+    if (!g_snapWindowsEnabled)
+        return;
+    const QVector<QRect> after = PanelLayout::resized(before, index, size);
+    for (int i = 0; i < after.size(); ++i) {
+        if (i != index && after[i] != before[i])
+            moveTo(i, after[i].topLeft());
+    }
+}
+
+void PanelDock::saveSettings(QSettings &s) const {
+    s.beginGroup("Panels");
+    for (int i = 1; i < panels.size(); ++i) {
+        const Panel &panel = panels[i];
+        if (isAttached(panel.widget))
+            s.setValue(panel.name, panel.rect.topLeft() - panels[0].rect.topLeft());
+        else if (panel.hasOffset && !(active(0) && active(i)))
+            s.setValue(panel.name, panel.offset);
+        else
+            s.remove(panel.name);
+    }
+    s.endGroup();
+}
+
+void PanelDock::loadSettings(QSettings &s) {
+    s.beginGroup("Panels");
+    for (int i = 1; i < panels.size(); ++i) {
+        panels[i].hasOffset = s.contains(panels[i].name);
+        panels[i].offset = s.value(panels[i].name).toPoint();
+    }
+    s.endGroup();
+}

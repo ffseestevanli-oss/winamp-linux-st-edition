@@ -14,6 +14,7 @@
 #include "translator.h"
 #include "winamp_bitmaps.h"
 #include "library_view.h"
+#include "panel_dock.h"
 
 // gen.bmp regions. The sheet is a set of separate pieces with a delimiter colour
 // between them, not a ready-made frame, so nothing may be sampled across pieces.
@@ -74,7 +75,7 @@ class MediaLibraryWindow : public QWidget {
 public:
     MediaLibraryWindow(QWidget *parent = nullptr) : QWidget(parent) {
         setWindowTitle(TR("win.library.title", "Winamp Library"));
-        setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
+        waSetPanelFlags(this);
         setAttribute(Qt::WA_DeleteOnClose, false);  // Don't delete on close, just hide
         resize(620, 400);
         setMinimumSize(560, 240);  // the bottom row needs this width
@@ -96,8 +97,16 @@ public:
     }
     
     MediaIndex *mediaIndex() const { return index; }
-    void saveSettings(QSettings &s) const { s.setValue("Library/albumCovers", view->albumCovers()); }
-    void loadSettings(QSettings &s) { view->setAlbumCovers(s.value("Library/albumCovers", true).toBool()); }
+    void setDock(PanelDock *panelDock) { dock = panelDock; }
+    void saveSettings(QSettings &s) const {
+        s.setValue("Library/albumCovers", view->albumCovers());
+        s.setValue("Library/size", embedded ? floatingGeometry.size() : size());
+    }
+    void loadSettings(QSettings &s) {
+        view->setAlbumCovers(s.value("Library/albumCovers", true).toBool());
+        if (!embedded)
+            resize(s.value("Library/size", size()).toSize().expandedTo(minimumSize()));
+    }
     
     // Pick up gen.bmp / genex.bmp from the skin that is loaded now.
     void refreshSkin() {
@@ -139,7 +148,7 @@ public:
             view->setColors(colors);
             view->setStyleSheet(view->styleSheet() + extraStyle);
         } else {
-            setParent(floatingParent, Qt::Window | Qt::FramelessWindowHint);
+            setParent(floatingParent, Qt::Tool | Qt::FramelessWindowHint);
             setMinimumSize(floatingMinimum);
             setGeometry(floatingGeometry);
             refreshSkin();
@@ -245,8 +254,7 @@ protected:
             
             // Check if clicking in titlebar area (draggable)
             if (event->pos().y() < GenBmpLayout::titleH) {
-                isDragging = !waSystemMove(this);
-                dragStartPos = event->pos();
+                isDragging = dock && dock->beginDrag(this, waMouseGlobalPos(event));
             }
         }
     }
@@ -285,7 +293,7 @@ protected:
         }
         
         if (isDragging) {
-            move(waMouseGlobalPos(event) - dragStartPos);
+            dock->dragTo(waMouseGlobalPos(event));
             return;
         }
         
@@ -302,6 +310,8 @@ protected:
                 if (closeRect().contains(event->pos()))
                     hide();
             }
+            if (isDragging)
+                dock->endDrag();
             isDragging = false;
             isResizing = false;
             resizeEdge = NoEdge;
@@ -448,7 +458,7 @@ private:
     bool isDragging;
     bool isResizing;
     ResizeEdge resizeEdge;
-    QPoint dragStartPos;
+    PanelDock *dock = nullptr;
     QPoint resizeStartPos;
     QRect resizeStartGeometry;
 };
