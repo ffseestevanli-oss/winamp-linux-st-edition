@@ -12,6 +12,12 @@
 <p align="center"><strong>It really whips the llama's ass... on Linux.</strong></p>
 
 <p align="center">
+  <strong>Winamp - Linux (Steventechno Edition)</strong><br>
+  Built by Steventechno with <a href="https://claude.com/claude-code">Claude</a>, on top of <a href="https://github.com/lord3nd3r/winamp-linux">Winamp for Linux</a> by lord3nd3r.<br>
+  The badges and downloads below are for the original port.
+</p>
+
+<p align="center">
   A native Linux player with classic Winamp skins, experimental Winamp 5 layouts, a 10-band EQ and a playlist editor.<br>
   <a href="https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2">Latest binaries (v1.5.2)</a>
   ·

@@ -216,7 +216,7 @@ QWidget *PreferencesDialog::createFileTypesPage() {
                 QTextStream out(&file);
                 out << "[Desktop Entry]\n"
                     << "Type=Application\n"
-                    << "Name=Winamp\n"
+                    << "Name=Winamp - Linux (Steventechno Edition)\n"
                     << "Comment=Winamp Media Player for Linux\n"
                     << "Exec=winamp %F\n"
                     << "MimeType=audio/mpeg;audio/x-wav;audio/flac;audio/ogg;audio/aac;audio/mp4;\n"

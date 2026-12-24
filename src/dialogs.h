@@ -441,6 +441,7 @@ public:
         // Credits text (from original creditsrend.c)
         credits = QStringList{
             QString("Winamp v%1\n    The Credits").arg(QString::fromUtf8(kWinampVersion)),
+            "Steventechno Edition:\n    Steventechno\n    with Claude",
             "Linux Qt6 Port:\n    Kristopher Craig",
             "Winamp for Linux\n    Qt6 Native Port",
             "Original Development:\n Quentin Hebette, Thierry Honore,\n Lionel Peeters, Hakan Danisik,\n Eddy Richman, Jef Mauguit",

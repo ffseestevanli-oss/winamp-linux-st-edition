@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>io.github.lord3nd3r.winamp</id>
-  <name>Winamp</name>
+  <name>Winamp - Linux (Steventechno Edition)</name>
   <summary>Classic Winamp media player for Linux</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-2.0-or-later</project_license>
-  <developer_name>lord3nd3r</developer_name>
+  <developer_name>Steventechno, based on the port by lord3nd3r</developer_name>
   <launchable type="desktop-id">winamp.desktop</launchable>
-  <url type="homepage">https://github.com/lord3nd3r/winamp-linux</url>
+  <url type="homepage">https://github.com/ffseestevanli-oss/winamp-linux-st-edition</url>
   <description>
     <p>
-      Winamp for Linux is a media player with classic and experimental Winamp 5 skins, a playlist,
+      This edition of Winamp for Linux is a media player with classic and experimental Winamp 5 skins, a playlist,
       an equalizer, and Milkdrop visuals via projectM.
     </p>
   </description>

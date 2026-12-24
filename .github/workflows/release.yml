@@ -337,7 +337,7 @@ jobs:
       - name: Create / update GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          name: Winamp for Linux ${{ github.ref_name }}
+          name: Winamp - Linux (Steventechno Edition) ${{ github.ref_name }}
           files: |
             dist/winamp-*.deb
             dist/winamp-*.rpm
@@ -351,7 +351,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            ## Winamp for Linux ${{ github.ref_name }}
+            ## Winamp - Linux (Steventechno Edition) ${{ github.ref_name }}
 
             Multi-distro packages built by GitHub Actions:
 

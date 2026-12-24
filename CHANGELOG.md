@@ -8,6 +8,8 @@ Release package text that only repeats the distro matrix is summarized, not copi
 
 ## Unreleased (Steventechno Edition)
 
+This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Linux 1.5.2 by lord3nd3r.
+
 ### Added
 
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder.

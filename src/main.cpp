@@ -314,7 +314,7 @@ int main(int argc, char *argv[]) {
         QString a = QString::fromLocal8Bit(argv[i]);
         if (a == "--help" || a == "-h") {
             std::fprintf(stdout,
-                "Winamp %s for Linux\n"
+                "Winamp %s for Linux (Steventechno Edition)\n"
                 "\n"
                 "Usage: winamp [options] [files or directories...]\n"
                 "\n"

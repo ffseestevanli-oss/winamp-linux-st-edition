@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Winamp
+Name=Winamp - Linux (Steventechno Edition)
 GenericName=Media Player
 Comment=Winamp media player for Linux
 Exec=winamp %U
