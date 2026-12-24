@@ -70,6 +70,7 @@
 #include <QDBusConnection>
 #include "mpris2_adaptors.h"
 #endif
+#include "skin_cursors.h"
 
 class WinampWindow : public QWidget {
     Q_OBJECT
@@ -795,6 +796,7 @@ public slots:
             dock->rememberPlaces();
             isModernSkin = g_modernSkinActive = true;
             updateAvs();
+            SkinCursors::instance().load(QString());
             playlistWindow->setPlaylistSkin(&modernSkin);
             refreshModernLayout();
         } else {
@@ -806,6 +808,7 @@ public slots:
             clearMask();
             WinampBitmaps::instance().loadAll(loadPath);
             g_plColors = parsePleditTxt(loadPath);
+            SkinCursors::instance().load(loadPath);
             
             QString appDir = QCoreApplication::applicationDirPath();
             QStringList fallbacks = winampSkinAndResourcePaths(appDir);
@@ -2441,6 +2444,7 @@ protected:
             if (x >= 264 && x < 273) { close(); return; }           // Close
             if (x >= 244 && x < 253) { showMinimized(); return; }   // Minimize
             if (x >= 254 && x < 263) { onToggleShadeMode(); return; } // Windowshade
+            if (onMenuButton(x, y)) { showContextMenu(waMouseGlobalPos(event)); return; }
             if (shadeMode) {
                 int btnId = getButtonAt(x, y);
                 if (btnId >= 0) { pressedButton = btnId; return; }
@@ -2600,6 +2604,8 @@ protected:
         }
         
         // ---- Classic skin mouse move ----
+        if (event->buttons() == Qt::NoButton)   // a drag keeps the cursor it began with
+            SkinCursors::instance().set(this, classicCursorAt(x, y));
         // Update hovered button
         int oldHover = hoveredButton;
         hoveredButton = getButtonAt(x, y);
@@ -3431,6 +3437,25 @@ public:
         }
         tickCrossfade();
         update();
+    }
+
+    // The logo at the left end of the classic title bar opens the menu.
+    static bool onMenuButton(int x, int y) { return x >= 6 && x < 15 && y >= 3 && y < 12; }
+
+    // Which of a classic skin's cursors belongs at this place.
+    const char *classicCursorAt(int x, int y) const {
+        if (y < 14) {
+            if (x >= 264 && x < 273) return "CLOSE";
+            if (x >= 254 && x < 263) return "WINBUT";
+            if (x >= 244 && x < 253) return "MIN";
+            if (onMenuButton(x, y)) return shadeMode ? "MMENU" : "MAINMENU";
+            if (!shadeMode) return "TITLEBAR";
+            return x >= 226 && x < 243 ? "WSPOSBAR" : "WSNORMAL";
+        }
+        if (x >= 111 && x < 265 && y >= 24 && y < 36) return "SONGNAME";
+        if (((x >= 107 && x <= 175) || (x >= 177 && x <= 215)) && y >= 57 && y <= 70) return "VOLBAL";
+        if (x >= 16 && x <= 264 && y >= 72 && y <= 82) return "POSBAR";
+        return "NORMAL";
     }
 
     int getButtonAt(int x, int y) {

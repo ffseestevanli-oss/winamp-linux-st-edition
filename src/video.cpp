@@ -2,6 +2,7 @@
 #include "video.h"
 #include "constants.h"
 #include "winamp_bitmaps.h"
+#include "skin_cursors.h"
 #include "winamp_window.h"
 #include <QVideoWidget>
 #include <QPainter>
@@ -429,30 +430,30 @@ VideoWindow::ResizeEdge VideoWindow::hitTestResize(const QPoint &pos) {
     }
 
 void VideoWindow::updateCursorForEdge(ResizeEdge edge) {
-        QCursor cursor;
+        Qt::CursorShape shape = Qt::ArrowCursor;
         switch (edge) {
             case TopLeft:
             case BottomRight:
-                cursor = Qt::SizeFDiagCursor;
+                shape = Qt::SizeFDiagCursor;
                 break;
             case TopRight:
             case BottomLeft:
-                cursor = Qt::SizeBDiagCursor;
+                shape = Qt::SizeBDiagCursor;
                 break;
             case LeftEdge:
             case RightEdge:
-                cursor = Qt::SizeHorCursor;
+                shape = Qt::SizeHorCursor;
                 break;
             case TopEdge:
             case BottomEdge:
-                cursor = Qt::SizeVerCursor;
+                shape = Qt::SizeVerCursor;
                 break;
             default:
-                cursor = Qt::ArrowCursor;
                 break;
         }
-        setCursor(cursor);
-        videoWidget->setCursor(cursor);
+        const char *area = edge == NoEdge ? "NORMAL" : "";
+        SkinCursors::instance().set(this, area, shape);
+        SkinCursors::instance().set(videoWidget, area, shape);
     }
 
 void VideoWindow::toggleFullscreen() {

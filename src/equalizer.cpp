@@ -3,6 +3,7 @@
 #include "eq_dsp.h"
 #include "winamp_window.h"
 #include "winamp_bitmaps.h"
+#include "skin_cursors.h"
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -20,6 +21,18 @@ EqualizerWindow::EqualizerWindow(WinampWindow *parent) : QWidget(nullptr), mainW
         eqValues[i] = 32;
     }
     preampValue = 32;
+    setMouseTracking(true);  // the skin has a cursor for each part
+}
+
+// Which of a classic skin's cursors belongs at this place.
+const char *EqualizerWindow::cursorAt(QPoint pos) const {
+    if (pos.y() < 14) return pos.x() >= 264 ? "EQCLOSE" : "EQTITLE";
+    if (pos.y() >= 38 && pos.y() <= 101) {
+        if (pos.x() >= 21 && pos.x() <= 34) return "EQSLID";
+        const int band = pos.x() - 78;
+        if (band >= 0 && band < 180 && band % 18 <= 14) return "EQSLID";
+    }
+    return "EQNORMAL";
 }
 
 void EqualizerWindow::dockBelowMain() {
@@ -663,6 +676,8 @@ void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
         }
         if (isDragging) {
             dock->dragTo(waMouseGlobalPos(event));
+        } else if (event->buttons() == Qt::NoButton) {
+            SkinCursors::instance().set(this, cursorAt(event->pos()));
         }
     }
     
