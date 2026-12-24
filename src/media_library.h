@@ -16,6 +16,7 @@
 #include "winamp_bitmaps.h"
 #include "library_view.h"
 #include "panel_dock.h"
+#include "skin_cursors.h"
 
 // gen.bmp regions. The sheet is a set of separate pieces with a delimiter colour
 // between them, not a ready-made frame, so nothing may be sampled across pieces.
@@ -128,7 +129,7 @@ public:
         index = new MediaIndex(MediaIndex::defaultCacheFile(), this);
         index->load();
         view = new LibraryView(index, this);
-        view->setCursor(Qt::ArrowCursor);  // do not inherit the frame's resize cursor
+        SkinCursors::instance().set(view, "NORMAL");  // do not inherit the frame's resize cursor
         connect(view, &LibraryView::playRequested, this, &MediaLibraryWindow::playRequested);
         connect(view, &LibraryView::enqueueRequested, this, &MediaLibraryWindow::enqueueRequested);
         
@@ -506,16 +507,17 @@ private:
     }
     
     void updateCursorForEdge(ResizeEdge edge) {
+        SkinCursors &cursors = SkinCursors::instance();
         if (edge == NoEdge) {
-            setCursor(Qt::ArrowCursor);
+            cursors.set(this, "NORMAL");
         } else if (edge == (LeftEdge | TopEdge) || edge == (RightEdge | BottomEdge)) {
-            setCursor(Qt::SizeFDiagCursor);
+            cursors.set(this, "", Qt::SizeFDiagCursor);
         } else if (edge == (RightEdge | TopEdge) || edge == (LeftEdge | BottomEdge)) {
-            setCursor(Qt::SizeBDiagCursor);
+            cursors.set(this, "", Qt::SizeBDiagCursor);
         } else if (edge & (LeftEdge | RightEdge)) {
-            setCursor(Qt::SizeHorCursor);
+            cursors.set(this, "", Qt::SizeHorCursor);
         } else if (edge & (TopEdge | BottomEdge)) {
-            setCursor(Qt::SizeVerCursor);
+            cursors.set(this, "", Qt::SizeVerCursor);
         }
     }
     

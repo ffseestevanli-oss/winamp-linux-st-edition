@@ -73,6 +73,91 @@ class TestPlayback : public QObject {
 
 private slots:
     void testLibraryWearsOldSkins();
+    // Every cursor file gets its own hotspot, which tells them apart.
+    void classicSkinCursors() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        const QString party = QFINDTESTDATA("../skins/Steventechno-Party");
+        QFile move(QFINDTESTDATA("../assets/MOVE.CUR"));
+        QVERIFY(!classic.isEmpty() && !party.isEmpty() && move.open(QIODevice::ReadOnly));
+        const QByteArray data = move.readAll();
+        QTemporaryDir skin;
+        const QStringList files = QDir(classic).entryList(QDir::Files);
+        for (const QString &file : files)
+            QVERIFY(QFile::copy(classic + "/" + file, skin.filePath(file)));
+        const QStringList names = {"", "NORMAL", "TITLEBAR", "CLOSE", "MIN", "WINBUT", "MAINMENU", "SONGNAME",
+            "VOLBAL", "POSBAR", "WSNORMAL", "MMENU", "WSPOSBAR", "EQNORMAL", "EQTITLE", "EQCLOSE", "EQSLID",
+            "PNORMAL", "PTBAR", "PCLOSE", "PWINBUT", "PVSCROLL", "PWSNORM", "PSIZE"};
+        for (int i = 1; i < names.size(); ++i) {
+            QByteArray own = data;
+            own[10] = char(i);
+            QFile file(skin.filePath(names[i].toLower() + ".cur"));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(own);
+        }
+
+        WinampWindow w;
+        w.onSkinChanged(skin.path());
+        const auto at = [&names](QWidget *widget, int x, int y) {
+            const QPointF pos(x, y);
+            QMouseEvent event(QEvent::MouseMove, pos, widget->mapToGlobal(pos.toPoint()),
+                              Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QCoreApplication::sendEvent(widget, &event);
+            return names.value(widget->cursor().hotSpot().x());
+        };
+        QCOMPARE(at(&w, 10, 7), "MAINMENU");
+        QCOMPARE(at(&w, 100, 7), "TITLEBAR");
+        QCOMPARE(at(&w, 248, 7), "MIN");
+        QCOMPARE(at(&w, 258, 7), "WINBUT");
+        QCOMPARE(at(&w, 268, 7), "CLOSE");
+        QCOMPARE(at(&w, 150, 30), "SONGNAME");
+        QCOMPARE(at(&w, 150, 63), "VOLBAL");
+        QCOMPARE(at(&w, 200, 63), "VOLBAL");
+        QCOMPARE(at(&w, 150, 77), "POSBAR");
+        QCOMPARE(at(&w, 50, 95), "NORMAL");
+        w.onToggleDoubleSize();
+        QCOMPARE(at(&w, 300, 126), "VOLBAL");
+        w.onToggleDoubleSize();
+        w.onToggleShadeMode();
+        QCOMPARE(at(&w, 10, 7), "MMENU");
+        QCOMPARE(at(&w, 100, 7), "WSNORMAL");
+        QCOMPARE(at(&w, 230, 7), "WSPOSBAR");
+        QCOMPARE(at(&w, 268, 7), "CLOSE");
+        w.onToggleShadeMode();
+
+        QWidget *eq = w.eqWindow;
+        QCOMPARE(at(eq, 100, 7), "EQTITLE");
+        QCOMPARE(at(eq, 268, 7), "EQCLOSE");
+        QCOMPARE(at(eq, 28, 60), "EQSLID");
+        QCOMPARE(at(eq, 85, 60), "EQSLID");
+        QCOMPARE(at(eq, 60, 60), "EQNORMAL");
+
+        PlaylistWindow *list = w.playlistWindow;
+        const int right = list->width(), bottom = list->height();
+        QCOMPARE(at(list, 100, 7), "PTBAR");
+        QCOMPARE(at(list, right - 7, 7), "PCLOSE");
+        QCOMPARE(at(list, right - 16, 7), "PWINBUT");
+        QCOMPARE(at(list, right - 12, 60), "PVSCROLL");
+        QCOMPARE(at(list, 100, bottom - 20), "PNORMAL");
+        QCOMPARE(at(list, right - 2, bottom - 2), "PSIZE");
+        at(list, 100, bottom - 2);
+        QCOMPARE(list->cursor().shape(), Qt::SizeVerCursor);
+        QCOMPARE(names.value(list->findChild<QListWidget *>()->cursor().hotSpot().x()), "PNORMAL");
+        list->toggleShadeMode();
+        QCOMPARE(at(list, 100, 7), "PWSNORM");
+        list->toggleShadeMode();
+
+        // A skin without cursors, and a modern skin, go back to the desktop's.
+        w.onSkinChanged(classic);
+        QCOMPARE(w.cursor().shape(), Qt::ArrowCursor);
+        at(list, right - 2, bottom - 2);
+        QCOMPARE(list->cursor().shape(), Qt::SizeFDiagCursor);
+        w.onSkinChanged(skin.path());
+        QCOMPARE(at(&w, 100, 7), "TITLEBAR");
+        w.onSkinChanged(party);
+        QCOMPARE(w.cursor().shape(), Qt::ArrowCursor);
+        w.onSkinChanged(classic);
+    }
+
     void testLibraryShufflePlaysEachTrackOnce() {
         QTemporaryDir dir;
         QVector<LibraryTrack> songs;
