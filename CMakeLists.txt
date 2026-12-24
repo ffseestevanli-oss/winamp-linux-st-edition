@@ -301,6 +301,8 @@ add_test(NAME eq_dsp_test COMMAND winamp_tests)
 
 add_executable(playlist_tests
     tests/test_playlist.cpp
+    src/skin_color.h
+    src/skin_color.cpp
     src/playlist.cpp
     src/media_index.h
     src/media_index.cpp

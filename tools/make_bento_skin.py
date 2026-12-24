@@ -516,7 +516,7 @@ def sober_no_cover():
 def draw_sober():
     white, ink = grey(255), grey(18)
     for name in ("prev", "pause", "stop", "next", "eject"):
-        sober_icon(name, 36, (62, 62, 62, 255), KEY)
+        sober_icon(name, 36, (54, 54, 54, 255), KEY)
         sober_icon(name, 36, KEY + (255,), ink, state="hover")
         sober_icon(name, 36, mix(KEY, ink, .3) + (255,), ink, state="down")
     for state, fill in (("normal", KEY), ("hover", mix(KEY, white, .35)), ("down", mix(KEY, ink, .3))):

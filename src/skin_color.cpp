@@ -1,4 +1,5 @@
 #include "skin_color.h"
+#include "app_theme.h"
 
 #include <QDialogButtonBox>
 #include <QGridLayout>
@@ -127,7 +128,7 @@ void SkinAccent::tint(QImage &image, const QString &place) const {
     }
 }
 
-QPixmap SkinAccent::sample(int size, qreal scale) const {
+QPixmap SkinAccent::sample(int size, qreal scale, bool chosen) const {
     QPixmap out(qRound(size * scale), qRound(size * scale));
     out.setDevicePixelRatio(scale);
     out.fill(Qt::transparent);
@@ -138,6 +139,11 @@ QPixmap SkinAccent::sample(int size, qreal scale) const {
     p.setBrush(run);
     p.setPen(QPen(QColor(0, 0, 0, 90), 1));
     p.drawEllipse(QRectF(1, 1, size - 2, size - 2));
+    if (chosen) {
+        p.setPen(QPen(QColor(18, 18, 18), size / 8., Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        p.drawPolyline(QPolygonF({{size * .29, size * .52}, {size * .44, size * .67}, {size * .71, size * .36}}));
+    }
     return out;
 }
 
@@ -288,6 +294,7 @@ SkinColorDialog::SkinColorDialog(const QString &current, QWidget *parent) : QDia
     m_hex->setAccessibleName(QStringLiteral("Color code"));
     m_hex->setValidator(new QRegularExpressionValidator(QRegularExpression("#?[0-9A-Fa-f]{6}"), m_hex));
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    for (auto *button : buttons->buttons()) button->setIcon(QIcon());
     row->addWidget(m_sample);
     row->addWidget(m_hex);
     row->addStretch();
@@ -321,6 +328,7 @@ SkinColorDialog::SkinColorDialog(const QString &current, QWidget *parent) : QDia
         follow->stop();
         emit colorChosen(current);
     });
+    waApplyTheme(this);
     layout->setSizeConstraint(QLayout::SetFixedSize);
 }
 

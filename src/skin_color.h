@@ -35,8 +35,8 @@ public:
     // Colors the artwork. "x" runs the accent across the picture, a number
     // takes the color at that place.
     void tint(QImage &image, const QString &place) const;
-    // A small round sample for menus.
-    QPixmap sample(int size, qreal scale) const;
+    // A small round sample for menus, with a tick if it is the current choice.
+    QPixmap sample(int size, qreal scale, bool chosen = false) const;
 
     // Dark colors are lifted until they can be told from the dark skin.
     static QColor readable(const QColor &color);

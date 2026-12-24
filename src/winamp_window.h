@@ -2029,6 +2029,7 @@ protected:
         skinMenu->addAction("Install skin...")->setData("skins:install");
         skinMenu->addAction("Get more skins...")->setData("skins:more");
         skinMenu->addAction("Skin preferences...\tAlt+S")->setData("skins:preferences");
+        addSkinColorMenu(skinMenu);
         const QVector<SkinEntry> skins = availableSkins();
         const int active = activeSkinIndex(skins, activeSkinPath);
         for (int i = 0; i < skins.size(); ++i) {

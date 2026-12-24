@@ -177,10 +177,10 @@ void WinampWindow::addSkinColorMenu(QMenu *skins) {
     if (standard.isEmpty()) return;
     const QString current = skinColorId.isEmpty() ? standard : skinColorId;
     QMenu *menu = skins->addMenu("Color");
-    menu->setStyleSheet(skins->styleSheet());
+    menu->setStyleSheet("QMenu::icon {left:9px;}");
     auto *group = new QActionGroup(menu);
     const auto add = [&](QMenu *to, const SkinAccent::Choice &choice) {
-        QAction *act = to->addAction(QIcon(SkinAccent::fromId(choice.id).sample(16, devicePixelRatioF())), choice.name);
+        QAction *act = to->addAction(QIcon(SkinAccent::fromId(choice.id).sample(16, devicePixelRatioF(), choice.id == current)), choice.name);
         act->setIconVisibleInMenu(true);
         act->setCheckable(true);
         act->setChecked(choice.id == current);
@@ -190,7 +190,7 @@ void WinampWindow::addSkinColorMenu(QMenu *skins) {
     for (const auto &choice : SkinAccent::solids()) add(menu, choice);
     menu->addSeparator();
     QMenu *soft = menu->addMenu("Pastel");
-    soft->setStyleSheet(skins->styleSheet());
+    soft->setStyleSheet(menu->styleSheet());
     for (const auto &choice : SkinAccent::pastels()) add(soft, choice);
     for (const auto &choice : SkinAccent::blends()) add(menu, choice);
     menu->addSeparator();
