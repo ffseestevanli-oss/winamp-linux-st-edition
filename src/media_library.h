@@ -78,7 +78,7 @@ public:
         waSetPanelFlags(this);
         setAttribute(Qt::WA_DeleteOnClose, false);  // Don't delete on close, just hide
         resize(620, 400);
-        setMinimumSize(560, 240);  // the bottom row needs this width
+        setMinimumSize(560, 232);  // the bottom row needs this width; as tall as the player with its equalizer
         
         index = new MediaIndex(MediaIndex::defaultCacheFile(), this);
         index->load();
@@ -290,7 +290,13 @@ protected:
                 newGeom.setHeight(qMax(minimumHeight(), resizeStartGeometry.height() + delta.y()));
             }
             
-            setGeometry(newGeom);
+            // Line up with the other panels
+            Qt::Edges edges;
+            edges.setFlag(Qt::LeftEdge, resizeEdge & LeftEdge);
+            edges.setFlag(Qt::RightEdge, resizeEdge & RightEdge);
+            edges.setFlag(Qt::TopEdge, resizeEdge & TopEdge);
+            edges.setFlag(Qt::BottomEdge, resizeEdge & BottomEdge);
+            setGeometry(dock ? dock->snapResize(this, newGeom, edges) : newGeom);
             return;
         }
         

@@ -1725,7 +1725,10 @@ void PlaylistWindow::mouseMoveEvent(QMouseEvent *event) {
             newSize.setWidth(qMax(275, resizeStartSize.width() + delta.x()));
         if (resizeEdge & BottomEdge)
             newSize.setHeight(qMax(116, resizeStartSize.height() + delta.y()));
-        resize(newSize);
+        Qt::Edges edges;
+        edges.setFlag(Qt::RightEdge, resizeEdge & RightEdge);
+        edges.setFlag(Qt::BottomEdge, resizeEdge & BottomEdge);
+        resize(dock ? dock->snapResize(this, QRect(pos(), newSize), edges).size() : newSize);
         return;
     }
     
