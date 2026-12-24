@@ -342,7 +342,15 @@ void AvsPlayer::readReply() {
     if (incoming.size() < int(sizeof reply) + bytes) return;
     if (pixels.size() != QSize(reply.width, reply.height))
         pixels = QImage(reply.width, reply.height, QImage::Format_RGB32);
-    memcpy(pixels.bits(), incoming.constData() + sizeof reply, bytes);
+    // The engine leaves the top byte at zero. Qt expects 0xff there, and would
+    // otherwise show the desktop through the picture in a translucent window.
+    const char *source = incoming.constData() + sizeof reply;
+    QRgb *target = reinterpret_cast<QRgb *>(pixels.bits());
+    for (int i = 0; i < bytes / 4; ++i) {
+        QRgb pixel;
+        memcpy(&pixel, source + i * 4, 4);
+        target[i] = pixel | 0xff000000;
+    }
     incoming.clear();
     pending = false;
     failures = 0;

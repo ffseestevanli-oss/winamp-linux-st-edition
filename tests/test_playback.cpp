@@ -430,6 +430,13 @@ private slots:
         display.show();
         QTRY_VERIFY_WITH_TIMEOUT(!avs.frame().isNull(), 3000);
         QCOMPARE(avs.frame().size(), QSize(200, 150));
+        // The picture stays solid in a translucent window.
+        QImage shown(display.size(), QImage::Format_ARGB32_Premultiplied);
+        shown.fill(Qt::transparent);
+        display.render(&shown);
+        for (int y = 0; y < shown.height(); ++y)
+            for (int x = 0; x < shown.width(); ++x)
+                if (qAlpha(shown.pixel(x, y)) != 255) QFAIL("The AVS picture is see-through");
         display.resize(320, 200);
         QTRY_COMPARE_WITH_TIMEOUT(avs.frame().size(), QSize(320, 200), 3000);
         const auto preset = [&](const QString &name) {
