@@ -1,7 +1,7 @@
+#include "finger_scroll.h"
 #include "app_theme.h"
 #include "playlist.h"
 #include "file_dialogs.h"
-#include <QScroller>
 #include <QCollator>
 #include <QSaveFile>
 #include <QStyledItemDelegate>
@@ -401,9 +401,8 @@ void PlaylistWindow::embedList(QWidget *host, const ModernSkinEngine *skin) {
         listWidget->setItemDelegate(new QStyledItemDelegate(this));
     delete previous;
     applyPlaylistColors();
-    listWidget->setVerticalScrollMode(host && compact ? QAbstractItemView::ScrollPerPixel : QAbstractItemView::ScrollPerItem);
-    if (host && compact) QScroller::grabGesture(listWidget->viewport(), QScroller::TouchGesture);
-    else QScroller::ungrabGesture(listWidget->viewport());
+    setFingerScroll(listWidget, host && compact);
+    if (!host || !compact) listWidget->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
     if (!host) updateListGeometry();
 }
 

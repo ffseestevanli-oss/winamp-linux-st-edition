@@ -3,6 +3,7 @@
 #include "library_view.h"
 #include "album_grid.h"
 #include "constants.h"
+#include "finger_scroll.h"
 #include "tag_metadata.h"
 
 #include <QContextMenuEvent>
@@ -17,7 +18,6 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPushButton>
-#include <QScroller>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -662,10 +662,9 @@ void LibraryView::setCompact(bool on) {
                                     static_cast<QAbstractItemView *>(m_albumPane),
                                     static_cast<QAbstractItemView *>(m_trackView),
                                     static_cast<QAbstractItemView *>(m_folderView)}) {
-        if (on) QScroller::grabGesture(view->viewport(), QScroller::TouchGesture);
-        else QScroller::ungrabGesture(view->viewport());
+        setFingerScroll(view, on);
     }
-    m_trackView->setVerticalScrollMode(on ? QAbstractItemView::ScrollPerPixel : QAbstractItemView::ScrollPerItem);
+    if (!on) m_trackView->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
     for (int column = 1; column < m_folderModel->columnCount(); ++column)
         m_folderView->setColumnHidden(column, on); // size, type and date
     m_folderView->header()->setStretchLastSection(true);

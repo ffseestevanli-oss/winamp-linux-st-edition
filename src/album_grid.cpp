@@ -95,7 +95,7 @@ void AlbumGrid::setCoverMode(bool on) {
     setFlow(on ? QListView::LeftToRight : QListView::TopToBottom);
     setWrapping(on);
     setResizeMode(on ? QListView::Adjust : QListView::Fixed);
-    setVerticalScrollMode(on ? QAbstractItemView::ScrollPerPixel
+    setVerticalScrollMode(on || m_roomyRows ? QAbstractItemView::ScrollPerPixel
                              : QAbstractItemView::ScrollPerItem);
     // The tiles fill the width, so a scroll bar that comes and goes would
     // resize them each time.
@@ -109,6 +109,7 @@ void AlbumGrid::setCoverMode(bool on) {
 
 void AlbumGrid::setRoomyRows(bool on) {
     m_roomyRows = on;
+    setVerticalScrollMode(on || m_coverMode ? ScrollPerPixel : ScrollPerItem);
     scheduleDelayedItemsLayout();
 }
 

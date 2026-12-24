@@ -524,7 +524,8 @@ void AvsBar::setCompact(bool on) {
     next->setText(on ? QString(QChar(0x203a)) : tr("Next"));
     choose->setText(on ? tr("Presets") : tr("Presets..."));
     full->setText(on ? tr("Full") : tr("Full screen"));
-    if (on) setStyleSheet(styleSheet() + "QPushButton {padding:4px 6px;}");
+    if (on) setStyleSheet(styleSheet() + "QPushButton {padding:4px 6px; min-height:28px;}");
+    for (QPushButton *arrow : {previous, next}) arrow->setStyleSheet(on ? "min-width:20px;" : "");
     refresh();
 }
 

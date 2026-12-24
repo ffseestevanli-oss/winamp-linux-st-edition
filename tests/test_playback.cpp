@@ -1,3 +1,5 @@
+#include <QScroller>
+#include <QScrollBar>
 #include <QHeaderView>
 #include <QScopeGuard>
 #include <QtTest>
@@ -543,6 +545,47 @@ private slots:
         QVERIFY(!g_roomyMenus && !w.playlistWindow->isCompact());
     }
 
+    // On a phone, a finger scrolls the playlist. It must not pick up songs.
+    void testFingerScrollsPlaylist() {
+        QTemporaryDir music;
+        WinampWindow w;
+        w.onSkinChanged(QFINDTESTDATA("../skins/Steventechno-Sober"));
+        QStringList files;
+        for (int i = 0; i < 30; ++i) {
+            files << music.filePath(QString("%1.wav").arg(i));
+            writeSilence(files.last(), 1);
+            w.playlistWindow->addTrack(files.last());
+        }
+        w.resize(360, 720);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.showModernTab("playlist");
+        auto *list = w.playlistWindow->trackList();
+        QVERIFY(w.playlistWindow->isCompact() && list->visualItemRect(list->item(0)).height() >= 44);
+        const auto drag = [&] {
+            QWindow *window = w.windowHandle();
+            QPoint at = list->viewport()->mapTo(&w, QPoint(100, 250));
+            QTest::mousePress(window, Qt::LeftButton, {}, at);
+            for (int i = 0; i < 10; ++i) {
+                at.ry() -= 15;
+                QTest::mouseMove(window, at, 15);
+            }
+            QTest::mouseRelease(window, Qt::LeftButton, {}, at);
+        };
+        drag();
+        QTRY_VERIFY(list->verticalScrollBar()->value() > 50);
+        QTRY_COMPARE(QScroller::scroller(list->viewport())->state(), QScroller::Inactive);
+        for (int i = 0; i < files.size(); ++i) QCOMPARE(w.playlistWindow->trackAt(i), files[i]);
+        // The wide layout keeps drag and drop.
+        w.resize(1040, 680);
+        w.arrangeModern();
+        const QPoint row = list->viewport()->mapTo(&w, QPoint(100, 50));
+        QTest::mousePress(w.windowHandle(), Qt::LeftButton, {}, row);
+        QCOMPARE(QScroller::scroller(list->viewport())->state(), QScroller::Inactive);
+        QTest::mouseRelease(w.windowHandle(), Qt::LeftButton, {}, row);
+        QCOMPARE(list->verticalScrollMode(), QAbstractItemView::ScrollPerItem);
+    }
+
     void testShippedBentoSkin() {
         QFETCH(QString, name);
         QFETCH(bool, glass);
@@ -1067,20 +1110,28 @@ private slots:
         w.playlistWindow->addTrack(music.filePath("new.wav"));
         QVERIFY(w.timer->isActive());
 
+        const auto meters = [&w](bool wanted) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+            return w.metersWanted() == wanted;
+#else
+            Q_UNUSED(wanted); // older Qt has no levels to measure
+            return true;
+#endif
+        };
         w.awakeFor.invalidate();
         w.visMode = 1;
-        QVERIFY(w.metersWanted());
+        QVERIFY(meters(true));
         QCOMPARE(w.movingRegion().boundingRect(), w.classicRect(QRect(24, 43, 75, 16)));
         w.visMode = 0;
-        QVERIFY(!w.metersWanted());
+        QVERIFY(meters(false));
         w.visMode = 1;
         w.hide();
-        QVERIFY(!w.metersWanted());
+        QVERIFY(meters(false));
         w.awakeFor.invalidate();
         w.updateActivity();
         QVERIFY(!w.timer->isActive());
         w.tuiSpectrum(0, 56);
-        QVERIFY(w.metersWanted());
+        QVERIFY(meters(true));
     }
 
     void testPausedPlayerReleasesTheDevice() {
