@@ -29,8 +29,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/winamp-modern-diablo.png" alt="Winamp for Linux 1.5.1 playing Emberfall with the Diablo II: Resurrected skin, spectrum, equalizer and matching playlist" width="860"><br>
-  <sub>Winamp 5 XML skin · Diablo II: Resurrected by <a href="https://winamp.spacecatsamba.com/">sambaneko</a> · Skin available separately</sub>
+  <a href="docs/images/steventechno-party-desktop.png"><img src="docs/images/steventechno-party-desktop.png" alt="Steventechno Party on a KDE Plasma desktop: a frosted glass player with cover art, spectrum, media library and playlist, next to two other windows and a colorful wallpaper" width="100%"></a><br>
+  <sub>Steventechno Party on Steventechno's KDE Plasma desktop (Wayland), next to other windows in the DD Party theme</sub>
 </p>
 
 ## ⚡ Now playing
@@ -98,6 +98,11 @@ Use `/winamp preview` to check the result privately. Use `/winamp` to send it to
 Preferences saves the archive or folder you chose and loads it next time. Classic `.wsz` packs from [skins.webamp.org](https://skins.webamp.org/) are the usual source. The player reads them in-process (no `unzip` program). If that file is gone, you get the built-in default.
 
 For Winamp 5 skins, place a `.wal` archive or a folder containing `skin.xml` in `~/.winamp/skins/`. Right-click the player and pick it under **Skins**, or use **Install skin...** there to add a `.wal`, `.wsz` or `.zip`. **Winamp Default** switches back.
+
+<p align="center">
+  <img src="docs/images/winamp-modern-diablo.png" alt="Winamp for Linux 1.5.1 playing Emberfall with the Diablo II: Resurrected skin, spectrum, equalizer and matching playlist" width="860"><br>
+  <sub>Winamp 5 XML skin · Diablo II: Resurrected by <a href="https://winamp.spacecatsamba.com/">sambaneko</a> · Skin available separately</sub>
+</p>
 
 The XML renderer supports main layouts, groups, bitmap controls, text, spectrum bars and common playback and EQ actions. MAKI scripts do not run. Scripted animations, custom fonts and some controls may differ from Windows. Skins with built-in EQ and playlist panels hide their standalone counterparts. Use **Alt+G** and **Alt+E** to toggle the panels. Scroll the embedded playlist with the mouse wheel. Diablo II: Resurrected uses its own standalone playlist frame. The player remembers its size separately from the classic playlist. Switching back restores the classic windows.
 
