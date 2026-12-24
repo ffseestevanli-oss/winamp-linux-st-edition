@@ -12,6 +12,12 @@
 <p align="center"><strong>It really whips the llama's ass... on Linux.</strong></p>
 
 <p align="center">
+  <strong>Winamp - Linux (Steventechno Edition)</strong><br>
+  Built by Steventechno with <a href="https://claude.com/claude-code">Claude</a>, on top of <a href="https://github.com/lord3nd3r/winamp-linux">Winamp for Linux</a> by lord3nd3r.<br>
+  The badges and downloads below are for the original port.
+</p>
+
+<p align="center">
   A native Linux player with classic Winamp skins, experimental Winamp 5 layouts, a 10-band EQ and a playlist editor.<br>
   <a href="https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2">Latest binaries (v1.5.2)</a>
   ·
@@ -23,9 +29,24 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/winamp-modern-diablo.png" alt="Winamp for Linux 1.5.1 playing Emberfall with the Diablo II: Resurrected skin, spectrum, equalizer and matching playlist" width="860"><br>
-  <sub>Winamp 5 XML skin · Diablo II: Resurrected by <a href="https://winamp.spacecatsamba.com/">sambaneko</a> · Skin available separately</sub>
+  <a href="docs/images/steventechno-party-desktop.png"><img src="docs/images/steventechno-party-desktop.png" alt="Steventechno Party on a KDE Plasma desktop: a frosted glass player with cover art, spectrum, media library and playlist, next to two other windows and a colorful wallpaper" width="100%"></a><br>
+  <sub>Steventechno Party on Steven's KDE Plasma desktop (Wayland), next to other windows in the DD Party theme</sub>
 </p>
+
+## 🎉 Steventechno Edition
+
+> **Not released yet.** The edition is still being built. The code in this repository and the downloads below are the original port, version 1.5.2, without the features in this section.
+
+The first release will add:
+
+- **Three new skins.** Steventechno Party has a frosted glass panel and colorful buttons, as in the picture above. Steventechno Sober is the same layout in greys with a color you choose. Steventechno Glossy Retro has solid panels and glossy title buttons. Each is one resizable window with the library, playlist, equalizer, visualizer and cover art.
+- **A faster media library.** Browse by track, artist, album, genre or folder, with search and album covers. It opens at once, and a rescan reads only new and changed files.
+- **Shuffle buttons.** Shuffle everything, or only the chosen artist, album, genre or folder.
+- **AVS.** Winamp's Advanced Visualization Studio, with 34 of its own presets and 100 new ones.
+- **Winamp's Bento and Big Bento skins,** loaded from your own copy of Winamp.
+- **A working EQ, balance and visualizer in the AppImage,** which will bundle a newer Qt.
+
+The frosted glass needs a desktop that can blur behind windows, such as KDE Plasma. Elsewhere the skins draw solid panels.
 
 ## ⚡ Now playing
 
@@ -92,6 +113,11 @@ Use `/winamp preview` to check the result privately. Use `/winamp` to send it to
 Preferences saves the archive or folder you chose and loads it next time. Classic `.wsz` packs from [skins.webamp.org](https://skins.webamp.org/) are the usual source. The player reads them in-process (no `unzip` program). If that file is gone, you get the built-in default.
 
 For Winamp 5 skins, place a `.wal` archive or a folder containing `skin.xml` in `~/.winamp/skins/`. Open **Preferences → Skins → Modern Skins** and double-click the entry. Switch back under **Classic Skins → Winamp Default**.
+
+<p align="center">
+  <img src="docs/images/winamp-modern-diablo.png" alt="Winamp for Linux 1.5.1 playing Emberfall with the Diablo II: Resurrected skin, spectrum, equalizer and matching playlist" width="860"><br>
+  <sub>Winamp 5 XML skin · Diablo II: Resurrected by <a href="https://winamp.spacecatsamba.com/">sambaneko</a> · Skin available separately</sub>
+</p>
 
 The XML renderer supports main layouts, groups, bitmap controls, text, spectrum bars and common playback and EQ actions. MAKI scripts do not run. Scripted animations, custom fonts and some controls may differ from Windows. Skins with built-in EQ and playlist panels hide their standalone counterparts. Use **Alt+G** and **Alt+E** to toggle the panels. Scroll the embedded playlist with the mouse wheel. Diablo II: Resurrected uses its own standalone playlist frame. The player remembers its size separately from the classic playlist. Switching back restores the classic windows.
 
