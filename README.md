@@ -123,11 +123,19 @@ tools/get-winamp-bento.sh winamp-installer.exe
 
 Keep both folders side by side, because Bento uses files from Big Bento. The player does not run their MAKI scripts; `src/bento_rules.h` does the parts that place and switch the panels. Color themes, the Video and Browser tabs, song ratings and the web buttons are left out.
 
-### HeadAMP and inline AVS
+## 🌀 AVS
 
-HeadAMP's yellow star switches between Advanced Visualization Studio (AVS) and the spectrum. Click the moving AVS display to cycle through four presets. This uses playback audio on Qt 6.8+ and does not capture a microphone.
+Winamp's Advanced Visualization Studio is back, with the 34 presets that come with its source code. Both Steventechno skins show it on their Visualizer tab, and **Winamp windows → AVS visualization** opens it in a window of its own with any skin. HeadAMP shows it in its small display: the yellow star turns it on and off, and a click goes to the next preset.
 
-Release packages omit the optional helper. For a local x86 Linux build, run `packaging/avs/build.sh build` after configuring the player. This optional step downloads a pinned [vis_avs](https://github.com/grandchild/vis_avs) revision and builds its 32-bit helper. It needs Git, Ninja, CMake, a multilib C++ compiler and the 32-bit libuuid development package. Keep the resulting `build/avs/` directory beside the executable. Without the helper, the skin uses its spectrum display.
+The preset changes every 30 seconds in random order. Right-click the picture to change that, to pick a preset, or to set the detail. Double-click for full screen. In the AVS window, Space picks a random preset, `Y` and `U` step back and forward, `R` turns random order on and off, `L` stays on one preset, and Esc closes it.
+
+**Presets... → Add folder** adds your own `.avs` files, such as a `Plugins/avs` folder from Windows. Presets in `~/.winamp/avs` are found without asking. Winamp 5 came with over a hundred more. Their authors keep the rights, so they are not included, but you can take them from your own installer:
+
+```bash
+tools/get-winamp-avs.sh winamp-installer.exe
+```
+
+The engine is [vis_avs](https://github.com/grandchild/vis_avs), the maintained version of the source that Nullsoft released, with the fixes in `packaging/avs/vis_avs.patch`. It is 32-bit code, so it runs as a separate program that needs no 32-bit libraries. A preset that crashes it is skipped. Presets that write text or need a closed plug-in (`.ape`) draw only in part. AVS needs Qt 6.8+ and an x86 processor with SSE4.1. [Building](docs/BUILDING.md) explains how to add it to your own build.
 
 ## 📊 Milkdrop
 
@@ -190,4 +198,4 @@ Plugins live in `~/.config/winamp/plugins/*.py`. Settings live in `~/.config/win
 
 Winamp and the llama line are trademarks of their owners. This is an independent Linux player in that style. It is not affiliated with or endorsed by Winamp or Llama Group.
 
-EQ10 is George Yohng’s algorithm. Milkdrop visuals go through projectM. The UI toolkit is Qt.
+EQ10 is George Yohng’s algorithm. Milkdrop visuals go through projectM. AVS is Copyright 2005 Nullsoft, Inc., under a BSD license. The UI toolkit is Qt.

@@ -167,6 +167,8 @@
 
   <groupdef id="st.visualizer">
     <vis x="16" y="16" w="-32" relatw="1" h="-70" relath="1" colorband1="87,151,255" colorband2="68,175,251" colorband3="50,199,247" colorband4="52,220,210" colorband5="57,240,169" colorband6="72,247,147" colorband7="91,248,133" colorband8="141,238,110" colorband9="213,219,82" colorband10="255,196,59" colorband11="255,169,44" colorband12="255,140,41" colorband13="255,104,63" colorband14="255,73,92" colorband15="255,76,154" colorband16="255,79,216"/>
+    <component param="guid:avs" x="16" y="16" w="-32" relatw="1" h="-70" relath="1"/>
+    <component param="avs:buttons" x="150" y="-36" relaty="1" w="-166" relatw="1" h="22"/>
     <button id="milkdrop" action="VIS" x="16" y="-36" relaty="1" image="st.milkdrop-normal" hoverImage="st.milkdrop-hover" downImage="st.milkdrop-down" tooltip="Open the Milkdrop window"/>
   </groupdef>
 

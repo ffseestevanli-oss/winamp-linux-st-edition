@@ -1,0 +1,189 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d58dad9..3715d39 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -93,7 +93,7 @@ elseif(GCC)
+         -O2
+         -m32                # Compile for 32-bit x86.
+         -masm=intel         # Use Intel instead of AT&T inline assembly syntax.
+-        -march=native       # Convolution-Filter uses inlined mmintrin.h functions, and
++        -march=core2 -msse4.1 -mtune=generic # Convolution-Filter uses inlined mmintrin.h functions, and
+                             # a pentium4 arch seems to be roughly the minimum for that.
+         -fvisibility=hidden # Hide all symbols by default, only export API symbols.
+         # -flto               # Link-time optimization. No performance gain, but halves
+diff --git a/avs/vis_avs/audio_in_linux_pipewire.cpp b/avs/vis_avs/audio_in_linux_pipewire.cpp
+index 4bf9029..0bdc7ba 100644
+--- a/avs/vis_avs/audio_in_linux_pipewire.cpp
++++ b/avs/vis_avs/audio_in_linux_pipewire.cpp
+@@ -149,6 +149,7 @@ void audio_in_stop(AVS_Audio_Input* audio_in) {
+ }
+ 
+ #else  // NO_PIPEWIRE
++#include "audio_in.h"
+ 
+ AVS_Audio_Input* audio_in_start(avs_audio_input_handler, void*) { return nullptr; }
+ void audio_in_stop(AVS_Audio_Input*) {}
+diff --git a/avs/vis_avs/avs_eelif.cpp b/avs/vis_avs/avs_eelif.cpp
+index ab3c73f..677a04a 100644
+--- a/avs/vis_avs/avs_eelif.cpp
++++ b/avs/vis_avs/avs_eelif.cpp
+@@ -111,7 +111,7 @@ static double getspec(AVS_Instance* avs, double* band, double* bandw, double* ch
+ }
+ 
+ static double getosc(AVS_Instance* avs, double* band, double* bandw, double* chan) {
+-    return getvis((unsigned char*)&avs->eel_state.visdata[AUDIO_BUFFER_LEN * 2],
++    return getvis((unsigned char*)avs->eel_state.visdata[1],
+                   (int)(*band * AUDIO_BUFFER_LEN),
+                   (int)(*bandw * AUDIO_BUFFER_LEN),
+                   (int)(*chan + 0.5),
+diff --git a/avs/vis_avs/e_blitterfeedback.cpp b/avs/vis_avs/e_blitterfeedback.cpp
+index 05a50e3..223f060 100644
+--- a/avs/vis_avs/e_blitterfeedback.cpp
++++ b/avs/vis_avs/e_blitterfeedback.cpp
+@@ -321,7 +321,6 @@ int E_BlitterFeedback::blitter_normal(uint32_t* framebuffer,
+                 }
+ #else            // _MSC_VER, GCC asm
+                 __asm__ __volatile__(
+-                    "push      %%edi\n\t"
+                     "mov       %%edi, %[fbout]\n\t"
+                     "mov       %%esi, %[w]\n\t"
+                     "movd      %%mm7, %[ypart]\n\t"
+@@ -410,7 +409,6 @@ int E_BlitterFeedback::blitter_normal(uint32_t* framebuffer,
+                     "movd      [%%edi - 4], %%mm5\n\t"
+                     "jnz       mmx_scale_loop1\n\t"
+                     "mov       %[fbout], %%edi\n\t"
+-                    "pop       %%edi\n\t"
+                     "emms\n\t"
+                     : [fbout] "+m"(fbout), [mem5] "+m"(mem5), [mem7] "+m"(mem7)
+                     : [w] "m"(w),
+@@ -420,7 +418,7 @@ int E_BlitterFeedback::blitter_normal(uint32_t* framebuffer,
+                       [ds_x] "rm"(ds_x),
+                       [src] "m"(src),
+                       [zero] "m"(zero)
+-                    : "eax", "ebx", "ecx", "edx", "esi");  //, "edi");
++                    : "eax", "ebx", "ecx", "edx", "esi", "edi", "memory");
+ #endif           // _MSC_VER
+             }  // end mmx
+ #endif
+diff --git a/avs/vis_avs/e_convolution.cpp b/avs/vis_avs/e_convolution.cpp
+index be8ec97..1e7f792 100644
+--- a/avs/vis_avs/e_convolution.cpp
++++ b/avs/vis_avs/e_convolution.cpp
+@@ -286,6 +286,7 @@ void E_Convolution::create_draw_func() {
+         use_fbout = 0;
+     }
+     draw = (draw_func) new uint8_t[MAX_DRAW_SIZE];
++    mem_mark_rwx((void*)draw, MAX_DRAW_SIZE);
+ 
+     // addresses to loop back to
+     int iloopstart;
+diff --git a/avs/vis_avs/e_dynamicmovement.cpp b/avs/vis_avs/e_dynamicmovement.cpp
+index bc9bf44..50bf84c 100644
+--- a/avs/vis_avs/e_dynamicmovement.cpp
++++ b/avs/vis_avs/e_dynamicmovement.cpp
+@@ -443,7 +443,7 @@ void E_DynamicMovement::smp_render(int this_thread,
+ #define LOOPS(DO)                                                                      \
+     if (this->blend && this->bilinear)                                                 \
+         DO(CHECK uint32_t src_bilinear = blend_bilinear_2x2(                           \
+-               in + (xp >> 16) + (this->w_mul[yp >> 16]), w, xp, yp);                  \
++               in + (xp >> 16) + (this->w_mul[yp >> 16]), w, xp >> 8, yp >> 8);        \
+            blend_adjustable_1px(&src_bilinear, blendin++, out++, ap >> 16);            \
+            ap += d_a)                                                                  \
+     else if (this->blend)                                                              \
+@@ -452,7 +452,7 @@ void E_DynamicMovement::smp_render(int this_thread,
+            ap += d_a)                                                                  \
+     else if (this->bilinear)                                                           \
+         DO(CHECK* out++ = blend_bilinear_2x2(                                          \
+-               in + (xp >> 16) + (this->w_mul[yp >> 16]), w, xp, yp))                  \
++               in + (xp >> 16) + (this->w_mul[yp >> 16]), w, xp >> 8, yp >> 8))        \
+     else                                                                               \
+         DO(CHECK* out++ = in[(xp >> 16) + (this->w_mul[yp >> 16])])
+ 
+diff --git a/avs/vis_avs/e_movement.cpp b/avs/vis_avs/e_movement.cpp
+index 00080a3..ad614f4 100644
+--- a/avs/vis_avs/e_movement.cpp
++++ b/avs/vis_avs/e_movement.cpp
+@@ -496,7 +496,7 @@ void E_Movement::smp_render(int this_thread,
+             }
+         }
+         if (this->config.blend_mode == BLEND_SIMPLE_5050) {
+-            src += skip_pix;
++            src = (uint32_t*)framebuffer + skip_pix;
+             dest += skip_pix;
+             x = (w * out_h) / 4;
+             while (x--) {
+diff --git a/avs/vis_avs/e_root.cpp b/avs/vis_avs/e_root.cpp
+index c03083c..0304b45 100644
+--- a/avs/vis_avs/e_root.cpp
++++ b/avs/vis_avs/e_root.cpp
+@@ -90,17 +90,28 @@ void E_Root::render_with_context(RenderContext& ctx) {
+     }
+     char visdata[2][2][576];
+     ctx.audio.to_legacy_visdata(visdata);
++    int is_beat = ctx.audio.is_beat;
++    // Set Render Mode only lasts until the end of the frame.
++    extern int g_line_blend_mode;
++    g_line_blend_mode = 0;
+     for (auto& effect : this->children) {
+         if (!effect->enabled) {
+             continue;
+         }
+-        bool swap = effect->render(visdata,
+-                                   ctx.audio.is_beat,
+-                                   (int32_t*)ctx.framebuffers[0].data,
+-                                   (int32_t*)ctx.framebuffers[1].data,
+-                                   ctx.w,
+-                                   ctx.h);
+-        if (swap) {
++        int result = effect->render(visdata,
++                                    is_beat,
++                                    (int32_t*)ctx.framebuffers[0].data,
++                                    (int32_t*)ctx.framebuffers[1].data,
++                                    ctx.w,
++                                    ctx.h);
++        // Custom BPM changes the beat for the effects after it.
++        if (result & 0x10000000) {
++            is_beat = 1;
++        }
++        if (result & 0x20000000) {
++            is_beat = 0;
++        }
++        if (result & 1) {
+             ctx.swap_framebuffers();
+         }
+     }
+diff --git a/avs/vis_avs/e_rotoblitter.cpp b/avs/vis_avs/e_rotoblitter.cpp
+index 898621d..c181daf 100644
+--- a/avs/vis_avs/e_rotoblitter.cpp
++++ b/avs/vis_avs/e_rotoblitter.cpp
+@@ -190,13 +190,13 @@ int E_RotoBlitter::render(char[2][2][576],
+             if (this->config.bilinear && this->config.blend_mode == BLEND_SIMPLE_5050) {
+                 uint32_t src_bilinear;
+                 DO_LOOPS(src_bilinear = blend_bilinear_2x2(
+-                             &src[(s >> 16) + w_mul[t >> 16]], w, s, t);
++                             &src[(s >> 16) + w_mul[t >> 16]], w, s >> 8, t >> 8);
+                          blend_5050_1px(&src_bilinear, bdest, dest);
+                          bdest++;
+                          dest++)
+             } else if (this->config.bilinear) {
+                 DO_LOOPS(*dest++ = blend_bilinear_2x2(
+-                             &src[(s >> 16) + w_mul[t >> 16]], w, s, t))
++                             &src[(s >> 16) + w_mul[t >> 16]], w, s >> 8, t >> 8))
+             } else if (this->config.blend_mode == BLEND_SIMPLE_REPLACE) {
+                 DO_LOOPS(*dest++ = src[(s >> 16) + w_mul[t >> 16]])
+             } else {
+diff --git a/avs/vis_avs/effect_library.cpp b/avs/vis_avs/effect_library.cpp
+index 12a0fac..4ffd181 100644
+--- a/avs/vis_avs/effect_library.cpp
++++ b/avs/vis_avs/effect_library.cpp
+@@ -121,6 +121,10 @@ bool make_effect_lib() {
+     MAKE_EFFECT_LIB_ENTRY(Picture2);
+     MAKE_EFFECT_LIB_ENTRY(FramerateLimiter);
+     MAKE_EFFECT_LIB_ENTRY(Texer);
++    // These two were APEs before they became builtins, and old presets still ask for
++    // them by their APE names.
++    g_legacy_ape_effect_lib["Winamp Starfield v1"] = Starfield_handle;
++    g_legacy_ape_effect_lib["Winamp Mosaic v1"] = Mosaic_handle;
+     /* Example */
+     // MAKE_EFFECT_LIB_ENTRY(Example);
+ 

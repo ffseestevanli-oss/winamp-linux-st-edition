@@ -58,6 +58,13 @@ cmake -S "$ROOT" -B "$BUILD_DIR/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build "$BUILD_DIR/build" --parallel "$(nproc)"
+# The AVS engine and presets. WITH_AVS=0 leaves them out, for a machine
+# without a compiler for 32-bit x86.
+if [[ "${WITH_AVS:-1}" == 1 ]]; then
+    bash "$ROOT/packaging/avs/build.sh" "$BUILD_DIR/build"
+else
+    rm -rf "$BUILD_DIR/build/avs"
+fi
 rm -rf "$APPDIR"
 cmake --install "$BUILD_DIR/build" --prefix "$APPDIR/usr"
 
@@ -171,6 +178,18 @@ fi
 echo "zsync: ${OUTPUT}.zsync"
 
 echo "Checking bundled runtime pieces"
+if [[ "${WITH_AVS:-1}" == 1 ]]; then
+    engine="$APPDIR/usr/libexec/winamp/avs/winamp-avs"
+    # Exit code 1 is its answer to a missing argument.
+    set +e
+    "$engine" </dev/null
+    engine_rc=$?
+    set -e
+    if [[ "$engine_rc" -ne 1 || ! -f "${engine%/*}/LICENSE.TXT" || ! -d "${engine%/*}/presets" ]]; then
+        echo "The AVS engine in the AppDir does not run or is incomplete" >&2
+        exit 1
+    fi
+fi
 python3 - "$APPDIR" <<'PY'
 import os, sys
 appdir = sys.argv[1]

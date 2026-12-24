@@ -12,6 +12,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Added
 
+- Advanced Visualization Studio (AVS), Winamp's classic visualizer, with 34 of its presets. It fills the Visualizer tab of both Steventechno skins and opens in its own window or full screen from the menu. Add folders with your own `.avs` presets, or unpack those of a Winamp installer with `tools/get-winamp-avs.sh`.
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder. The track count and all the buttons share one row at the bottom.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
 - The Albums tab shows cover art, from the songs' tags or a picture such as `cover.jpg` in the album folder. **Names** switches back to a list.
@@ -34,6 +35,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Fixed
 
+- About half of Winamp 5's AVS presets crashed the engine. Beats changed by a preset now reach its other effects.
 - On KDE, the equalizer and playlist no longer disappear while the library or another program is active.
 - The equalizer and playlist stay open for the next start after quitting from the main window or the tray.
 - Attached panels keep their places when the group is dragged past the screen edge on KDE, and when the equalizer or playlist is shaded.

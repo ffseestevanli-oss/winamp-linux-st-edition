@@ -209,9 +209,9 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 ninja -C build package
 ```
 
-## Optional HeadAMP visualization
+## Optional AVS engine
 
-For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32-bit libuuid development files, Git, CMake and Ninja. From the repository root, run `packaging/avs/build.sh build` after building the player. The script fetches a pinned vis_avs revision and writes the helper, library, license and presets into `build/avs/`. Keep that directory next to the executable. The normal package workflow does not run this script.
+For an x86 Linux build with Qt 6.8 or newer, install a multilib C++ compiler, 32-bit libuuid development files (on Ubuntu `g++-multilib uuid-dev:i386`), Git, CMake and Ninja. From the repository root, run `packaging/avs/build.sh build` after building the player. The script fetches a pinned vis_avs revision, applies `packaging/avs/vis_avs.patch`, and writes the helper, license and presets into `build/avs/`. Keep that directory next to the executable. The AppImage script runs it too; `WITH_AVS=0` leaves AVS out. The distribution packages do not include it.
 
 ## AppImage
 

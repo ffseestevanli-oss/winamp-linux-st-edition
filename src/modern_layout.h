@@ -178,6 +178,8 @@ class ModernLayout {
             if (e.tag == "windowholder" && c.get("param").toLower() == "guid:pl") c.action = "PLAYLIST";
             if (id == "eqtoggle") c.action = "EQ";
             if (e.tag == "component" && e.get("param").toLower() == "guid:avs") c.action = "AVS";
+            // Not one of Winamp's: the buttons that go with AVS in our own skins.
+            if (e.tag == "component" && e.get("param").toLower() == "avs:buttons") c.action = "AVSBAR";
             if (id == "avstoggle") c.action = "VIS";
             if (id == "reseteq") c.action = "RESET";
             if (!drawer.isEmpty() && id.startsWith(drawer + "close")) c.action = "HIDE";

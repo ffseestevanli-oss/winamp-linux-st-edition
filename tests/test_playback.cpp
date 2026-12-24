@@ -168,10 +168,10 @@ private slots:
         QCOMPARE(w.size(), QSize(180, 60));
         QVERIFY(w.modernSkin.layout.hasAvs);
         QTest::mouseClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(128, 8));
-        QVERIFY(w.inlineAvs.enabled());
+        QCOMPARE(w.avs->enabled(), AvsPlayer::installed());
         QVERIFY(!w.milkdropWindow);
         QTest::mouseClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(128, 8));
-        QVERIFY(!w.inlineAvs.enabled());
+        QVERIFY(!w.avs->enabled());
         QCOMPARE(w.modernHit({23, 15}), 0);
         QCOMPARE(w.modernHit({3, 5}), -1);
         QCOMPARE(w.grab().toImage().pixelColor(25, 18), QColor(Qt::red));
@@ -328,6 +328,7 @@ private slots:
         WinampWindow w;
         w.onSkinChanged(path);
         if (!w.windowBlur->available()) QVERIFY(!w.modernSkin.glass);
+        QCOMPARE(w.avs->enabled(), AvsPlayer::installed()); // from the first skin on
         const int cut = w.modernSkin.layout.cornerCut();
         QVERIFY(cut > 0);
         QVERIFY(!w.mask().contains(QPoint(0, 0)) && !w.mask().contains(QPoint(w.width() - 1, 0)));
@@ -381,12 +382,13 @@ private slots:
         QVERIFY(!waSourceGate().hooked.contains(unused));
     }
 
-    void testInlineAvsAudio() {
-        if (!QFileInfo(QCoreApplication::applicationDirPath() + "/avs/winamp-avs").isExecutable())
-            QSKIP("Optional AVS helper is not installed");
-        QWidget parent;
-        InlineAvs avs(&parent);
-        avs.setEnabled(true);
+    void testAvsAudio() {
+        if (!AvsPlayer::installed()) QSKIP("The optional AVS engine is not installed");
+        QTemporaryDir more;
+        AvsPlayer avs;
+        avs.setChangeSeconds(0);
+        const int shipped = avs.presets().size();
+        QVERIFY(shipped > 30);
         QAudioFormat format;
         format.setSampleRate(44100);
         format.setChannelCount(1);
@@ -396,15 +398,53 @@ private slots:
         for (int i = 0; i < tone.frameCount(); ++i)
             pcm[i] = qint16(20000 * std::sin(i * 0.05));
         QTimer timer;
-        connect(&timer, &QTimer::timeout, &parent, [&]() { avs.feed(tone); });
+        connect(&timer, &QTimer::timeout, &avs, [&]() { avs.feed(tone); });
         timer.start(32);
-        QTRY_VERIFY_WITH_TIMEOUT(!avs.frame().isNull(), 3000);
-        QCOMPARE(avs.frame().size(), QSize(Avs::width, Avs::height));
-        const QImage first = avs.frame().copy();
-        QTRY_VERIFY_WITH_TIMEOUT(avs.frame() != first && !avs.frame().isNull(), 3000);
-        avs.nextPreset();
+
+        // Nothing runs until something shows it.
+        avs.setEnabled(true);
+        QTest::qWait(100);
         QVERIFY(avs.frame().isNull());
+        AvsDisplay display(&avs);
+        display.resize(203, 151);
+        display.show();
         QTRY_VERIFY_WITH_TIMEOUT(!avs.frame().isNull(), 3000);
+        QCOMPARE(avs.frame().size(), QSize(200, 150));
+        display.resize(320, 200);
+        QTRY_COMPARE_WITH_TIMEOUT(avs.frame().size(), QSize(320, 200), 3000);
+        const auto preset = [&](const QString &name) {
+            for (int i = 0; i < avs.presets().size(); ++i)
+                if (avs.presets()[i].name() == name) return i;
+            return -1;
+        };
+        avs.play(preset("justin - joy"));
+        QImage first;
+        QTRY_VERIFY_WITH_TIMEOUT((first = avs.frame().copy(), first != QImage()), 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(avs.frame() != first, 3000);
+
+        // Back leads to the preset before.
+        avs.play(preset("yay"));
+        avs.previousPreset();
+        QCOMPARE(avs.currentName(), QString("justin - joy"));
+
+        // A file that is no preset is skipped, and the engine goes on.
+        QVERIFY(QDir(more.path()).mkpath("pack"));
+        QFile bad(more.filePath("pack/bad.avs"));
+        QVERIFY(bad.open(QFile::WriteOnly));
+        bad.write("not a preset");
+        bad.close();
+        QCOMPARE(avs.addFolder(more.filePath("empty")), 0);
+        QCOMPARE(avs.addFolder(more.path()), 1);
+        QCOMPARE(avs.presets().size(), shipped + 1);
+        QCOMPARE(avs.currentName(), QString("justin - joy"));
+        avs.play(preset("bad"));
+        QTRY_VERIFY_WITH_TIMEOUT(avs.currentName() != "bad", 3000);
+        first = avs.frame().copy();
+        QTRY_VERIFY_WITH_TIMEOUT(avs.frame() != first, 3000);
+        avs.removeFolder(more.path());
+        QCOMPARE(avs.presets().size(), shipped);
+        QVERIFY(avs.problem().isEmpty());
+
         avs.setEnabled(false);
         QVERIFY(avs.frame().isNull());
     }

@@ -39,7 +39,7 @@
 #include "preferences.h"
 #include "modern_skin.h"
 #include "window_blur.h"
-#include "inline_avs.h"
+#include "avs.h"
 #include "playlist.h"
 #include "cue_sheet.h"
 #include "disc.h"
@@ -189,6 +189,11 @@ public:
                 saveAllSettings();
         });
         
+        // Skins of a fixed size paint AVS as part of the player.
+        connect(avs, &AvsPlayer::frameChanged, this, [this] {
+            if (isModernSkin && modernSkin.layout.hasAvs && !modernSkin.layout.resizable) update();
+        });
+
         // Create video window (hidden by default)
         videoWindow = new VideoWindow(this);
         videoWindow->hide();
@@ -257,6 +262,7 @@ public:
     }
 
     ~WinampWindow() {
+        delete avsWindow;
         // QMediaPlayer's destructor cancels a load that is still opening.
         // On Qt 6.8+ that cancel segfaults inside FFmpeg. Drop in-flight
         // callbacks, then let each open finish before the player is destroyed.
@@ -775,19 +781,19 @@ public slots:
             modernSkin = std::move(candidate);
             modernSkin.layout.splits = savedSplits;
             if (!savedTab.isEmpty()) showModernTab(savedTab);
-            inlineAvs.setEnabled(modernSkin.layout.hasAvs);
             inlineFirst = 0;
             inlinePlaying = -1;
             dock->rememberPlaces();
             isModernSkin = true;
+            updateAvs();
             playlistWindow->setPlaylistSkin(&modernSkin);
             refreshModernLayout();
         } else {
             isModernSkin = false;
             releasePanels();
-            inlineAvs.setEnabled(false);
             playlistWindow->setPlaylistSkin(nullptr);
             modernSkin = ModernSkinEngine();
+            updateAvs();
             clearMask();
             WinampBitmaps::instance().loadAll(loadPath);
             g_plColors = parsePleditTxt(loadPath);
@@ -851,8 +857,7 @@ public:
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     void updateMeters(const QAudioBuffer &buffer, int channels, int sampleCount) {
         const QAudioFormat fmt = buffer.format();
-        if (inlineAvs.enabled() && modernSkin.layout.hasAvs && isVisible())
-            inlineAvs.feed(buffer);
+        avs->feed(buffer);
 
         // ---- VISUALIZATION (always runs, regardless of EQ) ----
         auto extractData = [&](const auto *data, float center, float scale) {
@@ -2130,6 +2135,8 @@ protected:
         mlTogAct->setCheckable(true);
         mlTogAct->setChecked(libraryOpen());
         winMenu->addSeparator();
+        QAction *avsAct = winMenu->addAction("AVS visualization");
+        avsAct->setVisible(AvsPlayer::installed());
         QAction *milkdropAct = winMenu->addAction("Milkdrop visualization");
         
         // -- Visualization submenu --
@@ -2148,6 +2155,8 @@ protected:
         visVuAct->setCheckable(true);
         visVuAct->setChecked(visMode == 3);
         visMenu->addSeparator();
+        QAction *visAvsAct = visMenu->addAction("AVS visualization...");
+        visAvsAct->setVisible(AvsPlayer::installed());
         QAction *visMilkdropAct = visMenu->addAction("Milkdrop visualization...");
         
         menu.addSeparator();
@@ -2208,6 +2217,7 @@ protected:
         else if (sel == mlTogAct) {
             toggleLibrary();
         }
+        else if (sel == avsAct || sel == visAvsAct) openAvs();
         else if (sel == milkdropAct) openMilkdrop();
         else if (sel == visOffAct) { visMode = 0; update(); }
         else if (sel == visSpecAct) { visMode = 1; update(); }
@@ -3877,7 +3887,12 @@ private:
     
     // Modern skin engine (Winamp 5 XML-based skins)
     ModernSkinEngine modernSkin;
-    InlineAvs inlineAvs{this};
+    AvsPlayer *avs = new AvsPlayer(this);
+    AvsDisplay *avsPane = nullptr;   // in a skin's visualizer pane
+    AvsBar *avsBar = nullptr;
+    QPointer<AvsWindow> avsWindow;
+    // The pane shows AVS, not the spectrum.
+    bool avsInPane = QSettings(configPath(), QSettings::IniFormat).value("avs/pane", true).toBool();
     bool isModernSkin = false;
     int inlineFirst = 0, inlinePlaying = -1;
     int modernHovered = -1;  // hovered button index for modern skin
@@ -3895,6 +3910,8 @@ private:
     QPixmap nowArt, nowArtScaled;
     qint64 seekDragPos = -1;   // target while dragging a seek bar; seek happens on release
     
+    void updateAvs();
+    void openAvs(bool fullScreen = false);
     void openMilkdrop() {
 #if QT_VERSION < QT_VERSION_CHECK(6, 8, 0)
         QMessageBox::information(this, "Milkdrop",

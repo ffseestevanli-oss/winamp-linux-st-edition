@@ -128,7 +128,9 @@ void WinampWindow::arrangeModern() {
         clearMask();
     if (layout.hasPlaylist && playlistWindow->trackList()->parentWidget() != this)
         playlistWindow->embedList(this, &modernSkin);
-    if (layout.hasLibrary && !mediaLibraryWindow->isEmbedded()) {
+    const bool addLibrary = layout.hasLibrary && !mediaLibraryWindow->isEmbedded();
+    const bool addAvs = layout.hasAvs && AvsPlayer::installed() && !avsPane;
+    if (addLibrary || addAvs) {
         const auto &colors = layout.listColors;
         const auto part = [&](const char *id, QColor fallback) {
             return colors.value(QStringLiteral("wasabi.list.") + id, fallback);
@@ -169,13 +171,28 @@ void WinampWindow::arrangeModern() {
                 "QPushButton:disabled {background:%5;}")
                 .arg(button("flat"), button("hover"), button("active"), part("text.selected", Qt::white).name(),
                      button("disabled"));
-        mediaLibraryWindow->embed(this, look, style);
+        if (addLibrary) mediaLibraryWindow->embed(this, look, style);
+        if (addAvs) {
+            avsPane = new AvsDisplay(avs, this);
+            avsBar = new AvsBar(avs, this);
+            avsBar->setStyleSheet(style + QString("QPushButton, QLabel {color:%1;}").arg(look.windowText.name()));
+            connect(avsBar, &AvsBar::toggled, this, [this] {
+                avsInPane = !avsInPane;
+                updateAvs();
+                QSettings(configPath(), QSettings::IniFormat).setValue("avs/pane", avsInPane);
+                arrangeModern();
+            });
+            connect(avsPane, &AvsDisplay::fullScreenRequested, this, [this] { openAvs(true); });
+            connect(avsBar, &AvsBar::fullScreenRequested, this, [this] { openAvs(true); });
+        }
     }
-    QRect list, library;
+    QRect list, library, picture, buttons;
     for (const auto &c : layout.controls) {
         if (!modernVisible(c)) continue;
         if (c.action == "PLAYLIST") list = c.rect;
         if (c.action == "LIBRARY") library = c.rect;
+        if (c.action == "AVS" && avsInPane) picture = c.rect;
+        if (c.action == "AVSBAR") buttons = c.rect;
     }
     const auto place = [](QWidget *w, const QRect &r) {
         if (!r.isEmpty()) w->setGeometry(r);
@@ -183,6 +200,10 @@ void WinampWindow::arrangeModern() {
     };
     if (layout.hasPlaylist) place(playlistWindow->trackList(), list);
     if (layout.hasLibrary) place(mediaLibraryWindow, library);
+    if (avsPane) {
+        place(avsPane, picture);
+        place(avsBar, buttons);
+    }
     if (windowBlur) {
         // The lists are solid, so nothing behind them needs blurring.
         QRegion frost;
@@ -192,7 +213,38 @@ void WinampWindow::arrangeModern() {
     update();
 }
 
+// AVS runs for the skin's own display, for the separate window, or not at all.
+void WinampWindow::updateAvs() {
+    const auto &layout = modernSkin.layout;
+    const bool inSkin = isModernSkin && layout.hasAvs;
+    QSize display;
+    if (inSkin && !layout.resizable)
+        for (const auto &c : layout.controls)
+            if (c.action == "AVS") display = c.rect.size();
+    avs->setSkinDisplay(display);
+    avs->setEnabled(avsWindow || (inSkin && (!layout.resizable || avsInPane)));
+}
+
+void WinampWindow::openAvs(bool fullScreen) {
+    if (!avsWindow) {
+        avsWindow = new AvsWindow(avs);
+        connect(avsWindow, &QObject::destroyed, this, &WinampWindow::updateAvs);
+        updateAvs();
+    }
+    if (fullScreen) {
+        avsWindow->openFullScreen();
+        return;
+    }
+    avsWindow->show();
+    avsWindow->raise();
+    avsWindow->activateWindow();
+}
+
 void WinampWindow::releasePanels() {
+    delete avsPane;
+    delete avsBar;
+    avsPane = nullptr;
+    avsBar = nullptr;
     if (playlistWindow && playlistWindow->trackList()->parentWidget() == this)
         playlistWindow->embedList(nullptr, nullptr);
     if (mediaLibraryWindow && mediaLibraryWindow->isEmbedded())
@@ -466,10 +518,10 @@ void WinampWindow::modernAction(SkinControl c, QPoint pos) {
     else if (a == "SYSMENU") showContextMenu(mapToGlobal(QPoint(c.rect.left(), c.rect.bottom() + 1)));
     else if (a == "REPEAT") cycleRepeat();
     else if (a == "SHUFFLE") shuffleOn = !shuffleOn;
-    else if (a == "VIS" && layout.hasAvs) {
-        inlineAvs.setEnabled(!inlineAvs.enabled());
-    } else if (a == "AVS" && inlineAvs.enabled()) {
-        inlineAvs.nextPreset();
+    else if (a == "VIS" && layout.hasAvs && !layout.resizable) {
+        avs->setEnabled(!avs->enabled());
+    } else if (a == "AVS" && avs->enabled()) {
+        avs->nextPreset();
     } else if (a == "VIS") openMilkdrop();
     else if (a == "EQ_TOGGLE") eqWindow->tryToggleEnabled();
     else if (a == "EQ_AUTO") eqWindow->toggleAuto();
@@ -527,7 +579,7 @@ void WinampWindow::paintModern(QPainter &p) {
     p.fillRect(rect(), modernSkin.glass ? Qt::transparent : Qt::black);
     p.setCompositionMode(QPainter::CompositionMode_SourceOver);
     p.drawPixmap(rect(), modernSkin.getBitmap(layout.background));
-    const bool showAvs = inlineAvs.enabled() && !inlineAvs.frame().isNull() &&
+    const bool showAvs = !layout.resizable && avs->enabled() && !avs->frame().isNull() &&
                          player->playbackState() != QMediaPlayer::StoppedState;
     const double progress = trackLengthMs() > 0 ? double(shownPosition()) / trackLengthMs() : 0.;
     for (int i = 0; i < layout.controls.size(); ++i) {
@@ -584,7 +636,7 @@ void WinampWindow::paintModern(QPainter &p) {
             const QString key = i == modernPressed ? "downimage" : i == modernHovered ? "hoverimage" : "image";
             const auto pix = modernSkin.getBitmap(c.get(key) + QString::number(state));
             if (!pix.isNull()) p.drawPixmap(r.topLeft(), pix);
-        } else if (a == "LIBRARY" || (a == "PLAYLIST" && layout.resizable)) {
+        } else if (a == "LIBRARY" || a == "AVSBAR" || ((a == "PLAYLIST" || a == "AVS") && layout.resizable)) {
             continue; // real widgets sit here
         } else if (c.tag == "slider") {
             double f = 0;
@@ -656,7 +708,7 @@ void WinampWindow::paintModern(QPainter &p) {
         } else if (a == "PLAYLIST") {
             paintInlinePlaylist(p, r);
         } else if (a == "AVS") {
-            if (showAvs) p.drawImage(r, inlineAvs.frame());
+            if (showAvs) p.drawImage(r, avs->frame());
         } else if (c.tag == "vis") {
             if (layout.hasAvs && showAvs) continue;
             const bool stopped = player->playbackState() == QMediaPlayer::StoppedState;

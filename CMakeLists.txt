@@ -77,6 +77,8 @@ add_executable(winamp
     src/video.h
     src/video.cpp
     src/milkdrop.h
+    src/avs.h
+    src/avs.cpp
     src/media_library.h
     src/media_index.h
     src/media_index.cpp
@@ -268,7 +270,7 @@ configure_file(packaging/linux/winamp.metainfo.xml.in
 install(TARGETS winamp RUNTIME DESTINATION bin)
 install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/avs/" DESTINATION libexec/winamp/avs
         USE_SOURCE_PERMISSIONS OPTIONAL FILES_MATCHING
-        PATTERN "winamp-avs" PATTERN "*.avs" PATTERN "libavs.so" PATTERN "LICENSE.TXT")
+        PATTERN "winamp-avs" PATTERN "*.avs" PATTERN "LICENSE.TXT")
 install(FILES winamp.desktop DESTINATION share/applications)
 install(DIRECTORY skins/ DESTINATION share/winamp/skins)
 install(DIRECTORY assets/ DESTINATION share/winamp/resource)
@@ -355,6 +357,8 @@ add_executable(playback_tests
     src/album_grid.cpp
     src/mpris2_adaptors.h
     src/milkdrop.h
+    src/avs.h
+    src/avs.cpp
     src/cue_sheet.cpp
     src/global_hotkeys.cpp
     src/disc.cpp

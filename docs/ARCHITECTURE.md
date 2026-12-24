@@ -54,7 +54,7 @@ flowchart TB
 | Visualization | `src/milkdrop.h` | projectM GL window |
 | Media library | `src/media_library.h`, `src/library_view.*`, `src/album_grid.*`, `src/cover_art.*`, `src/media_index.*` | Window frame, the views and shuffle buttons, album covers, and the scanner with its saved library |
 | MPRIS2 | `src/mpris2_adaptors.h` | D-Bus root and player adaptors |
-| Inline AVS | `src/inline_avs.h`, `src/avs_protocol.h`, `src/avs_helper.cpp` | A separate 32-bit helper renders frames from the Qt 6.8+ audio tap. The player falls back to the spectrum when the helper is absent. |
+| AVS | `src/avs.h`, `src/avs.cpp`, `src/avs_protocol.h`, `src/avs_helper.cpp` | A separate 32-bit helper renders frames from the Qt 6.8+ audio tap, one request at a time. `AvsPlayer` owns the helper and the preset list, and replaces the helper when a preset crashes or hangs it. The player shows the spectrum when the helper is absent. |
 | Modern skins | `src/modern_skin.h`, `src/modern_layout.h`, `src/modern_player.cpp` | Reads XML fragments and sprites, expands groups into a shared list of rectangles for painting and input, and maps actions to native player controls |
 | Qt compat | `src/compat.h` | Qt 5 / Qt 6 shims |
 | Constants | `src/constants.h` | Layout tables, vis colors, built-in EQ presets |
