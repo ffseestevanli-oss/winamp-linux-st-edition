@@ -464,8 +464,20 @@ void TestLibrary::testArtistAlbums() {
     view.m_allGroups->click();
     QCOMPARE(albums->count(), 5);
 
+    // The album in the corner stays there when the covers change size.
+    for (int i = 0; i < 60; ++i)
+        addSong(QString("many/%1/1.mp3").arg(i), "Cleo", QString("M%1").arg(i), "Pop");
+    scan(index);
+    QCOMPARE(albums->count(), 65);
+    QCoreApplication::processEvents();
+    albums->verticalScrollBar()->setValue(3 * 81);
+    const QListWidgetItem *corner = albums->itemAt(40, 40);
+    QVERIFY(corner && corner != albums->item(0));
     view.setPaneCoverSize(150);
     QCOMPARE(albums->gridSize(), QSize(150, 150));
+    QCOMPARE(albums->visualItemRect(corner).top(), 0);
+    QCoreApplication::processEvents();
+    QCOMPARE(albums->visualItemRect(corner).top(), 0);
     view.setPaneCoverSize(0); // not one of the sizes
     QCOMPARE(view.paneCoverSize(), 150);
 }
