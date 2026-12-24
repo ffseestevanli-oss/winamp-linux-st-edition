@@ -228,7 +228,11 @@ void WinampWindow::updateAvs() {
 void WinampWindow::openAvs(bool fullScreen) {
     if (!avsWindow) {
         avsWindow = new AvsWindow(avs);
-        connect(avsWindow, &QObject::destroyed, this, &WinampWindow::updateAvs);
+        // The pointer still names the window while it sends this signal.
+        connect(avsWindow, &QObject::destroyed, this, [this] {
+            avsWindow = nullptr;
+            updateAvs();
+        });
         updateAvs();
     }
     if (fullScreen) {

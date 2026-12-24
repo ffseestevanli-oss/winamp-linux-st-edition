@@ -402,6 +402,20 @@ private slots:
         QVERIFY(!waSourceGate().hooked.contains(unused));
     }
 
+    void testAvsWindowStopsEngine() {
+        if (!AvsPlayer::installed()) QSKIP("The optional AVS engine is not installed");
+        const QString classic = QFINDTESTDATA("../skins/default");
+        QVERIFY(!classic.isEmpty());
+        WinampWindow w;
+        w.onSkinChanged(classic);
+        QVERIFY(!w.avs->enabled());
+        w.openAvs();
+        QVERIFY(w.avs->enabled());
+        QTest::keyClick(w.avsWindow, Qt::Key_Escape);
+        QTRY_VERIFY(!w.avsWindow);
+        QVERIFY(!w.avs->enabled());
+    }
+
     void testAvsAudio() {
         if (!AvsPlayer::installed()) QSKIP("The optional AVS engine is not installed");
         QTemporaryDir more;
