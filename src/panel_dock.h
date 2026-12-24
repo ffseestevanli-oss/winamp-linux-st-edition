@@ -20,6 +20,10 @@ QVector<int> connected(const QVector<QRect> &rects, int start);
 // How far to shift `moving` so that it sits flush against, or lines up with,
 // `fixed`. Null when nothing is within `distance`.
 QPoint snapOffset(const QVector<QRect> &moving, const QVector<QRect> &fixed, int distance);
+// `rect` with the edges being resized brought into line with the nearest edge of
+// `fixed` within `distance`. Never smaller than `minimum`.
+QRect snapEdges(const QRect &rect, Qt::Edges edges, const QVector<QRect> &fixed, int distance,
+                const QSize &minimum);
 // Where the rectangles go after rects[changed] is resized to `size`: panels on
 // its right and bottom edges stay flush, and bring along what is attached to them.
 QVector<QRect> resized(const QVector<QRect> &rects, int changed, const QSize &size);
@@ -44,6 +48,8 @@ public:
     void endDrag();
 
     void place(QWidget *panel, const QPoint &pos);
+    // The geometry to use while the user resizes a panel to `wanted` by `edges`.
+    QRect snapResize(QWidget *panel, const QRect &wanted, Qt::Edges edges);
     // Flush against everything attached to the main window, on the first side with
     // room: below, right, left, above. Failing that, below and less tall, moving
     // the group up when even that does not fit.
@@ -76,6 +82,7 @@ private:
         QElapsedTimer shown;
         QVector<QPoint> requested;  // moves asked for whose reports may still arrive
         QElapsedTimer lastRequest;
+        QElapsedTimer ownResize;    // last resize made through snapResize
     };
 
     int indexOf(const QObject *widget) const;
@@ -93,11 +100,16 @@ private:
     void startGroup(int leader, const QVector<int> &members);
     // Finishes a move by the window manager, once the pointer is ours again.
     void endOutsideMove();
+    void endOutsideResize();
+    QRect snappedSize(int index, const QRect &wanted, Qt::Edges edges) const;
     void dropGroup();
 
     QVector<Panel> panels;  // the main window is first
     int leader = -1;        // panel being moved, by us or by the window manager
     bool outsideMove = false;
+    int resizing = -1;      // panel the window manager is resizing
+    int resizeReports = 0;
+    QRect resizeStart;
     int carrier = -1;       // panel the window manager moved last, for a moment after
     QElapsedTimer carried;
     QVector<int> group;

@@ -26,6 +26,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - Frosted glass: skins can show the desktop blurred behind the window where the desktop offers it (KDE Plasma, GNOME 51, Hyprland, niri and COSMIC). **Options → Frosted glass** turns it off.
 - Super+drag moves every attached panel together, whichever one you grab. Drag a panel by its titlebar to take it out.
 - The library opens attached to the other panels and is raised with them, without a taskbar entry of its own.
+- Resizing the library or playlist snaps its edges into line with the other panels.
 - The library and video windows snap like the equalizer and playlist, and every panel snaps to every other one, not only to the main window. The arrangement and the library's size are kept for the next start, and the library reopens if it was open.
 - Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
 - Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.

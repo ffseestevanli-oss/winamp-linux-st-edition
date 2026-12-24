@@ -91,6 +91,30 @@ private slots:
         QCOMPARE(snapOffset({QRect(8, 125, 260, 90)}, fixed, 25), QPoint(7, -9));
     }
 
+    void resizedEdgesLineUp() {
+        const QVector<QRect> fixed{QRect(0, 0, 275, 232)};
+        const QSize least(200, 100);
+        const Qt::Edges corner = Qt::RightEdge | Qt::BottomEdge;
+        QCOMPARE(snapEdges(QRect(275, 0, 620, 215), corner, fixed, 25, least), QRect(275, 0, 620, 232));
+        QCOMPARE(snapEdges(QRect(275, 0, 620, 250), corner, fixed, 25, least), QRect(275, 0, 620, 232));
+        QCOMPARE(snapEdges(QRect(275, 0, 620, 258), corner, fixed, 25, least), QRect(275, 0, 620, 258));
+        QCOMPARE(snapEdges(QRect(275, 0, 620, 215), Qt::RightEdge, fixed, 25, least), QRect(275, 0, 620, 215));
+        QCOMPARE(snapEdges(QRect(285, 12, 610, 300), Qt::LeftEdge | Qt::TopEdge, fixed, 25, least),
+                 QRect(275, 0, 620, 312));
+        QCOMPARE(snapEdges(QRect(275, 0, 620, 245), corner, fixed, 25, QSize(200, 240)), QRect(275, 0, 620, 245));
+    }
+
+    void resizingIgnoresPanelsItPushes() {
+        Player p;
+        p.show();
+        // The equalizer rests on the playlist's left, the library below it: pulling
+        // the bottom down takes the library along but still sees the equalizer.
+        const QRect wanted(p.playlist.pos(), QSize(275, 240));
+        QCOMPARE(p.dock->snapResize(&p.playlist, wanted, Qt::BottomEdge).height(), 232);
+        const QRect wide(p.library.pos(), QSize(540, 100));
+        QCOMPARE(p.dock->snapResize(&p.library, wide, Qt::RightEdge).width(), 550);
+    }
+
     void shadingPullsUpWhatIsBelow() {
         const QVector<QRect> before{QRect(0, 0, 275, 116), QRect(0, 116, 275, 116), QRect(0, 232, 275, 200)};
         const auto after = resized(before, 0, QSize(275, 14));
