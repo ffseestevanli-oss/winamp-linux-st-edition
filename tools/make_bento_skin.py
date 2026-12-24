@@ -15,19 +15,19 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 SKIN = ROOT / "skins" / "Steventechno-Bento"
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else SKIN / "images"
-FONT = SKIN / "fonts" / "Oxanium-Bold.ttf"
+FONT = SKIN / "fonts" / "SteventechnoDisplay-Bold.ttf"
 S = 4  # drawn larger, then scaled down for smooth edges
 
-PINK = (255, 62, 165)
-MAGENTA = (200, 40, 220)
-VIOLET = (124, 77, 255)
-CYAN = (45, 226, 255)
-FACE = (43, 24, 70)
-FACE_HOVER = (64, 34, 102)
-FACE_DOWN = (28, 14, 48)
-EDGE = (92, 58, 140)
-TEXT = (232, 222, 250)
-DIM = (160, 140, 196)
+PINK = (255, 77, 148)
+MAGENTA = (255, 79, 216)
+RED = (255, 59, 92)
+CYAN = (47, 202, 246)
+PLUM = (63, 14, 54)
+NIGHT = (12, 12, 22)
+TEXT = (255, 255, 255)
+DIM = (226, 196, 224)
+RAINBOW = [(255, 73, 83), (255, 150, 34), (255, 208, 65), (99, 249, 127), (59, 246, 157),
+           (48, 205, 238), (87, 151, 255), (132, 100, 255), (204, 85, 233), MAGENTA]
 
 
 def mix(a, b, t):
@@ -57,22 +57,85 @@ def save(img, name):
     img.resize(size, Image.LANCZOS).save(OUT / f"{name}.png")
 
 
-def plate(w, h, state, radius):
-    """Button body for one of: normal, hover, down, active."""
-    img = canvas(w, h)
-    top, bottom, edge = {
-        "normal": (mix(FACE, (255, 255, 255), .07), FACE, EDGE),
-        "hover": (mix(FACE_HOVER, (255, 255, 255), .10), FACE_HOVER, PINK),
-        "down": (FACE_DOWN, FACE_DOWN, CYAN),
-        "active": (mix(MAGENTA, FACE, .45), mix(VIOLET, FACE, .55), PINK),
-    }[state]
-    mask = Image.new("L", img.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius * S, fill=255)
-    img.paste(gradient(w * S, h * S, [top, bottom], True), (0, 0), mask)
-    ImageDraw.Draw(img).rounded_rectangle((S // 2, S // 2, w * S - 1 - S // 2, h * S - 1 - S // 2),
-                                          radius * S, outline=edge + (255,), width=S)
+def glow(w, h, color, strength):
+    """Light that rises from the bottom edge, as on Windows 7 taskbar buttons."""
+    n = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(n).ellipse((-w * .1, h * .62, w * 1.1, h * 1.7), fill=round(255 * strength))
+    n = n.filter(ImageFilter.GaussianBlur(h * .16)).resize((w * S, h * S), Image.BICUBIC)
+    lit = Image.new("RGBA", n.size, color + (0,))
+    lit.putalpha(n)
+    return lit
+
+
+def glass(w, h, top, bottom, light, strength):
+    """Aero glass: a bright upper half, a hard edge in the middle, light below."""
+    white = (255, 255, 255)
+    half = h * S // 2
+    img = Image.new("RGBA", (w * S, h * S))
+    img.paste(gradient(w * S, half, [mix(top, white, .34), mix(top, white, .13)], True), (0, 0))
+    img.paste(gradient(w * S, h * S - half, [bottom, mix(bottom, top, .55)], True), (0, half))
+    img.alpha_composite(glow(w, h, light, strength))
     return img
 
+
+def plate(w, h, state, radius, tint=MAGENTA):
+    """Button body for one of: normal, hover, down, active."""
+    top, bottom, edge, strength = {
+        "normal": (mix(PLUM, tint, .22), mix(NIGHT, PLUM, .75), mix(PLUM, tint, .62), .38),
+        "hover": (mix(PLUM, tint, .48), mix(PLUM, tint, .16), mix(tint, (255, 255, 255), .25), .95),
+        "down": (mix(NIGHT, PLUM, .6), NIGHT, tint, .75),
+        "active": (mix(PLUM, tint, .85), mix(PLUM, tint, .55), mix(tint, (255, 255, 255), .45), .9),
+    }[state]
+    img = canvas(w, h)
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius * S, fill=255)
+    img.paste(glass(w, h, top, bottom, tint, strength), (0, 0), mask)
+    rim = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(rim)
+    if state != "down":  # the thin inner highlight of a glass button
+        d.rounded_rectangle((S, S, w * S - 1 - S, h * S - 1 - S), (radius - 1) * S,
+                            outline=(255, 255, 255, 64), width=S)
+    d.rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius * S, outline=edge + (255,), width=S)
+    img.alpha_composite(rim)
+    return img
+
+
+def caption_button(name, w, h, left_cut=0, right_cut=0):
+    """Minimize, maximize and close hang from the title bar in one strip."""
+    for state in ("normal", "hover", "down"):
+        img = canvas(w, h)
+        shape = [(0, 0), (w, 0), (w, h - right_cut), (w - right_cut, h), (left_cut, h), (0, h - left_cut)]
+        points = [(x * S, y * S) for x, y in shape]
+        mask = Image.new("L", img.size, 0)
+        ImageDraw.Draw(mask).polygon(points, fill=255)
+        light = RED if name == "close" else MAGENTA
+        if name == "close":
+            top, bottom = {"normal": (RED, mix(RED, NIGHT, .12)), "hover": ((255, 110, 130), RED),
+                           "down": (mix(RED, NIGHT, .45), mix(RED, NIGHT, .55))}[state]
+            light = (255, 170, 150)
+        else:
+            top, bottom = {"normal": (mix(PLUM, NIGHT, .15), mix(PLUM, NIGHT, .6)),
+                           "hover": (mix(PLUM, MAGENTA, .5), mix(PLUM, MAGENTA, .2)),
+                           "down": (mix(PLUM, NIGHT, .7), NIGHT)}[state]
+        img.paste(glass(w, h, top, bottom, light, {"normal": .25, "hover": .9, "down": .5}[state]), (0, 0), mask)
+        d = ImageDraw.Draw(img)
+        edge = mix(RED, (255, 255, 255), .35) if name == "close" else mix(PLUM, MAGENTA, .5)
+        d.line([((min(max(x, .5), w - .5)) * S, (min(max(y, .5), h - .5)) * S) for x, y in shape[1:] + shape[:1]],
+               fill=edge + (255,), width=S)
+        glyph(d, name, w / 2, h / 2, (255, 255, 255, 255))
+        save(img, f"{name}-{state}")
+
+
+def corners():
+    """The border line along the cut top corners of the window."""
+    n = 12
+    for name in ("left", "right"):
+        img = canvas(n, n)
+        d = ImageDraw.Draw(img)
+        d.line([(0, n * S), (n * S, 0)], fill=(RED if name == "left" else MAGENTA) + (255,), width=round(2.4 * S))
+        if name == "right":
+            img = img.transpose(Image.FLIP_LEFT_RIGHT)
+        save(img, f"corner-{name}")
 
 def poly(d, cx, cy, points, color):
     d.polygon([((cx + x) * S, (cy + y) * S) for x, y in points], fill=color)
@@ -128,19 +191,19 @@ def glyph(d, name, cx, cy, c):
         poly(d, cx, cy, [(2, -7), (-5, 1), (-1, 1), (-2, 7), (5, -1), (1, -1)], c)
 
 
-def icon_button(name, w, h, icons=None, radius=5, toggle=False, colors=None):
-    states = {"normal": TEXT, "hover": (255, 255, 255), "down": CYAN}
+def icon_button(name, w, h, icons=None, radius=4, toggle=False, tint=MAGENTA):
+    states = {"normal": TEXT, "hover": TEXT, "down": mix(tint, TEXT, .4)}
     if toggle:
         states["active"] = (255, 255, 255)
     for state, color in states.items():
-        img = plate(w, h, state, radius)
+        img = plate(w, h, state, radius, tint)
         glyph(ImageDraw.Draw(img), icons or name, w / 2, h / 2, color + (255,))
         save(img, f"{name}-{state}")
 
 
-def text_button(name, label, w, h, size=11, toggle=False, radius=4):
+def text_button(name, label, w, h, size=10, toggle=False, radius=4):
     font = ImageFont.truetype(str(FONT), size * S)
-    states = {"normal": DIM, "hover": (255, 255, 255), "down": CYAN}
+    states = {"normal": DIM, "hover": TEXT, "down": MAGENTA}
     if toggle:
         states["active"] = (255, 255, 255)
     for state, color in states.items():
@@ -150,25 +213,26 @@ def text_button(name, label, w, h, size=11, toggle=False, radius=4):
 
 
 def tab(name, label, w, h):
-    font = ImageFont.truetype(str(FONT), 12 * S)
+    font = ImageFont.truetype(str(FONT), 11 * S)
     for state in ("normal", "hover", "down", "active"):
         img = canvas(w, h)
         d = ImageDraw.Draw(img)
         lit = state in ("active", "down")
         if lit or state == "hover":
             mask = Image.new("L", img.size, 0)
-            ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * S - 1, (h + 8) * S), 6 * S, fill=255)
-            body = [(58, 28, 92), (24, 12, 42)] if lit else [(38, 20, 62), (24, 12, 42)]
-            img.paste(gradient(w * S, h * S, body, True), (0, 0), mask)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * S - 1, (h + 8) * S), 5 * S, fill=255)
+            top, bottom = (mix(PLUM, MAGENTA, .4), PLUM) if lit else (PLUM, mix(PLUM, NIGHT, .5))
+            img.paste(glass(w, h, top, bottom, MAGENTA, .7 if lit else .3), (0, 0), mask)
+            d.rounded_rectangle((0, 0, w * S - 1, (h + 8) * S), 5 * S, outline=PINK + (255 if lit else 120,), width=S)
         if lit:
-            img.paste(gradient((w - 12) * S, 2 * S, [PINK, VIOLET, CYAN]), (6 * S, 0))
+            img.paste(gradient((w - 10) * S, 2 * S, RAINBOW), (5 * S, 0))
         color = (255, 255, 255) if lit or state == "hover" else DIM
         d.text((w * S / 2, h * S / 2 + S / 2), label, font=font, fill=color + (255,), anchor="mm")
         save(img, f"tab-{name}-{state}")
 
 
 def thumb(name, w, h):
-    for state, ring in (("normal", PINK), ("hover", (255, 150, 210)), ("down", CYAN)):
+    for state, ring in (("normal", MAGENTA), ("hover", (255, 170, 236)), ("down", CYAN)):
         img = canvas(w, h)
         d = ImageDraw.Draw(img)
         d.rounded_rectangle((S, S, (w - 1) * S, (h - 1) * S), min(w, h) * S / 2, fill=(250, 244, 255, 255),
@@ -177,18 +241,21 @@ def thumb(name, w, h):
 
 
 def tracks():
-    gradient(512, 4, [VIOLET, MAGENTA, PINK]).save(OUT / "seek-fill.png")
-    gradient(128, 4, [VIOLET, CYAN]).save(OUT / "volume-fill.png")
-    gradient(6, 160, [PINK, MAGENTA, VIOLET, CYAN], True).save(OUT / "eq-fill.png")
+    gradient(512, 4, RAINBOW).save(OUT / "seek-fill.png")
+    gradient(128, 4, RAINBOW[4:]).save(OUT / "volume-fill.png")
+    # The preamp is magenta; the ten bands run through the rainbow.
+    for band in range(11):
+        color = ramp(RAINBOW, (band - 1) / 9) if band else MAGENTA
+        gradient(6, 160, [mix(color, TEXT, .35), color, mix(color, NIGHT, .35)], True).save(OUT / f"eq-fill-{band}.png")
 
 
 def no_cover():
     """A neon sun over a grid, shown when a song has no picture."""
     n = 120
     img = gradient(n * S, n * S, [(16, 8, 34), (52, 18, 84), (120, 30, 120)], True)
-    glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((24 * S, 18 * S, 96 * S, 90 * S), fill=PINK + (150,))
-    small = glow.resize((n, n)).filter(ImageFilter.GaussianBlur(9)).resize(img.size)
+    halo = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(halo).ellipse((24 * S, 18 * S, 96 * S, 90 * S), fill=PINK + (150,))
+    small = halo.resize((n, n)).filter(ImageFilter.GaussianBlur(9)).resize(img.size)
     img.alpha_composite(small)
     sun = gradient(64 * S, 64 * S, [(255, 214, 120), PINK, MAGENTA], True)
     mask = Image.new("L", sun.size, 0)
@@ -202,35 +269,40 @@ def no_cover():
     d.rectangle((0, horizon * S, n * S, n * S), fill=(14, 7, 30, 255))
     for i in range(7):
         y = horizon + 36 * (i / 6) ** 1.8
-        d.line((0, y * S, n * S, y * S), fill=mix(VIOLET, CYAN, i / 6) + (255,), width=S)
+        d.line((0, y * S, n * S, y * S), fill=mix((132, 100, 255), CYAN, i / 6) + (255,), width=S)
     for i in range(-9, 10):
-        d.line(((60 + i * 7) * S, horizon * S, (60 + i * 26) * S, n * S), fill=VIOLET + (255,), width=S)
+        d.line(((60 + i * 7) * S, horizon * S, (60 + i * 26) * S, n * S), fill=(132, 100, 255) + (255,), width=S)
     save(img, "no-cover")
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name in ("prev", "pause", "stop", "next"):
-        icon_button(name, 38, 30)
-    icon_button("play", 46, 30)
-    icon_button("eject", 34, 26)
-    icon_button("shuffle", 38, 26, toggle=True)
+    # The row of player buttons glows in rainbow order.
+    icon_button("prev", 38, 30, tint=RAINBOW[0])
+    icon_button("play", 46, 30, tint=RAINBOW[1])
+    icon_button("pause", 38, 30, tint=RAINBOW[2])
+    icon_button("stop", 38, 30, tint=RAINBOW[4])
+    icon_button("next", 38, 30, tint=RAINBOW[5])
+    icon_button("eject", 34, 26, tint=RAINBOW[6])
+    icon_button("shuffle", 38, 26, toggle=True, tint=RAINBOW[8])
     icon_button("repeat", 38, 26, toggle=True)
-    one = plate(38, 26, "active", 5)
+    one = plate(38, 26, "active", 4)
     glyph(ImageDraw.Draw(one), "repeat1", 19, 13, (255, 255, 255, 255))
     save(one, "repeat-one")
     icon_button("mute", 26, 22, icons="speaker")
-    for name in ("minimize", "maximize", "close"):
-        icon_button(name, 24, 18, radius=4)
+    caption_button("minimize", 29, 20, left_cut=6)
+    caption_button("maximize", 29, 20)
+    caption_button("close", 46, 20, right_cut=6)
+    corners()
     icon_button("menu", 24, 18, radius=4)
-    tab("library", "LIBRARY", 88, 26)
-    tab("visualizer", "VISUALIZER", 104, 26)
-    tab("equalizer", "EQUALIZER", 100, 26)
+    tab("library", "LIBRARY", 96, 26)
+    tab("visualizer", "VISUALIZER", 118, 26)
+    tab("equalizer", "EQUALIZER", 114, 26)
     for name in ("add", "rem", "sel", "misc", "list"):
-        text_button("pl-" + name, name.upper(), 44, 20, 10)
+        text_button("pl-" + name, name.upper(), 44, 20, 9)
     text_button("eq-on", "ON", 48, 22, toggle=True)
     text_button("eq-auto", "AUTO", 54, 22, toggle=True)
-    text_button("eq-presets", "PRESETS", 78, 22)
+    text_button("eq-presets", "PRESETS", 82, 22)
     text_button("eq-reset", "RESET", 64, 22)
     text_button("milkdrop", "OPEN MILKDROP", 124, 22)
     thumb("seek-thumb", 14, 14)

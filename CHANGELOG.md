@@ -18,7 +18,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - On the Artists tab, the chosen artist's album covers appear above the songs. Click a cover to see only that album, and the artist to see everything again.
 - File dialogs reopen in the last folder used, starting from Music. Media and playlists are remembered separately.
 - Alt+L shows and hides the media library, as the menu already said.
-- Steventechno Bento, a resizable single-window skin with library, playlist, equalizer, visualizer and cover art.
+- Steventechno Bento, a resizable single-window skin in the "DD Party" style: rainbow edges, magenta accents and glass buttons, with library, playlist, equalizer, visualizer and cover art.
 - Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
 - Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.
 
