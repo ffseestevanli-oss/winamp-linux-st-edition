@@ -2,8 +2,8 @@
 
 #include <cstdint>
 
-// The player is 64-bit and the AVS engine is 32-bit, so the engine runs as a
-// separate process. Both run on the same x86 machine and use fixed-width fields.
+// Presets are programs and some crash the engine, so it runs as a separate
+// process. Both are built for the same CPU and use fixed-width fields.
 //
 // The player writes a Request, followed by pathBytes of preset path when it
 // wants another preset. The helper answers each one with a Reply, followed by

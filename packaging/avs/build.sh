@@ -1,40 +1,50 @@
 #!/usr/bin/env bash
 # Build the AVS engine and collect its presets next to a Winamp build.
 #
-# Usage: packaging/avs/build.sh [build folder]
-# Needs a compiler for 32-bit x86, CMake, Ninja, git, and the static 32-bit
-# libuuid. On Ubuntu: g++-multilib uuid-dev:i386.
+# Usage: packaging/avs/build.sh [build folder] [more options for CMake]
+# Builds for the machine it runs on: x86_64 and arm64 are tested. Needs a C++
+# compiler, CMake, Ninja, git, Python 3, and NASM on x86_64. To cross-compile,
+# set CC and CXX and pass -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out=$(realpath "${1:-build}")
+shift $(( $# > 0 ))
 src="$out/_deps/vis_avs"
-rev=1cee1f3d4f783b830538c3e4d2082a2c59521dee
-if [[ ! -d "$src/.git" ]]; then
-    git clone https://github.com/grandchild/vis_avs.git "$src"
-fi
-git -C "$src" checkout --quiet --force --detach "$rev"
-# Fixes for crashes, and a baseline of SSE4.1 (any PC since about 2011) where
-# upstream tunes for the machine that compiles it.
+simde="$out/_deps/simde"
+fetch() { # folder, repository, revision
+    if [[ ! -d "$1/.git" ]]; then
+        git clone --filter=blob:none --no-checkout "$2" "$1"
+    fi
+    git -C "$1" checkout --quiet --force --detach "$3"
+}
+fetch "$src" https://github.com/grandchild/vis_avs.git 1cee1f3d4f783b830538c3e4d2082a2c59521dee
+# Version 0.8.2. Its headers turn the engine's SSE intrinsics into NEON on ARM.
+fetch "$simde" https://github.com/simd-everywhere/simde.git 71fd833d9666141edcd1d3c109a80e228303d8d7
+# Makes the engine build for any 64-bit CPU and draw the same on each, and fixes
+# crashes. On x86 the baseline is SSE4.1 (any PC since about 2011), where upstream
+# tunes for the machine that compiles it.
+git -C "$src" clean --quiet --force -d avs
 git -C "$src" apply "$root/packaging/avs/vis_avs.patch"
-toolchain="$src/CMake-Linux32cross-toolchain.txt"
-if [[ -f /usr/lib/i386-linux-gnu/pkgconfig/uuid.pc ]]; then
-    sed 's@/usr/lib32@/usr/lib/i386-linux-gnu@' "$toolchain" > "$src/ubuntu.cmake"
-    toolchain="$src/ubuntu.cmake"
+cmake -S "$src" -B "$src/build" -G Ninja -DSIMDE_DIR="$simde" \
+      -DNO_PIPEWIRE=ON -DNO_FFMPEG=ON -DCMAKE_BUILD_TYPE=Release "$@"
+targets=(avs_eel avs_common)
+# The script engine's machine code templates for x86_64 are a separate library.
+if [[ -d "$src/build/CMakeFiles/avs_eel_asm.dir" ]]; then
+    targets+=(avs_eel_asm)
 fi
-cmake -S "$src" -B "$src/build32" -G Ninja --toolchain "$toolchain" \
-      -DNO_PIPEWIRE=ON -DNO_FFMPEG=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build "$src/build32" --target avs_eel avs_common -j "${JOBS:-$(nproc)}"
+cmake --build "$src/build" --target "${targets[@]}" -j "${JOBS:-$(nproc)}"
 
 dest="$out/avs"
 rm -rf "$dest"
 mkdir -p "$dest/presets"
-# One static program, so it also runs where no 32-bit libraries are installed.
-mapfile -t objects < <(find "$src/build32/CMakeFiles/avs_eel.dir" "$src/build32/CMakeFiles/avs_common.dir" -name '*.o')
-g++ -m32 -march=core2 -msse4.1 -mtune=generic -O2 -std=c++17 -static -I"$src/avs/vis_avs" "$root/src/avs_helper.cpp" \
-    "${objects[@]}" -luuid -lpthread -o "$dest/winamp-avs"
-strip "$dest/winamp-avs"
+# One static program, so it runs whatever libraries are installed.
+mapfile -t objects < <(find "$src/build/CMakeFiles" -path '*/avs_*.dir/*' -name '*.o')
+"${CXX:-g++}" -O2 -std=c++17 -fsigned-char -static -s -Wl,-z,noexecstack -I"$src/avs/vis_avs" \
+    "$root/src/avs_helper.cpp" "${objects[@]}" -lpthread -o "$dest/winamp-avs"
 # The presets come with the AVS source and share its license.
 cp "$src/LICENSE.TXT" "$dest/"
+printf '\n\nSIMDe (https://github.com/simd-everywhere/simde)\n\n' >> "$dest/LICENSE.TXT"
+cat "$simde/COPYING" >> "$dest/LICENSE.TXT"
 cp "$src/avs/vis_avs/presets/"*.avs "$dest/presets/"
 # Draws only with the FyrewurX plug-in, which was never open source.
 rm "$dest/presets/justin - fireworks kaliadascope mk 2.avs"

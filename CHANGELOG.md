@@ -44,10 +44,12 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
 - The AppImage bundles Qt 6.9 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
 - The AppImage uses the desktop's own file dialog through the desktop portal.
+- AVS is a 64-bit program and also runs on ARM processors. Presets draw the same on both. Many run faster than before.
 
 ### Fixed
 
 - The Z, X, C, V and B keys (previous, play, pause, stop, next) work while a song list has the focus, as it always does in the Steventechno skins. The list used to search for the letter instead.
+- AVS: Blur no longer leaves a faint diagonal seam, Interferences reacts to the beat, presets always start the same way, and several memory errors that could crash the engine are gone.
 - The media library wears older classic skins. Those have no library frame of their own (`gen.bmp`), so it is built from their playlist's frame and colors. Before, the library kept the default skin's look.
 - Skin files are found whatever their upper and lower case, such as `Pledit.txt` or `Main.bmp`.
 - A classic skin's playlist colors are no longer lost when the player restarts.
