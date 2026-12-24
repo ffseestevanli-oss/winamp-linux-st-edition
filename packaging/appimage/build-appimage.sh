@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Winamp-<version>-x86_64.AppImage. Build on an old glibc (the release
+# Build the Winamp AppImage. Build on an old glibc (the release
 # workflow uses Ubuntu 22.04) so the result runs on newer distributions.
 # Qt 6.8+, its FFmpeg media backend, TagLib, and projectM are bundled.
 # QMAKE selects the Qt to bundle, for example ~/Qt/6.9.3/gcc_64/bin/qmake6.
@@ -22,7 +22,8 @@ if [[ -z "$VERSION" ]]; then
     exit 1
 fi
 
-OUTPUT="${OUTPUT:-"$BUILD_DIR/Winamp-${VERSION}-x86_64.AppImage"}"
+EDITION_BUILD="$(sed -n 's/^inline constexpr const char \*kEditionBuild = "\([^"]*\)".*/\1/p' "$ROOT/src/constants.h")"
+OUTPUT="${OUTPUT:-"$BUILD_DIR/Winamp-Steventechno-Edition-build${EDITION_BUILD}-x86_64.AppImage"}"
 
 echo "Building Winamp ${VERSION} AppImage"
 echo "  source: $ROOT"
@@ -202,6 +203,23 @@ if missing:
     sys.exit(1)
 print("AppDir contains Qt platforms, FFmpeg multimedia, TagLib, projectM, and OpenSSL")
 PY
+
+# One bundled library built for a newer glibc is enough to break playback on
+# older systems, and the build machine itself never notices.
+MAX_GLIBC="${MAX_GLIBC:-2.39}"
+too_new=""
+while IFS= read -r -d '' lib; do
+    need="$({ objdump -T "$lib" 2>/dev/null || true; } | { grep -o 'GLIBC_2\.[0-9]*' || true; } | sort -Vu | tail -n1)"
+    need="${need#GLIBC_}"
+    if [[ -n "$need" && "$(printf '%s\n' "$need" "$MAX_GLIBC" | sort -V | tail -n1)" != "$MAX_GLIBC" ]]; then
+        too_new+="  ${lib#"$APPDIR"/} needs glibc $need"$'\n'
+    fi
+done < <(find "$APPDIR/usr" -type f \( -name '*.so*' -o -path '*/bin/*' \) -print0)
+if [[ -n "$too_new" ]]; then
+    printf 'These files need a glibc newer than %s:\n%s' "$MAX_GLIBC" "$too_new" >&2
+    exit 1
+fi
+echo "Everything bundled runs on glibc $MAX_GLIBC"
 
 if [[ ! -f "$APPDIR/usr/share/applications/winamp.desktop" ]]; then
     echo "Desktop file was not installed into the AppDir" >&2

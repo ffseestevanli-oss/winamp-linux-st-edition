@@ -441,7 +441,7 @@ public:
         // Credits text (from original creditsrend.c)
         credits = QStringList{
             QString("Winamp v%1\n    The Credits").arg(QString::fromUtf8(kWinampVersion)),
-            "Steventechno Edition:\n    Steventechno\n    with Claude",
+            QString("Steventechno Edition, build %1:\n    Steventechno\n    with Claude").arg(QString::fromUtf8(kEditionBuild)),
             "Linux Qt6 Port:\n    Kristopher Craig",
             "Winamp for Linux\n    Qt6 Native Port",
             "Original Development:\n Quentin Hebette, Thierry Honore,\n Lionel Peeters, Hakan Danisik,\n Eddy Richman, Jef Mauguit",
@@ -643,7 +643,8 @@ protected:
         p.setPen(QColor(100, 100, 100));
         p.setFont(QFont("Tahoma", 8));
         p.drawText(0, h - 18, w, 15, Qt::AlignCenter,
-                   QString("%1 — Qt Native Port").arg(QString::fromUtf8(kWinampAboutLine)));
+                   QString("Steventechno Edition, build %1 — based on Winamp for Linux %2")
+                       .arg(QString::fromUtf8(kEditionBuild), QString::fromUtf8(kWinampVersion)));
     }
 
     void keyPressEvent(QKeyEvent *e) override {

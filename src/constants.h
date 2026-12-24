@@ -23,8 +23,9 @@
 // Product version — keep aligned with the release being cut (v1.5.2).
 // CMake project(VERSION) and WINAMP_VERSION_FULL must match this label.
 inline constexpr const char *kWinampVersion = "1.5.2";
+// Goes up by one with every AppImage that is handed out.
+inline constexpr const char *kEditionBuild = "3";
 inline constexpr const char *kWinampWindowTitle = "Winamp - Linux (Steventechno Edition)";
-inline constexpr const char *kWinampAboutLine = "Winamp - Linux (Steventechno Edition), based on Winamp for Linux 1.5.2";
 
 // Shared Winamp-style QMenu stylesheet (used by all context menus)
 inline constexpr const char *kWinampMenuStyle =

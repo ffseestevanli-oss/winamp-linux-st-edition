@@ -330,7 +330,7 @@ int main(int argc, char *argv[]) {
             return 0;
         }
         if (a == "--version") {
-            std::fprintf(stdout, "Winamp %s\n", kWinampVersion);
+            std::fprintf(stdout, "Winamp %s (Steventechno Edition, build %s)\n", kWinampVersion, kEditionBuild);
             return 0;
         }
         if (a == "--tui" || a == "--cli") { tuiMode = true; break; }

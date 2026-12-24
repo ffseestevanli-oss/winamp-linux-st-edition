@@ -286,6 +286,7 @@ jobs:
       - name: Build AppImage
         env:
           APPIMAGE_SMOKE: "1"
+          MAX_GLIBC: "2.35"
           QMAKE: /opt/qt/6.9.3/gcc_64/bin/qmake6
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
