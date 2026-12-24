@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the artwork of the Steventechno Glossy Retro and Steventechno Party skins.
+"""Draw the artwork of the Steventechno Glossy Retro and Steventechno Party skins, and of Steventechno Sober.
 
 Usage: tools/make_bento_skin.py
 Needs Pillow. Everything is original; nothing is copied from Winamp's Bento.
@@ -24,6 +24,9 @@ PLUM = (63, 14, 54)
 NIGHT = (12, 12, 22)
 TEXT = (255, 255, 255)
 DIM = (226, 196, 224)
+# Sober is drawn in greys and pure red. The player swaps the red for the color
+# that was chosen, see SkinAccent in src/skin_color.h.
+KEY = (255, 0, 0)
 RAINBOW = [(255, 73, 83), (255, 150, 34), (255, 208, 65), (99, 249, 127), (59, 246, 157),
            (48, 205, 238), (87, 151, 255), (132, 100, 255), (204, 85, 233), MAGENTA]
 
@@ -98,7 +101,7 @@ def plate(w, h, state, radius, tint=MAGENTA):
     return img
 
 
-def flat_caption_button(name, w, h, left_cut=0, right_cut=0):
+def flat_caption_button(name, w, h, left_cut=0, right_cut=0, sober=False):
     """Minimize, maximize and close as one flat strip (Party)."""
     for state in ("normal", "hover", "down"):
         shape = [(0, 0), (w, 0), (w, h - right_cut), (w - right_cut, h), (left_cut, h), (0, h - left_cut)]
@@ -108,16 +111,20 @@ def flat_caption_button(name, w, h, left_cut=0, right_cut=0):
             ImageDraw.Draw(img).polygon([(x * S, y * S) for x, y in shape], fill=face + (255,))
         else:
             face = {"normal": (50, 18, 46, 215), "hover": (150, 40, 122, 235), "down": (24, 10, 26, 235)}[state]
+            edge = {"normal": (42, 36, 56), "hover": MAGENTA, "down": MAGENTA}[state]
+            if sober:
+                face = {"normal": (44, 44, 44, 215), "hover": (92, 92, 92, 235), "down": (24, 24, 24, 235)}[state]
+                edge = {"normal": (30, 30, 30), "hover": KEY, "down": KEY}[state]
             img = canvas(w, h)
             d = ImageDraw.Draw(img)
             points = [(x * S, y * S) for x, y in shape]
             d.polygon(points, fill=face)
             d.line([(min(max(x, .5), w - .5) * S, min(max(y, .5), h - .5) * S) for x, y in shape + shape[:1]],
-                   fill=(42, 36, 56, 255) if state == "normal" else MAGENTA + (255,), width=S)
+                   fill=edge + (255,), width=S)
         d = ImageDraw.Draw(img)
         cx, cy = w / 2, h / 2
         white = (255, 255, 255, 255)
-        soft = (208, 200, 222, 255) if state == "normal" else white
+        soft = ((214, 214, 214, 255) if sober else (208, 200, 222, 255)) if state == "normal" else white
         if name == "close":
             line(d, cx, cy, [(-4.5, -4.5), (4.5, 4.5)], white, 2)
             line(d, cx, cy, [(-4.5, 4.5), (4.5, -4.5)], white, 2)
@@ -429,9 +436,133 @@ def draw_party():
     no_cover()
 
 
+def grey(v):
+    return (v, v, v)
+
+
+def sober_corners():
+    n = 12
+    for name in ("left", "right"):
+        img = canvas(n, n)
+        ImageDraw.Draw(img).line([(0, n * S), (n * S, 0)], fill=KEY + (255,), width=round(2.4 * S))
+        if name == "right":
+            img = img.transpose(Image.FLIP_LEFT_RIGHT)
+        save(img, f"corner-{name}")
+
+
+def sober_thumb(name, w, h):
+    for state, ring in (("normal", KEY), ("hover", mix(KEY, grey(255), .5)), ("down", grey(255))):
+        img = canvas(w, h)
+        ImageDraw.Draw(img).rounded_rectangle((S, S, (w - 1) * S, (h - 1) * S), min(w, h) * S / 2,
+                                              fill=grey(248) + (255,), outline=ring + (255,), width=2 * S)
+        save(img, f"{name}-{state}")
+
+
+def sober_icon(name, size, fill, ink, icons=None, scale=1.0, state="normal"):
+    img = flat(size, size, fill, size / 2)
+    side = round(size * S / scale)
+    mark = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    glyph(ImageDraw.Draw(mark), icons or name, side / S / 2, side / S / 2, ink + (255,))
+    img.alpha_composite(mark.resize(img.size, Image.LANCZOS))
+    save(img, f"{name}-{state}")
+
+
+def sober_text(name, label, w, h, size=9, toggle=False):
+    font = ImageFont.truetype(str(FONT), size * S)
+    faces = {"normal": (grey(56), TEXT), "hover": (grey(82), TEXT), "down": (grey(38), KEY)}
+    if toggle:
+        faces["active"] = (KEY, grey(18))
+    for state, (fill, ink) in faces.items():
+        img = flat(w, h, fill + (255,), 4)
+        ImageDraw.Draw(img).text((w * S / 2, h * S / 2), label, font=font, fill=ink + (255,), anchor="mm")
+        save(img, f"{name}-{state}")
+
+
+def sober_tab(name, label, w, h):
+    font = ImageFont.truetype(str(FONT), 11 * S)
+    for state in ("normal", "hover", "down", "active"):
+        lit = state in ("active", "down")
+        img = flat(w, h, (255, 255, 255, 26 if lit else 14 if state == "hover" else 0), 0)
+        d = ImageDraw.Draw(img)
+        if lit:
+            d.rectangle((0, (h - 2) * S, w * S, h * S), fill=KEY + (255,))
+        d.text((w * S / 2, h * S / 2), label, font=font, fill=(TEXT if state != "normal" else grey(178)) + (255,), anchor="mm")
+        save(img, f"tab-{name}-{state}")
+
+
+def sober_no_cover():
+    """The sun of no_cover() in greys, with an accent-colored sun."""
+    n = 152
+    img = gradient(n * S, n * S, [grey(34), grey(58), grey(78)], True)
+    r = 41
+    sun = gradient(2 * r * S, 2 * r * S, [mix(KEY, grey(255), .45), KEY, mix(KEY, grey(30), .3)], True)
+    mask = Image.new("L", sun.size, 0)
+    d = ImageDraw.Draw(mask)
+    d.ellipse((0, 0, 2 * r * S - 1, 2 * r * S - 1), fill=255)
+    for i, y in enumerate((44, 53, 62, 71)):
+        d.rectangle((0, y * S, 2 * r * S, (y + 1.8 + i * .8) * S), fill=0)
+    img.paste(sun, ((n // 2 - r) * S, 28 * S), mask)
+    d = ImageDraw.Draw(img)
+    horizon = 106
+    d.rectangle((0, horizon * S, n * S, n * S), fill=grey(26) + (255,))
+    for i in range(7):
+        y = horizon + 46 * (i / 6) ** 1.8
+        d.line((0, y * S, n * S, y * S), fill=grey(120) + (255,), width=S)
+    for i in range(-9, 10):
+        d.line(((76 + i * 9) * S, horizon * S, (76 + i * 33) * S, n * S), fill=grey(96) + (255,), width=S)
+    save(img, "no-cover")
+
+
+def draw_sober():
+    white, ink = grey(255), grey(18)
+    for name in ("prev", "pause", "stop", "next", "eject"):
+        sober_icon(name, 36, (62, 62, 62, 255), KEY)
+        sober_icon(name, 36, KEY + (255,), ink, state="hover")
+        sober_icon(name, 36, mix(KEY, ink, .3) + (255,), ink, state="down")
+    for state, fill in (("normal", KEY), ("hover", mix(KEY, white, .35)), ("down", mix(KEY, ink, .3))):
+        sober_icon("play", 46, fill + (255,), ink, scale=1.45, state=state)
+    for name in ("shuffle", "repeat"):
+        for state, fill, mark in (("normal", (255, 255, 255, 34), grey(225)), ("hover", (255, 255, 255, 80), white),
+                                  ("down", mix(KEY, ink, .3) + (255,), ink), ("active", KEY + (255,), ink)):
+            sober_icon(name, 36, fill, mark, state=state)
+    one = flat(36, 36, KEY + (255,), 18)
+    glyph(ImageDraw.Draw(one), "repeat1", 18, 18, ink + (255,))
+    save(one, "repeat-one")
+    for state, mark in (("normal", white), ("hover", KEY), ("down", grey(170))):
+        img = canvas(26, 22)
+        glyph(ImageDraw.Draw(img), "speaker", 13, 11, mark + (255,))
+        save(img, f"mute-{state}")
+        img = canvas(24, 18)
+        glyph(ImageDraw.Draw(img), "menu", 12, 9, (KEY if state == "normal" else white) + (255,))
+        save(img, f"menu-{state}")
+    flat_caption_button("minimize", 29, 20, left_cut=6, sober=True)
+    flat_caption_button("maximize", 29, 20, sober=True)
+    flat_caption_button("close", 46, 20, right_cut=6)
+    sober_corners()
+    sober_tab("library", "LIBRARY", 96, 28)
+    sober_tab("visualizer", "VISUALIZER", 118, 28)
+    sober_tab("equalizer", "EQUALIZER", 114, 28)
+    for name in ("add", "rem", "sel", "misc", "list"):
+        sober_text("pl-" + name, name.upper(), 44, 20)
+    sober_text("eq-on", "ON", 48, 22, 10, toggle=True)
+    sober_text("eq-auto", "AUTO", 54, 22, 10, toggle=True)
+    sober_text("eq-presets", "PRESETS", 82, 22, 10)
+    sober_text("eq-reset", "RESET", 64, 22, 10)
+    sober_text("milkdrop", "OPEN MILKDROP", 124, 22, 10)
+    sober_thumb("seek-thumb", 14, 14)
+    sober_thumb("volume-thumb", 12, 12)
+    sober_thumb("eq-thumb", 18, 12)
+    gradient(512, 4, [KEY, KEY]).save(OUT / "seek-fill.png")
+    gradient(128, 4, [KEY, KEY]).save(OUT / "volume-fill.png")
+    for band in range(11):
+        gradient(6, 160, [mix(KEY, white, .3), KEY, mix(KEY, ink, .45)], True).save(OUT / f"eq-fill-{band}.png")
+    sober_no_cover()
+
+
 def main():
     global OUT
-    for skin, draw in (("Steventechno-Glossy-Retro", draw_glossy), ("Steventechno-Party", draw_party)):
+    for skin, draw in (("Steventechno-Glossy-Retro", draw_glossy), ("Steventechno-Party", draw_party),
+                       ("Steventechno-Sober", draw_sober)):
         OUT = ROOT / "skins" / skin / "images"
         OUT.mkdir(parents=True, exist_ok=True)
         draw()

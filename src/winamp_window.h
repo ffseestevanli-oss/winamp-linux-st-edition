@@ -771,6 +771,7 @@ public slots:
 
         if (isModernSkinDir(loadPath) || skinPath.endsWith(".wal", Qt::CaseInsensitive)) {
             ModernSkinEngine candidate;
+            candidate.accent = SkinAccent::fromId(skinColorId);
             if (!candidate.loadSkin(loadPath)) {
                 qWarning() << "Unsupported modern skin:" << source;
                 if (isVisible())
@@ -832,6 +833,10 @@ public slots:
 
 public:
     void refreshModernLayout();
+    void setSkinColor(const QString &id);
+    void addSkinColorMenu(QMenu *skins);
+    QString panelStyle(LibraryColors &look) const;
+    static QString avsBarStyle(const LibraryColors &look, const QString &style);
     void arrangeModern();
     void releasePanels();
     void showModernTab(const QString &tab);
@@ -3349,6 +3354,8 @@ public:
         s.setValue("y", y());
         if (modernSize.isValid()) s.setValue("modernSize", modernSize);
         s.setValue("frostedGlass", frostedGlass);
+        if (skinColorId.isEmpty()) s.remove("skinColor");
+        else s.setValue("skinColor", skinColorId);
         const auto &layout = modernSkin.layout;
         const QString tab = layout.activeTab.isEmpty() ? savedTab : layout.activeTab;
         if (!tab.isEmpty()) s.setValue("modernTab", tab);
@@ -3435,6 +3442,7 @@ public:
         }
         modernSize = s.value("modernSize").toSize();
         frostedGlass = s.value("frostedGlass", true).toBool();
+        setSkinColor(s.value("skinColor").toString());
         savedTab = s.value("modernTab").toString();
         s.beginGroup("modernSplit");
         for (const QString &key : s.childKeys()) savedSplits.insert(key, s.value(key).toInt());
@@ -3906,6 +3914,7 @@ private:
     int modernHovered = -1;  // hovered button index for modern skin
     int modernPressed = -1;  // pressed button index
     WindowBlur *windowBlur = nullptr;
+    QString skinColorId;      // chosen accent, empty for the skin's own
     bool frostedGlass = true; // let the blurred desktop show where a skin allows it
     QSize modernSize;        // last size of a resizable modern layout
     QString savedTab;

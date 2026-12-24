@@ -12,6 +12,7 @@
 #include <QDebug>
 #include "constants.h"
 #include "modern_layout.h"
+#include "skin_color.h"
 #include <QFontDatabase>
 #include <QPainter>
 #include <QRegularExpression>
@@ -26,7 +27,7 @@
 struct ModernBitmapDef {
     QString file;
     int x = 0, y = 0, w = 0, h = 0;
-    QString gammagroup, color;
+    QString gammagroup, color, accent;
 };
 
 struct ModernBitmapFontDef {
@@ -49,13 +50,28 @@ public:
     // While this is on, a color "x" is taken from "glass.x" if the skin has one.
     bool glass = false;
 
-    // "r,g,b" with an optional alpha, "#rrggbb", or the id of a <color>.
+    // The chosen accent. Skins that do not ask for one ignore it. Set it before
+    // loading, or use applyAccent() afterwards.
+    SkinAccent accent;
+    void applyAccent(const SkinAccent &chosen) {
+        accent = chosen;
+        useDefaultAccent();
+        resolveListColors();
+        for (auto it = bitmapDefs.constBegin(); it != bitmapDefs.constEnd(); ++it)
+            if (!it.value().accent.isEmpty()) loadBitmap(it.key(), it.value());
+    }
+
+    // "accent ..." (see SkinAccent::parse), "r,g,b" with an optional alpha, "#rrggbb", or the id of a <color>.
     QColor color(const QString &value, const QColor &fallback = Qt::white) const {
         // A color can name another one.
         QString text = value;
         if (glass && layout.colors.contains("glass." + text.toLower())) text = "glass." + text;
         for (int hops = 0; hops < 4 && layout.colors.contains(text.toLower()); ++hops)
             text = layout.colors.value(text.toLower());
+        if (text.startsWith("accent")) {
+            const QColor c = accent.parse(text);
+            return c.isValid() ? c : fallback;
+        }
         const auto parts = text.split(',');
         if (parts.size() == 3 || parts.size() == 4) {
             const QColor c(parts[0].toInt(), parts[1].toInt(), parts[2].toInt(),
@@ -101,6 +117,7 @@ public:
         QSet<QString> visited;
         parseFile(skinXml, 0, visited);
         qDebug() << "ModernSkin: parsed" << bitmapDefs.size() << "bitmap defs," << bitmapFonts.size() << "fonts";
+        useDefaultAccent();
         resolveListColors();
         loadAllBitmaps();
         qDebug() << "ModernSkin: loaded" << loadedBitmaps.size() << "bitmaps from" << imageCache.size() << "image files";
@@ -263,6 +280,10 @@ public:
 private:
     static constexpr int kMaxIncludeDepth = 10;
 
+    void useDefaultAccent() {
+        if (!accent.isValid()) accent = SkinAccent::fromId(layout.defaultAccent());
+    }
+
     void parseFile(const QString &filePath, int depth, QSet<QString> &visited,
                    ModernLayout::Cursor cursor = {}) {
         // Guard against excessive include depth (malicious/malformed skins)
@@ -350,6 +371,7 @@ private:
         def.h = attrs.value("h").toInt();
         def.gammagroup = attrs.value("gammagroup").toString();
         def.color = attrs.value("color").toString();
+        def.accent = attrs.value("accent").toString();
 
         bitmapDefs[id.toLower()] = def;
     }
@@ -420,41 +442,45 @@ private:
     }
 
     void loadAllBitmaps() {
-        for (auto it = bitmapDefs.constBegin(); it != bitmapDefs.constEnd(); ++it) {
-            const ModernBitmapDef &def = it.value();
-            if (def.file.isEmpty()) continue;
-            if (def.file == "$solid") {
-                QPixmap solid(qBound(1, def.w, 1024), qBound(1, def.h, 1024));
-                solid.fill(color(def.color, Qt::black));
-                loadedBitmaps[it.key()] = solid;
-                continue;
+        for (auto it = bitmapDefs.constBegin(); it != bitmapDefs.constEnd(); ++it)
+            loadBitmap(it.key(), it.value());
+    }
+
+    void loadBitmap(const QString &id, const ModernBitmapDef &def) {
+        if (def.file.isEmpty()) return;
+        if (def.file == "$solid") {
+            QPixmap solid(qBound(1, def.w, 1024), qBound(1, def.h, 1024));
+            solid.fill(color(def.color, Qt::black));
+            loadedBitmaps[id] = solid;
+            return;
+        }
+
+        // Load the full image file (cached per path, case-insensitive)
+        QString fullPath = resolveFilePath(def.file);
+        if (fullPath.isEmpty()) return;
+        if (!imageCache.contains(fullPath)) {
+            QImage img(fullPath);
+            if (!img.isNull()) {
+                imageCache[fullPath] = img;
             }
+        }
 
-            // Load the full image file (cached per path, case-insensitive)
-            QString fullPath = resolveFilePath(def.file);
-            if (fullPath.isEmpty()) continue;
-            if (!imageCache.contains(fullPath)) {
-                QImage img(fullPath);
-                if (!img.isNull()) {
-                    imageCache[fullPath] = img;
-                }
-            }
+        const QImage &srcImage = imageCache.value(fullPath);
+        if (srcImage.isNull()) return;
 
-            const QImage &srcImage = imageCache.value(fullPath);
-            if (srcImage.isNull()) continue;
+        // Extract sub-rectangle from sprite sheet
+        int sx = def.x, sy = def.y;
+        int sw = def.w > 0 ? def.w : srcImage.width();
+        int sh = def.h > 0 ? def.h : srcImage.height();
 
-            // Extract sub-rectangle from sprite sheet
-            int sx = def.x, sy = def.y;
-            int sw = def.w > 0 ? def.w : srcImage.width();
-            int sh = def.h > 0 ? def.h : srcImage.height();
+        // Clamp to image bounds
+        sw = qMin(sw, srcImage.width() - sx);
+        sh = qMin(sh, srcImage.height() - sy);
 
-            // Clamp to image bounds
-            sw = qMin(sw, srcImage.width() - sx);
-            sh = qMin(sh, srcImage.height() - sy);
-
-            if (sw > 0 && sh > 0 && sx >= 0 && sy >= 0) {
-                loadedBitmaps[it.key()] = QPixmap::fromImage(srcImage.copy(sx, sy, sw, sh));
-            }
+        if (sw > 0 && sh > 0 && sx >= 0 && sy >= 0) {
+            QImage part = srcImage.copy(sx, sy, sw, sh);
+            if (!def.accent.isEmpty()) accent.tint(part, def.accent);
+            loadedBitmaps[id] = QPixmap::fromImage(part);
         }
     }
 
