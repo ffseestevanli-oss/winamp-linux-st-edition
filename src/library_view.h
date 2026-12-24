@@ -60,6 +60,9 @@ public:
     // Whether the Albums tab shows covers or names.
     void setAlbumCovers(bool on);
     bool albumCovers() const { return m_albumCovers; }
+    // Cover size in the album pane of the Artists and Genres tabs, in pixels.
+    void setPaneCoverSize(int side);
+    int paneCoverSize() const;
 
 signals:
     // Replaces the playlist. `start` is the first track to play.
@@ -85,7 +88,7 @@ private:
     void fillList(AlbumGrid *list, const QVector<Group> &groups, bool albums) const;
     void updateButtons();
     void updateStatus();
-    void updateAlbumHeader();
+    void updateGroupHeader();
     static QVector<Group> selectedGroups(const AlbumGrid *list, const QVector<Group> &groups);
     void act(Action action);
     void shuffleAll();
@@ -98,10 +101,10 @@ private:
     QLineEdit *m_search;
     QStackedWidget *m_pages;
     QWidget *m_groupPane;
-    QPushButton *m_allAlbums;
+    QPushButton *m_allGroups;
     QPushButton *m_coverToggle;
     AlbumGrid *m_groupList;
-    AlbumGrid *m_artistAlbums; // above the tracks of the chosen artists
+    AlbumGrid *m_albumPane; // above the tracks on the Artists and Genres tabs
     CoverLoader *m_covers;
     QTreeView *m_trackView;
     LibraryTrackModel *m_model;
@@ -114,7 +117,7 @@ private:
     QPushButton *m_rescan;
     QLabel *m_status;
     QVector<Group> m_groups;
-    QVector<Group> m_albumGroups; // rows of m_artistAlbums
+    QVector<Group> m_albumGroups; // rows of m_albumPane
     QVector<int> m_matches; // tracks that match the search
     bool m_albumCovers = true;
     bool m_checkedFolders = false;

@@ -13,8 +13,9 @@ public:
     // Tiles of cover art instead of rows of text, at least two in a row.
     void setCoverMode(bool on);
     bool coverMode() const { return m_coverMode; }
-    // Tiles as tall as a low list, up to `side`, instead of filling the width.
-    void setLargestTile(int side);
+    // Tiles of one size, instead of tiles that share the width.
+    void setTileSide(int side);
+    int tileSide() const { return m_tileSide; }
     void setColors(const QColor &background, const QColor &text);
 
     // `key` changes when the album's files do. `files` are searched for a cover.
@@ -36,5 +37,5 @@ private:
     QColor m_background = Qt::black;
     QColor m_text = Qt::green;
     bool m_coverMode = false;
-    int m_largestTile = 0; // 0 = share the width
+    int m_tileSide = 0; // 0 = share the width
 };
