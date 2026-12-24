@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QPalette>
 #include <QProxyStyle>
+#include <QScreen>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStyleFactory>
@@ -188,6 +189,19 @@ struct AppTheme {
 
 // On while the window has its phone layout, where menus need room for a finger
 inline bool g_roomyMenus = false;
+
+// The room a window has on its screen, less some for a titlebar and panels
+inline QSize waScreenRoom(const QWidget *window) {
+    const QScreen *screen = window->screen();
+    return screen ? screen->availableSize() - QSize(0, 40) : QSize(4096, 4096);
+}
+
+// Sizes a window, and makes it smaller where the screen is, such as on a phone.
+inline void waSizeWindow(QWidget *window, const QSize &wanted, const QSize &minimum) {
+    const QSize room = waScreenRoom(window);
+    window->setMinimumSize(minimum.boundedTo(room));
+    window->resize(wanted.boundedTo(room));
+}
 
 // Stylesheet for every menu of the player
 static inline QString waMenuStyle() {

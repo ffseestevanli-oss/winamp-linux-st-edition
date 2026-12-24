@@ -1,6 +1,7 @@
 // avs.cpp — Advanced Visualization Studio: engine process, presets and widgets
 #include "app_theme.h"
 #include "avs.h"
+#include "finger_scroll.h"
 
 #include <QContextMenuEvent>
 #include <QCoreApplication>
@@ -600,7 +601,7 @@ void AvsWindow::keyPressEvent(QKeyEvent *event) {
 
 AvsBrowser::AvsBrowser(AvsPlayer *player, QWidget *parent) : QDialog(parent), avs(player) {
     setWindowTitle(tr("AVS presets"));
-    resize(460, 520);
+    waSizeWindow(this, QSize(460, 520), QSize(300, 240));
     auto *box = new QVBoxLayout(this);
     search = new QLineEdit(this);
     search->setPlaceholderText(tr("Search"));
@@ -631,6 +632,8 @@ AvsBrowser::AvsBrowser(AvsPlayer *player, QWidget *parent) : QDialog(parent), av
         const QVariant preset = item ? item->data(0, Qt::UserRole) : QVariant();
         if (preset.isValid() && preset.toInt() != avs->currentIndex()) avs->play(preset.toInt());
     });
+    waApplyTheme(this, AppTheme::forSmallWindows());
+    if (g_roomyMenus) setFingerScroll(tree, true);
     connect(avs, &AvsPlayer::presetsChanged, this, &AvsBrowser::fill);
     connect(avs, &AvsPlayer::presetChanged, this, &AvsBrowser::markCurrent);
     fill();

@@ -37,7 +37,7 @@ public:
         : QDialog(parent), allTracks(tracks)
     {
         setWindowTitle("Jump to File");
-        setMinimumSize(400, 350);
+        waSizeWindow(this, QSize(400, 350), QSize(400, 350));
 
         QVBoxLayout *layout = new QVBoxLayout(this);
 
@@ -129,7 +129,7 @@ public:
     {
         Q_UNUSED(m_player);
         setWindowTitle(TR("win.fileinfo.title", "File Info") + " - " + QFileInfo(filePath).fileName());
-        setMinimumSize(480, 440);
+        waSizeWindow(this, QSize(480, 440), QSize(480, 440));
 
         QVBoxLayout *mainLayout = new QVBoxLayout(this);
 
@@ -389,7 +389,7 @@ class AboutDialog : public QDialog {
 public:
     AboutDialog(const QString &skinPath, QWidget *parent = nullptr) : QDialog(parent) {
         setWindowTitle("About Winamp");
-        setFixedSize(480, 360);
+        setFixedSize(QSize(480, 360).boundedTo(waScreenRoom(this)));
 
         // Load splash2.bmp and team.bmp
         QStringList searchPaths;
@@ -694,7 +694,7 @@ class PlayLocationDialog : public QDialog {
 public:
     PlayLocationDialog(QWidget *parent = nullptr) : QDialog(parent) {
         setWindowTitle("Play Location");
-        setMinimumWidth(420);
+        setMinimumWidth(qMin(420, waScreenRoom(this).width()));
 
         QVBoxLayout *layout = new QVBoxLayout(this);
         QLabel *label = new QLabel("Enter a URL to play:", this);

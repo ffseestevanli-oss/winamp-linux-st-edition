@@ -21,7 +21,10 @@
 #include "translator.h"
 #include <QCoreApplication>
 #include <QTreeWidget>
+#include <QScrollArea>
+#include <QScroller>
 #include <QStackedWidget>
+#include <QTreeWidgetItemIterator>
 #include <QSpinBox>
 #include <QKeySequenceEdit>
 #include <QDesktopServices>
@@ -118,8 +121,10 @@ private:
 
 PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialState &state) : QDialog(parent), initState(state) {
         setWindowTitle("Winamp Preferences");
-        setMinimumSize(700, 480);
-        resize(840, 580);
+        const QSize usual(700, 480);
+        waSizeWindow(this, QSize(840, 580), usual);
+        // On a small screen the list of pages becomes a drop-down, and the pages scroll.
+        const bool small = minimumSize() != usual;
 
         treeWidget = new QTreeWidget(this);
         treeWidget->setFixedWidth(200);
@@ -128,7 +133,18 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialSt
         stackedWidget = new QStackedWidget(this);
         auto *strip = new DisplayStrip(state.spectrum, this);
 
+        auto *pageCombo = new QComboBox(this);
         const auto addPage = [&](QTreeWidgetItem *parent, const QString &label, QWidget *page) {
+            if (page->layout()) page->layout()->setContentsMargins(2, 2, 2, 2);
+            if (small) {
+                auto *area = new QScrollArea(this);
+                area->setFrameShape(QFrame::NoFrame);
+                area->setWidgetResizable(true);
+                area->setWidget(page);
+                QScroller::grabGesture(area->viewport(), QScroller::TouchGesture);
+                page = area;
+            }
+            pageCombo->addItem((parent ? "    " : "") + label);
             auto *item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(treeWidget);
             item->setText(0, label);
             item->setData(0, Qt::UserRole, stackedWidget->addWidget(page));
@@ -148,11 +164,19 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialSt
         addPage(plugins, "Visualization", createVisualizationPage());
         treeWidget->expandAll();
 
-        connect(treeWidget, &QTreeWidget::currentItemChanged, this, [this, strip](QTreeWidgetItem *current) {
+        connect(treeWidget, &QTreeWidget::currentItemChanged, this, [this, strip, pageCombo](QTreeWidgetItem *current) {
             if (!current) return;
             stackedWidget->setCurrentIndex(current->data(0, Qt::UserRole).toInt());
             strip->setTitle(current->text(0));
+            pageCombo->setCurrentIndex(stackedWidget->currentIndex());
         });
+        connect(pageCombo, QOverload<int>::of(&QComboBox::activated), this, [this](int page) {
+            for (QTreeWidgetItemIterator it(treeWidget); *it; ++it)
+                if ((*it)->data(0, Qt::UserRole).toInt() == page) treeWidget->setCurrentItem(*it);
+        });
+        treeWidget->setVisible(!small);
+        strip->setVisible(!small);
+        pageCombo->setVisible(small);
         const auto wanted = treeWidget->findItems(state.openPage, Qt::MatchExactly | Qt::MatchRecursive);
         treeWidget->setCurrentItem(wanted.isEmpty() || state.openPage.isEmpty() ? general : wanted.first());
 
@@ -165,6 +189,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialSt
         auto *right = new QVBoxLayout;
         right->setSpacing(10);
         right->addWidget(strip);
+        right->addWidget(pageCombo);
         right->addWidget(stackedWidget, 1);
         auto *columns = new QHBoxLayout;
         columns->setSpacing(12);
@@ -180,10 +205,6 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialSt
         all->addLayout(columns, 1);
         all->addLayout(bottom);
 
-        for (QObject *page : stackedWidget->children()) {
-            if (auto *widget = qobject_cast<QWidget *>(page))
-                if (widget->layout()) widget->layout()->setContentsMargins(2, 2, 2, 2);
-        }
         waApplyTheme(this);
     }
 

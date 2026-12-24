@@ -25,7 +25,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - Alt+L shows and hides the media library, as the menu already said.
 - Two resizable single-window skins in the "DD Party" style, with rainbow edges and magenta accents. Steventechno Glossy Retro has solid panels and glossy title buttons. Steventechno Party has one frosted glass panel on top and flat, colorful buttons. Both hold library, playlist, equalizer, visualizer and cover art.
 - Steventechno Sober, the Party layout in greys with a color you choose under Skins > Color. New users start with it, and existing settings keep their skin.
-- Steventechno Party and Sober rearrange themselves in a window narrower than 900 pixels, such as on an upright phone. The playlist gets a tab, and buttons, lists and menus are bigger.
+- Steventechno Party and Sober rearrange themselves in a window narrower than 900 pixels, such as on an upright phone. The playlist gets a tab, and buttons, lists and menus are bigger. Preferences and the other windows fit such a screen too.
 - Frosted glass: skins can show the desktop blurred behind the window where the desktop offers it (KDE Plasma, GNOME 51, Hyprland, niri and COSMIC). **Options → Frosted glass** turns it off.
 - Super+drag moves every attached panel together, whichever one you grab. Drag a panel by its titlebar to take it out.
 - The library opens attached to the other panels and is raised with them, without a taskbar entry of its own.
