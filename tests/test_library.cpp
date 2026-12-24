@@ -4,6 +4,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QTabBar>
 #include <QTemporaryDir>
 #include <attachedpictureframe.h>
@@ -345,8 +346,8 @@ void TestLibrary::testAlbumCoverGrid() {
     view.m_tabs->setCurrentIndex(LibraryView::Albums);
     AlbumGrid *grid = view.m_groupList;
     QVERIFY(grid->coverMode());
-    QCOMPARE(view.m_allAlbums->text(), QString("All (4 albums)"));
-    QVERIFY(view.m_allAlbums->isChecked());
+    QCOMPARE(view.m_allGroups->text(), QString("All (4 albums)"));
+    QVERIFY(view.m_allGroups->isChecked());
 
     // Two tiles in a row, the third below the first.
     const auto rect = [grid](int row) { return grid->visualItemRect(grid->item(row)); };
@@ -359,12 +360,12 @@ void TestLibrary::testAlbumCoverGrid() {
     QCOMPARE(view.m_model->rowCount(), 1);
     QCOMPARE(view.m_model->tracks()[0].album, QString("B"));
     QCOMPARE(view.m_shuffle->text(), QString("Shuffle album"));
-    QVERIFY(!view.m_allAlbums->isChecked());
-    view.m_allAlbums->click();
+    QVERIFY(!view.m_allGroups->isChecked());
+    view.m_allGroups->click();
     QCOMPARE(view.m_model->rowCount(), 4);
-    QVERIFY(view.m_allAlbums->isChecked());
-    view.m_allAlbums->click();
-    QVERIFY(view.m_allAlbums->isChecked());
+    QVERIFY(view.m_allGroups->isChecked());
+    view.m_allGroups->click();
+    QVERIFY(view.m_allGroups->isChecked());
 
     view.m_coverToggle->click();
     QVERIFY(!view.albumCovers());
@@ -373,7 +374,8 @@ void TestLibrary::testAlbumCoverGrid() {
     view.setAlbumCovers(true);
     view.m_tabs->setCurrentIndex(LibraryView::Artists);
     QVERIFY(!grid->coverMode());
-    QVERIFY(!view.m_allAlbums->isVisible());
+    QVERIFY(view.m_allGroups->isVisible());
+    QVERIFY(!view.m_coverToggle->isVisible());
 }
 
 void TestLibrary::testArtistAlbums() {
@@ -388,16 +390,26 @@ void TestLibrary::testArtistAlbums() {
     scan(index);
     view.show();
     QVERIFY(QTest::qWaitForWindowExposed(&view));
-    AlbumGrid *albums = view.m_artistAlbums;
+    AlbumGrid *albums = view.m_albumPane;
     const auto click = [](AlbumGrid *list, int row) {
         QTest::mouseClick(list->viewport(), Qt::LeftButton, {},
                           list->visualItemRect(list->item(row)).center());
     };
     view.m_tabs->setCurrentIndex(LibraryView::Artists);
-    QVERIFY(!albums->isVisible());
+    // Every album is there before an artist is chosen.
+    QVERIFY(albums->isVisible());
+    QCOMPARE(albums->count(), 4);
+    QCOMPARE(view.m_allGroups->text(), QString("All (2 artists)"));
+    QVERIFY(view.m_allGroups->isChecked());
+    click(albums, 2);
+    QCOMPARE(view.m_model->tracks()[0].album, QString("C"));
+    QCOMPARE(view.m_shuffle->text(), QString("Shuffle album"));
+    QVERIFY(!view.m_allGroups->isChecked());
+    view.m_allGroups->click();
+    QCOMPARE(view.m_model->rowCount(), 5);
+    QVERIFY(!view.m_shuffle->isEnabled());
 
     click(view.m_groupList, 0);
-    QVERIFY(albums->isVisible());
     QCOMPARE(albums->count(), 3);
     QCOMPARE(albums->item(0)->text(), QString("A - Ann (2)"));
     QCOMPARE(albums->item(2)->text(), QString("Unknown album (1)"));
@@ -405,8 +417,9 @@ void TestLibrary::testArtistAlbums() {
     QCOMPARE(view.m_shuffle->text(), QString("Shuffle artist"));
 
     // Tiles keep their size and sit side by side.
-    QTRY_COMPARE(albums->gridSize(), QSize(150, 150));
-    QTRY_COMPARE(albums->visualItemRect(albums->item(1)).topLeft(), QPoint(150, 0));
+    QTRY_COMPARE(albums->gridSize(), QSize(81, 81));
+    QTRY_COMPARE(albums->visualItemRect(albums->item(1)).topLeft(), QPoint(81, 0));
+    QCOMPARE(albums->verticalScrollBar()->singleStep() * 3, 81);
     click(albums, 0);
     QCOMPARE(view.m_model->rowCount(), 2);
     QCOMPARE(view.m_shuffle->text(), QString("Shuffle album"));
@@ -431,9 +444,30 @@ void TestLibrary::testArtistAlbums() {
     QVERIFY(QFile::remove(music() + "/A/1.mp3"));
     scan(index);
     QCOMPARE(view.m_model->rowCount(), 4);
-    QVERIFY(!albums->isVisible());
-    view.m_tabs->setCurrentIndex(LibraryView::Albums);
-    QVERIFY(!albums->isVisible());
+    QCOMPARE(albums->count(), 4);
+    for (const auto tab : {LibraryView::Albums, LibraryView::Tracks, LibraryView::Folders}) {
+        view.m_tabs->setCurrentIndex(tab);
+        QVERIFY(!albums->isVisible());
+        QCOMPARE(albums->count(), 0);
+    }
+
+    // Genres works the same way.
+    addSong("D/1.mp3", "Bob", "D", "Jazz");
+    scan(index);
+    view.m_tabs->setCurrentIndex(LibraryView::Genres);
+    QVERIFY(albums->isVisible());
+    QCOMPARE(albums->count(), 5);
+    QCOMPARE(view.m_allGroups->text(), QString("All (2 genres)"));
+    click(view.m_groupList, 0);
+    QCOMPARE(albums->count(), 1);
+    QCOMPARE(view.m_model->tracks()[0].album, QString("D"));
+    view.m_allGroups->click();
+    QCOMPARE(albums->count(), 5);
+
+    view.setPaneCoverSize(150);
+    QCOMPARE(albums->gridSize(), QSize(150, 150));
+    view.setPaneCoverSize(0); // not one of the sizes
+    QCOMPARE(view.paneCoverSize(), 150);
 }
 
 void TestLibrary::testBottomBarIsOneRow() {
@@ -443,6 +477,8 @@ void TestLibrary::testBottomBarIsOneRow() {
     scan(index);
     view.resize(536, 300); // the smallest library window, without its frame
     view.show();
+    // Showing it starts a scan, and the status text changes when that ends.
+    QTRY_VERIFY(!index.isScanning());
     QCoreApplication::processEvents();
     const QList<QWidget *> row({view.m_status, view.m_shuffleAll, view.m_shuffle,
                                 view.m_play, view.m_enqueue, view.m_rescan});

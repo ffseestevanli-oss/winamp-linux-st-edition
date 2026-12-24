@@ -2,13 +2,13 @@
 #include "album_grid.h"
 
 #include <QPainter>
+#include <QScrollBar>
 #include <QStyledItemDelegate>
 
 namespace {
 
 enum Role { NameRole = Qt::UserRole, KeyRole, FilesRole };
 constexpr int MinimumColumns = 2;
-constexpr int SmallestTile = 80;
 constexpr int TileWidth = 110; // more columns once each can be this wide
 
 QColor mix(const QColor &a, const QColor &b, qreal amount) {
@@ -94,16 +94,16 @@ void AlbumGrid::setCoverMode(bool on) {
         setGridSize(QSize());
 }
 
-void AlbumGrid::setLargestTile(int side) {
-    m_largestTile = side;
-    setMinimumHeight(side > 0 ? SmallestTile + 2 * frameWidth() : 0);
+void AlbumGrid::setTileSide(int side) {
+    m_tileSide = side;
     if (m_coverMode)
         updateTiles();
+    updateGeometry();
 }
 
 QSize AlbumGrid::sizeHint() const {
     const QSize size = QListWidget::sizeHint();
-    return m_largestTile > 0 ? QSize(size.width(), m_largestTile + 2 * frameWidth()) : size;
+    return m_tileSide > 0 ? QSize(size.width(), m_tileSide + 2 * frameWidth()) : size;
 }
 
 void AlbumGrid::setColors(const QColor &background, const QColor &text) {
@@ -127,9 +127,11 @@ void AlbumGrid::resizeEvent(QResizeEvent *event) {
 }
 
 void AlbumGrid::updateTiles() {
-    int side;
-    if (m_largestTile > 0) {
-        side = qBound(qMin(SmallestTile, m_largestTile), viewport()->height(), m_largestTile);
+    int side = m_tileSide;
+    if (side > 0) {
+        setMinimumHeight(side + 2 * frameWidth());
+        // A wheel click is three steps. Move one row, or a low list skips some.
+        verticalScrollBar()->setSingleStep(qMax(1, side / 3));
     } else {
         const int width = viewport()->width() - 1;
         const int columns = qMax(MinimumColumns, width / TileWidth);

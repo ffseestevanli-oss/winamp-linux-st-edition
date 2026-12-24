@@ -15,7 +15,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder. The track count and all the buttons share one row at the bottom.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
 - The Albums tab shows cover art, from the songs' tags or a picture such as `cover.jpg` in the album folder. **Names** switches back to a list.
-- On the Artists tab, the chosen artist's album covers appear above the songs. Click a cover to see only that album, and the artist to see everything again.
+- The Artists and Genres tabs have a pane of album covers above the songs. It shows every album, or those of the chosen artist or genre. Click a cover to see only that album. Right-click the pane to change the cover size.
 - File dialogs reopen in the last folder used, starting from Music. Media and playlists are remembered separately.
 - Alt+L shows and hides the media library, as the menu already said.
 - Two resizable single-window skins in the "DD Party" style, with rainbow edges and magenta accents. Steventechno Glossy Retro has solid panels and glossy title buttons. Steventechno Party has one frosted glass panel on top and flat, colorful buttons. Both hold library, playlist, equalizer, visualizer and cover art.

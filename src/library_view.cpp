@@ -36,6 +36,12 @@ QString lengthText(qint64 ms) {
         .arg(seconds / 60 % 60, 2, 10, QLatin1Char('0')).arg(tail);
 }
 
+// Offered in the menu of the album pane. The first one is the default. Sizes
+// divide by three so that wheel clicks land on whole rows.
+constexpr struct { const char *name; int side; } paneCoverSizes[] = {
+    {"Small", 81}, {"Medium", 117}, {"Large", 150},
+};
+
 QString trackCountText(int count) {
     return count == 1 ? QStringLiteral("1 track")
                       : QStringLiteral("%1 tracks").arg(QLocale().toString(count));
@@ -138,10 +144,10 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_search->setClearButtonEnabled(true);
 
     m_groupPane = new QWidget;
-    m_allAlbums = new QPushButton(m_groupPane);
-    m_allAlbums->setObjectName("allAlbums");
-    m_allAlbums->setCheckable(true);
-    m_allAlbums->setToolTip("Show the songs of every album");
+    m_allGroups = new QPushButton(m_groupPane);
+    m_allGroups->setObjectName("allGroups");
+    m_allGroups->setCheckable(true);
+    m_allGroups->setToolTip("Show the songs of all of them");
     m_coverToggle = new QPushButton(m_groupPane);
     m_coverToggle->setToolTip("Switch between album covers and names");
     m_covers = new CoverLoader(this);
@@ -149,7 +155,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_groupList->setSelectionMode(QAbstractItemView::ExtendedSelection);
     auto *albumHeader = new QHBoxLayout;
     albumHeader->setSpacing(2);
-    albumHeader->addWidget(m_allAlbums, 1);
+    albumHeader->addWidget(m_allGroups, 1);
     albumHeader->addWidget(m_coverToggle);
     auto *groupLayout = new QVBoxLayout(m_groupPane);
     groupLayout->setContentsMargins(0, 0, 0, 0);
@@ -175,12 +181,12 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
 
     auto *splitter = new QSplitter;
     splitter->addWidget(m_groupPane);
-    m_artistAlbums = new AlbumGrid(m_covers);
-    m_artistAlbums->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    m_artistAlbums->setLargestTile(150);
-    m_artistAlbums->setCoverMode(true);
+    m_albumPane = new AlbumGrid(m_covers);
+    m_albumPane->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_albumPane->setTileSide(paneCoverSizes[0].side);
+    m_albumPane->setCoverMode(true);
     auto *trackPane = new QSplitter(Qt::Vertical);
-    trackPane->addWidget(m_artistAlbums);
+    trackPane->addWidget(m_albumPane);
     trackPane->addWidget(m_trackView);
     trackPane->setStretchFactor(0, 0);
     trackPane->setStretchFactor(1, 1);
@@ -243,16 +249,17 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     connect(m_tabs, &QTabBar::currentChanged, this, [this] { rebuild(); });
     connect(m_search, &QLineEdit::textChanged, this, [this] { rebuild(); });
     connect(m_groupList, &QListWidget::itemSelectionChanged, this, [this] { showSelection(); });
-    connect(m_allAlbums, &QPushButton::clicked, this, [this] {
+    connect(m_allGroups, &QPushButton::clicked, this, [this] {
         m_groupList->clearSelection();
-        updateAlbumHeader(); // a second click must not switch it off
+        m_albumPane->clearSelection();
+        updateGroupHeader(); // a second click must not switch it off
     });
     connect(m_coverToggle, &QPushButton::clicked, this, [this] { setAlbumCovers(!m_albumCovers); });
     connect(m_groupList, &QListWidget::itemDoubleClicked, this, [this] { act(Play); });
-    // An artist that is already chosen brings back the songs of every album.
-    connect(m_groupList, &QListWidget::itemClicked, m_artistAlbums, &QListWidget::clearSelection);
-    connect(m_artistAlbums, &QListWidget::itemSelectionChanged, this, [this] { showTracks(); });
-    connect(m_artistAlbums, &QListWidget::itemDoubleClicked, this, [this] { act(Play); });
+    // An artist or genre that is already chosen brings back the songs of every album.
+    connect(m_groupList, &QListWidget::itemClicked, m_albumPane, &QListWidget::clearSelection);
+    connect(m_albumPane, &QListWidget::itemSelectionChanged, this, [this] { showTracks(); });
+    connect(m_albumPane, &QListWidget::itemDoubleClicked, this, [this] { act(Play); });
     connect(m_trackView, &QTreeView::doubleClicked, this, [this](const QModelIndex &row) {
         emit playRequested(m_model->tracks(), row.row(), false);
     });
@@ -263,7 +270,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     connect(m_folderView->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             [this] { updateButtons(); });
     for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_groupList),
-                                    static_cast<QAbstractItemView *>(m_artistAlbums),
+                                    static_cast<QAbstractItemView *>(m_albumPane),
                                     static_cast<QAbstractItemView *>(m_trackView),
                                     static_cast<QAbstractItemView *>(m_folderView)}) {
         view->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -297,7 +304,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
 
 void LibraryView::setColors(const LibraryColors &colors) {
     m_groupList->setColors(colors.list, colors.listText);
-    m_artistAlbums->setColors(colors.list, colors.listText);
+    m_albumPane->setColors(colors.list, colors.listText);
     const QColor faded((colors.window.red() + colors.windowText.red()) / 2,
                        (colors.window.green() + colors.windowText.green()) / 2,
                        (colors.window.blue() + colors.windowText.blue()) / 2);
@@ -312,8 +319,8 @@ void LibraryView::setColors(const LibraryColors &colors) {
         "QPushButton:hover { background: @line; }"
         "QPushButton:pressed { background: @list; }"
         "QPushButton:disabled { color: @faded; }"
-        "#allAlbums { background: @list; color: @text; text-align: left; }"
-        "#allAlbums:checked { background: @text; color: @list; }"
+        "#allGroups { background: @list; color: @text; text-align: left; }"
+        "#allGroups:checked { background: @text; color: @list; }"
         "QTabBar { background: transparent; }"
         "QTabBar::tab { background: @window; border: 1px solid @line; padding: 3px 7px; margin-right: 1px; }"
         "QTabBar::tab:selected { background: @line; }"
@@ -342,21 +349,37 @@ void LibraryView::setColors(const LibraryColors &colors) {
 
 void LibraryView::setAlbumCovers(bool on) {
     m_albumCovers = on;
-    updateAlbumHeader();
+    updateGroupHeader();
 }
 
-void LibraryView::updateAlbumHeader() {
-    const bool albums = tab() == Albums;
-    m_allAlbums->setVisible(albums);
+void LibraryView::setPaneCoverSize(int side) {
+    for (const auto &size : paneCoverSizes) {
+        if (size.side == side)
+            m_albumPane->setTileSide(side);
+    }
+}
+
+int LibraryView::paneCoverSize() const {
+    return m_albumPane->tileSide();
+}
+
+void LibraryView::updateGroupHeader() {
+    const Tab current = tab();
+    const bool albums = current == Albums;
+    const bool groups = albums || current == Artists || current == Genres;
+    m_allGroups->setVisible(groups);
     m_coverToggle->setVisible(albums);
     m_groupList->setCoverMode(albums && m_albumCovers);
     m_coverToggle->setText(m_albumCovers ? "Names" : "Covers");
-    if (!albums)
+    if (!groups)
         return;
     const int count = m_groups.size();
-    m_allAlbums->setText(count == 1 ? QStringLiteral("All (1 album)")
-                                    : QStringLiteral("All (%1 albums)").arg(QLocale().toString(count)));
-    m_allAlbums->setChecked(m_groupList->selectionModel()->selectedIndexes().isEmpty());
+    const QString kind = QStringLiteral("%1%2").arg(
+        QLatin1String(albums ? "album" : current == Artists ? "artist" : "genre"),
+        QLatin1String(count == 1 ? "" : "s"));
+    m_allGroups->setText(QStringLiteral("All (%1 %2)").arg(QLocale().toString(count), kind));
+    m_allGroups->setChecked(!m_groupList->selectionModel()->hasSelection()
+                            && !m_albumPane->selectionModel()->hasSelection());
 }
 
 void LibraryView::showEvent(QShowEvent *event) {
@@ -496,23 +519,26 @@ QVector<LibraryView::Group> LibraryView::selectedGroups(const AlbumGrid *list,
 
 void LibraryView::showSelection() {
     QVector<int> rows;
-    if (tab() == Artists) {
-        for (const Group &artist : selectedGroups(m_groupList, m_groups))
-            rows += artist.tracks;
+    if (tab() == Artists || tab() == Genres) {
+        const QVector<Group> groups = selectedGroups(m_groupList, m_groups);
+        if (groups.isEmpty())
+            rows = m_matches;
+        for (const Group &group : groups)
+            rows += group.tracks;
     }
     {
-        const QSignalBlocker blocker(m_artistAlbums);
-        m_artistAlbums->clear();
+        const QSignalBlocker blocker(m_albumPane);
+        m_albumPane->clear();
         m_albumGroups = makeGroups(rows, Albums);
-        fillList(m_artistAlbums, m_albumGroups, true);
-        m_artistAlbums->scrollToTop();
+        fillList(m_albumPane, m_albumGroups, true);
+        m_albumPane->scrollToTop();
     }
-    m_artistAlbums->setVisible(!rows.isEmpty());
+    m_albumPane->setVisible(!rows.isEmpty());
     showTracks();
 }
 
 void LibraryView::showTracks() {
-    QVector<Group> groups = selectedGroups(m_artistAlbums, m_albumGroups);
+    QVector<Group> groups = selectedGroups(m_albumPane, m_albumGroups);
     if (groups.isEmpty())
         groups = selectedGroups(m_groupList, m_groups);
     QVector<int> rows;
@@ -525,7 +551,7 @@ void LibraryView::showTracks() {
     for (int row : std::as_const(rows))
         tracks.append(m_index->tracks().at(row));
     m_model->setTracks(tracks);
-    updateAlbumHeader();
+    updateGroupHeader();
     updateButtons();
 }
 
@@ -536,8 +562,8 @@ void LibraryView::updateButtons() {
     m_shuffleAll->setEnabled(current == Folders ? !m_index->tracks().isEmpty()
                                                 : !m_matches.isEmpty());
 
-    const int chosenAlbums = current == Artists
-        ? m_artistAlbums->selectionModel()->selectedIndexes().size() : 0;
+    // The pane is empty on the tabs that don't show it.
+    const int chosenAlbums = m_albumPane->selectionModel()->selectedIndexes().size();
     static const char *const names[] = {"selected", "artist", "album", "genre", "folder"};
     const int chosen = chosenAlbums > 0 ? chosenAlbums
         : current == Tracks ? m_trackView->selectionModel()->selectedRows().size()
@@ -624,10 +650,22 @@ void LibraryView::showContextMenu(QWidget *view, const QPoint &pos) {
     shuffle->setEnabled(m_shuffle->isEnabled());
     QAction *enqueue = menu.addAction(m_enqueue->text());
     enqueue->setEnabled(m_enqueue->isEnabled());
+    QHash<const QAction *, int> sizes;
+    if (view == m_albumPane->viewport()) {
+        menu.addSeparator();
+        QMenu *covers = menu.addMenu("Cover size");
+        for (const auto &size : paneCoverSizes) {
+            QAction *action = covers->addAction(QString::fromLatin1(size.name));
+            action->setCheckable(true);
+            action->setChecked(size.side == paneCoverSize());
+            sizes.insert(action, size.side);
+        }
+    }
     const QAction *chosen = menu.exec(view->mapToGlobal(pos));
     if (chosen == play) act(Play);
     else if (chosen == shuffle) act(Shuffle);
     else if (chosen == enqueue) act(Enqueue);
+    else if (sizes.contains(chosen)) setPaneCoverSize(sizes.value(chosen));
 }
 
 void LibraryView::chooseFolders() {

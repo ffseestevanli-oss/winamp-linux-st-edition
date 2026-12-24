@@ -157,7 +157,7 @@ void WinampWindow::arrangeModern() {
             style += QString(
                 "QPushButton, QTabBar::tab, QTabBar QToolButton {border:1px solid %5;"
                 "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %2,stop:0.5 %3,stop:1 %4);}"
-                "QPushButton:hover, QTabBar::tab:selected, #allAlbums:checked {color:%6;"
+                "QPushButton:hover, QTabBar::tab:selected, #allGroups:checked {color:%6;"
                 "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %5,stop:0.5 %4,stop:1 %5);}")
                 .arg(button("top"), button("middle"), button("bottom"), button("glow"), button("edge"),
                      part("text.selected", Qt::white).name());
@@ -165,7 +165,7 @@ void WinampWindow::arrangeModern() {
             style += QString(
                 "QPushButton, QTabBar::tab, QTabBar QToolButton {border:none; padding:4px 6px; background:%1;}"
                 "QPushButton:hover, QTabBar::tab:hover {background:%2;}"
-                "QTabBar::tab:selected, #allAlbums:checked, QPushButton:pressed {background:%3; color:%4;}"
+                "QTabBar::tab:selected, #allGroups:checked, QPushButton:pressed {background:%3; color:%4;}"
                 "QPushButton:disabled {background:%5;}")
                 .arg(button("flat"), button("hover"), button("active"), part("text.selected", Qt::white).name(),
                      button("disabled"));

@@ -100,10 +100,12 @@ public:
     void setDock(PanelDock *panelDock) { dock = panelDock; }
     void saveSettings(QSettings &s) const {
         s.setValue("Library/albumCovers", view->albumCovers());
+        s.setValue("Library/paneCoverSize", view->paneCoverSize());
         s.setValue("Library/size", embedded ? floatingGeometry.size() : size());
     }
     void loadSettings(QSettings &s) {
         view->setAlbumCovers(s.value("Library/albumCovers", true).toBool());
+        view->setPaneCoverSize(s.value("Library/paneCoverSize").toInt());
         if (!embedded)
             resize(s.value("Library/size", size()).toSize().expandedTo(minimumSize()));
     }
