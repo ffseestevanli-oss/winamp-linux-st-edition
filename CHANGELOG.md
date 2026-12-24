@@ -12,7 +12,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Added
 
-- The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder.
+- The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder. The track count and all the buttons share one row at the bottom.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
 - The Albums tab shows cover art, from the songs' tags or a picture such as `cover.jpg` in the album folder. **Names** switches back to a list.
 - On the Artists tab, the chosen artist's album covers appear above the songs. Click a cover to see only that album, and the artist to see everything again.

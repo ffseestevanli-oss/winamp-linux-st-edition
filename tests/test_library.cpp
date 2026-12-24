@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QBuffer>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
@@ -29,6 +30,7 @@ private slots:
     void testAlbumKeys();
     void testGroupsAndShuffle();
     void testFolderCollect();
+    void testBottomBarIsOneRow();
     void testCoverSources();
     void testCoverLoader();
     void testAlbumCoverGrid();
@@ -432,6 +434,24 @@ void TestLibrary::testArtistAlbums() {
     QVERIFY(!albums->isVisible());
     view.m_tabs->setCurrentIndex(LibraryView::Albums);
     QVERIFY(!albums->isVisible());
+}
+
+void TestLibrary::testBottomBarIsOneRow() {
+    addSong("1.mp3", "Ann", "First", "Rock");
+    MediaIndex index(cache());
+    LibraryView view(&index);
+    scan(index);
+    view.resize(536, 300); // the smallest library window, without its frame
+    view.show();
+    QCoreApplication::processEvents();
+    const QList<QWidget *> row({view.m_status, view.m_shuffleAll, view.m_shuffle,
+                                view.m_play, view.m_enqueue, view.m_rescan});
+    for (int i = 1; i < row.size(); ++i) {
+        QCOMPARE(row[i]->geometry().center().y(), row[1]->geometry().center().y());
+        QVERIFY(row[i]->x() > row[i - 1]->geometry().right());
+        QVERIFY(row[i]->width() >= row[i]->sizeHint().width());
+    }
+    QVERIFY(view.m_rescan->geometry().right() < view.width());
 }
 
 QTEST_MAIN(TestLibrary)
