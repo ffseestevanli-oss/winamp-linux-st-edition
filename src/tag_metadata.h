@@ -1,6 +1,7 @@
 // tag_metadata.h — TagLib-backed audio metadata (Winamp 2.x ID3 File Info)
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -60,6 +61,9 @@ bool stripTags(const QString &filePath, QString *errorOut = nullptr);
 
 // Audio properties for the Technical pane.
 MediaAudioInfo readAudioInfo(const QString &filePath);
+
+// Cover picture stored in the file, still encoded (JPEG or PNG). Empty if none.
+QByteArray coverArt(const QString &filePath);
 
 // Fast header-based length for playlist totals (milliseconds). 0 if unknown.
 qint64 mediaLengthMs(const QString &filePath);

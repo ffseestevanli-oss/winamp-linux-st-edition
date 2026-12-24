@@ -95,6 +95,18 @@ For Winamp 5 skins, place a `.wal` archive or a folder containing `skin.xml` in 
 
 The XML renderer supports main layouts, groups, bitmap controls, text, spectrum bars and common playback and EQ actions. MAKI scripts do not run. Scripted animations, custom fonts and some controls may differ from Windows. Skins with built-in EQ and playlist panels hide their standalone counterparts. Use **Alt+G** and **Alt+E** to toggle the panels. Scroll the embedded playlist with the mouse wheel. Diablo II: Resurrected uses its own standalone playlist frame. The player remembers its size separately from the classic playlist. Switching back restores the classic windows.
 
+### Bento
+
+**Steventechno Bento** ships with the player: one resizable window with the library, playlist, equalizer, visualizer and cover art. Pick it under **Preferences → Skins → Modern Skins**. Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws its artwork.
+
+Winamp's own **Bento** and **Big Bento** work too, but belong to Winamp and are not included. Copy them from any Winamp 5.5+ installer:
+
+```bash
+tools/get-winamp-bento.sh winamp-installer.exe
+```
+
+Keep both folders side by side, because Bento uses files from Big Bento. The player does not run their MAKI scripts; `src/bento_rules.h` does the parts that place and switch the panels. Color themes, the Video and Browser tabs, song ratings and the web buttons are left out.
+
 ### HeadAMP and inline AVS
 
 HeadAMP's yellow star switches between Advanced Visualization Studio (AVS) and the spectrum. Click the moving AVS display to cycle through four presets. This uses playback audio on Qt 6.8+ and does not capture a microphone.

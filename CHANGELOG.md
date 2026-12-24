@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries come from the published GitHub release notes and the commits between tags.
 Release package text that only repeats the distro matrix is summarized, not copied in full.
 
-## [Unreleased]
+## Unreleased (Steventechno Edition)
 
 ### Added
 
@@ -14,6 +14,9 @@ Release package text that only repeats the distro matrix is summarized, not copi
 - Alt+L shows and hides the media library, as the menu already said.
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
+- Steventechno Bento, a resizable single-window skin with library, playlist, equalizer, visualizer and cover art.
+- Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
+- Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.
 
 ### Changed
 

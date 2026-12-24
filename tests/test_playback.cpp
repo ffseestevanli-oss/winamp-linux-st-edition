@@ -212,6 +212,100 @@ private slots:
     }
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    void testSingleWindowLayout() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("skin/xml") && QDir(dir.path()).mkpath("Shared") &&
+                QDir(dir.path()).mkpath("private"));
+        QPixmap image(12, 10);
+        image.fill(Qt::red);
+        const auto write = [&](const QString &name, const QByteArray &text) {
+            QFile f(dir.filePath(name));
+            return f.open(QFile::WriteOnly) && f.write(text) == text.size();
+        };
+        // A neighbor that is a skin may be shared. Any other folder may not.
+        QVERIFY(image.save(dir.filePath("Shared/b.png")) && image.save(dir.filePath("private/b.png")));
+        QVERIFY(write("Shared/skin.xml", "<WinampAbstractionLayer/>"));
+        QVERIFY(write("skin/skin.xml", R"(<WinampAbstractionLayer><elements>
+            <bitmap id="b" file="../Shared/b.png"/><bitmap id="secret" file="../private/b.png"/>
+            <color id="base" value="1,2,3"/><color id="wasabi.list.background" value="base"/></elements>
+            <groupdef id="left">
+              <button action="TAB" param="one" image="b" x="0" y="0"/>
+              <button action="TAB" param="two" image="b" x="20" y="0"/>
+              <component param="guid:ml" y="20" relatw="1" relath="1" h="-20" tab="one"/>
+              <slider action="EQ_BAND" param="1" x="5" y="20" w="10" h="60" tab="two"/>
+            </groupdef>
+            <groupdef id="right"><component param="guid:pl" relatw="1" relath="1"/></groupdef>
+            <container id="main"><layout id="normal" minimum_w="300" minimum_h="200" default_w="400" default_h="240">
+              <button action="PLAY" image="b" x="10" y="10"/>
+              <Wasabi:Frame id="split" x="10" y="40" w="-20" relatw="1" h="-50" relath="1" from="right"
+                            left="left" right="right" width="150" minwidth="60"/>
+            </layout></container></WinampAbstractionLayer>)"));
+        WinampWindow w;
+        w.eqBtnOn = w.plBtnOn = true;
+        w.modernSize = QSize();
+        w.savedTab.clear();
+        QVERIFY(w.modernSkin.loadSkin(dir.filePath("skin")));
+        QVERIFY(w.modernSkin.hasBitmap("b"));
+        QVERIFY(!w.modernSkin.hasBitmap("secret"));
+        QCOMPARE(w.modernSkin.layout.listColors.value("wasabi.list.background"), QColor(1, 2, 3));
+        w.isModernSkin = true;
+        w.refreshModernLayout();
+        w.showPlayer();
+        auto *list = w.playlistWindow->trackList();
+        QCOMPARE(w.size(), QSize(400, 240));
+        QCOMPARE(list->parentWidget(), &w);
+        QCOMPARE(list->geometry(), QRect(240, 40, 150, 190));
+        QVERIFY(w.mediaLibraryWindow->isEmbedded() && w.mediaLibraryWindow->isVisible());
+        QVERIFY(w.eqWindow->isHidden() && w.playlistWindow->isHidden());
+
+        // Dragging the divider and resizing the window move the real widgets.
+        QTest::mousePress(&w, Qt::LeftButton, Qt::NoModifier, QPoint(237, 100));
+        QMouseEvent drag(QEvent::MouseMove, QPointF(200, 100), QPointF(w.mapToGlobal(QPoint(200, 100))),
+                         Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(&w, &drag);
+        QTest::mouseRelease(&w, Qt::LeftButton, Qt::NoModifier, QPoint(200, 100));
+        QCOMPARE(list->width(), 186);
+        w.resize(500, 300);
+        QTRY_COMPARE(list->geometry(), QRect(304, 40, 186, 250));
+
+        QTest::keyClick(&w, Qt::Key_G, Qt::AltModifier);
+        QVERIFY(w.eqPanelOpen() && w.mediaLibraryWindow->isHidden());
+        QTest::keyClick(&w, Qt::Key_G, Qt::AltModifier);
+        QVERIFY(!w.eqPanelOpen() && w.mediaLibraryWindow->isVisible());
+        QTest::keyClick(&w, Qt::Key_E, Qt::AltModifier);
+        QVERIFY(list->isHidden());
+        QTest::keyClick(&w, Qt::Key_E, Qt::AltModifier);
+        QVERIFY(list->isVisible());
+
+        // Leaving the skin gives both widgets back to their own windows.
+        w.isModernSkin = false;
+        w.releasePanels();
+        w.modernSkin = ModernSkinEngine();
+        w.syncStandalonePanels();
+        QCOMPARE(list->parentWidget(), w.playlistWindow);
+        QVERIFY(list->isVisible());
+        QVERIFY(!w.mediaLibraryWindow->isEmbedded() && w.mediaLibraryWindow->isHidden());
+    }
+
+    void testShippedBentoSkin() {
+        const QString path = QFINDTESTDATA("../skins/Steventechno-Bento");
+        QVERIFY(!path.isEmpty());
+        ModernSkinEngine skin;
+        QVERIFY(skin.loadSkin(path));
+        const auto &layout = skin.layout;
+        QVERIFY(layout.resizable && layout.hasEq && layout.hasPlaylist && layout.hasLibrary);
+        for (const auto &c : layout.controls)
+            for (const auto *key : {"image", "hoverimage", "downimage", "activeimage", "thumb", "fillimage", "notfoundimage"})
+                if (!c.get(key).isEmpty()) QVERIFY2(skin.hasBitmap(c.get(key)), qPrintable(c.get(key)));
+        for (int i = 0; i <= 10; ++i) {
+            int found = 0;
+            for (const auto &c : layout.controls)
+                found += i ? c.action == "EQ_BAND" && c.number("param") == i : c.action == "EQ_PREAMP";
+            QCOMPARE(found, 1);
+        }
+        QCOMPARE(resolveSkinForLoad("builtin:../default"), QString());
+    }
+
     void testUnusedPlayerCleanup() {
         // An idle second player can be released without ever loading a URL.
         auto *unused = new QMediaPlayer;

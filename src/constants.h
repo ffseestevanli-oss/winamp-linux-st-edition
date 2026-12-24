@@ -14,6 +14,7 @@
 #include <QDebug>
 #include <QCryptographicHash>
 #include <QDirIterator>
+#include <QCoreApplication>
 #include <algorithm>
 #include <cstring>
 #include <utility>
@@ -643,12 +644,34 @@ static inline bool isSkinArchivePath(const QString &path) {
         || path.endsWith(QLatin1String(".wal"), Qt::CaseInsensitive);
 }
 
+// Modern skins that ship with the player. They are saved as "builtin:<folder>"
+// because an AppImage is mounted at a different path on every start.
+static inline QStringList builtinSkinRoots() {
+    const QString appDir = QCoreApplication::applicationDirPath();
+    QStringList out = { appDir + "/../skins", appDir + "/skins" };
+    for (const QString &root : winampDataRoots(appDir))
+        out << (root + "/skins");
+    return out;
+}
+
+static inline QString builtinSkinDir(const QString &name) {
+    if (name.isEmpty() || name.contains('/') || name.startsWith('.'))
+        return QString();
+    for (const QString &root : builtinSkinRoots()) {
+        const QString dir = QDir(root).absoluteFilePath(name);
+        if (isModernSkinDir(dir)) return dir;
+    }
+    return QString();
+}
+
 // Directory whose bitmaps should be loaded for a saved skin selection.
 // Archives are extracted again. A missing file or directory yields empty,
 // and the caller falls back to the built-in default skin.
 static inline QString resolveSkinForLoad(const QString &savedPath) {
     if (savedPath.isEmpty())
         return QString();
+    if (savedPath.startsWith(QLatin1String("builtin:")))
+        return builtinSkinDir(savedPath.mid(8));
     if (isSkinArchivePath(savedPath)) {
         if (!QFile::exists(savedPath))
             return QString();

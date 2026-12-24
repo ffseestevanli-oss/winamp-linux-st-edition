@@ -95,6 +95,7 @@ public:
     
     // Pick up gen.bmp / genex.bmp from the skin that is loaded now.
     void refreshSkin() {
+        if (embedded) return;
         const QPixmap &gen = WinampBitmaps::instance().gen;
         hasFrame = !gen.isNull() && GenBmpLayout::fits(gen.size());
         letters = hasFrame ? GenBmpLayout::letters(gen.toImage()) : QVector<QPair<int, int>>();
@@ -111,6 +112,31 @@ public:
     }
 
     MediaIndex *mediaIndex() const { return index; }
+
+    // Show the library inside another window, without its own frame and in that
+    // window's colors. A null host makes it a separate, hidden window again.
+    void embed(QWidget *host, const QColor &background = {}, const QColor &text = {},
+               const QString &extraStyle = {}) {
+        if (bool(host) == embedded) return;
+        embedded = bool(host);
+        if (host) {
+            floatingGeometry = geometry();
+            floatingParent = parentWidget();
+            floatingMinimum = minimumSize();
+            setMinimumSize(0, 0);
+            setParent(host, Qt::Widget);
+            unsetCursor();
+            view->setColors(background, text);
+            view->setStyleSheet(view->styleSheet() + extraStyle);
+        } else {
+            setParent(floatingParent, Qt::Window | Qt::FramelessWindowHint);
+            setMinimumSize(floatingMinimum);
+            setGeometry(floatingGeometry);
+            refreshSkin();
+        }
+        updateLayout();
+    }
+    bool isEmbedded() const { return embedded; }
     
 signals:
     void playRequested(const QVector<LibraryTrack> &tracks, int start, bool shuffle);
@@ -118,6 +144,7 @@ signals:
     
 protected:
     void paintEvent(QPaintEvent*) override {
+        if (embedded) return;
         QPainter p(this);
         p.fillRect(rect(), bgColor);
         if (!hasFrame) {
@@ -188,6 +215,7 @@ protected:
     }
     
     void mousePressEvent(QMouseEvent *event) override {
+        if (embedded) return;
         if (event->button() == Qt::LeftButton) {
             if (closeRect().contains(event->pos())) {
                 closeHeld = true;
@@ -214,6 +242,7 @@ protected:
     }
     
     void mouseMoveEvent(QMouseEvent *event) override {
+        if (embedded) return;
         if (isResizing) {
             QPoint delta = waMouseGlobalPos(event) - resizeStartPos;
             QRect newGeom = resizeStartGeometry;
@@ -271,13 +300,13 @@ protected:
     
     void mouseDoubleClickEvent(QMouseEvent *event) override {
         // Double-click titlebar to close
-        if (event->pos().y() < GenBmpLayout::titleH) {
+        if (!embedded && event->pos().y() < GenBmpLayout::titleH) {
             hide();
         }
     }
     
     void keyPressEvent(QKeyEvent *event) override {
-        if (event->key() == Qt::Key_Escape) {
+        if (!embedded && event->key() == Qt::Key_Escape) {
             hide();
         } else {
             QWidget::keyPressEvent(event);
@@ -382,6 +411,10 @@ private:
     }
     
     void updateLayout() {
+        if (embedded) {
+            view->setGeometry(rect());
+            return;
+        }
         using L = GenBmpLayout;
         if (view) {
             view->setGeometry(L::leftW, L::titleH, width() - L::leftW - L::rightW,
@@ -397,6 +430,11 @@ private:
     QColor bgColor;
     QColor fgColor;
     
+    bool embedded = false;
+    QRect floatingGeometry;
+    QSize floatingMinimum;
+    QWidget *floatingParent = nullptr;
+
     bool isDragging;
     bool isResizing;
     ResizeEdge resizeEdge;
