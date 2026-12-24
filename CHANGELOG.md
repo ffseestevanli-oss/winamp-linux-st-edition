@@ -31,6 +31,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - The library opens attached to the other panels and is raised with them, without a taskbar entry of its own.
 - Resizing the library or playlist snaps its edges into line with the other panels.
 - The library and video windows snap like the equalizer and playlist, and every panel snaps to every other one, not only to the main window. The arrangement and the library's size are kept for the next start, and the library reopens if it was open.
+- Classic skins keep their layout while you use a modern skin such as Steventechno Party, also after a restart: which windows are open, their sizes and where they are. The player returns to its place in each kind of skin.
 - Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
 - Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.
 

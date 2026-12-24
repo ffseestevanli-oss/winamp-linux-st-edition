@@ -90,7 +90,9 @@ The public API is in [PLUGIN_DEVELOPMENT.md](../PLUGIN_DEVELOPMENT.md).
 - Resizing a panel (shade, double size) keeps the panels on its right and bottom edges flush.
 - KWin keeps a window on the screen when the window itself asks to move. For positions past the screen edge the dock sends `_NET_MOVERESIZE_WINDOW` instead, so the group keeps its shape.
 
-Native Wayland (`QT_QPA_PLATFORM=wayland`) does not dock panels, because `move()` is ignored there. Panels that a skin shows inside the main window are left alone. Offsets from the main window are stored in the `Panels` group of `winamp.conf`.
+Native Wayland (`QT_QPA_PLATFORM=wayland`) does not dock panels, because `move()` is ignored there. Panels that a skin shows inside the main window are left alone. Offsets from the main window are stored in the `Panels` group of `winamp.conf`. A panel that is not attached has its place on the screen there, under a `Loose` key.
+
+A modern skin that shows the library, equalizer or playlist itself closes those windows. `onSkinChanged` calls `rememberPlaces()` and notes whether the library was open before that, and opens them again with the next classic skin. The player has one position for classic and one for modern skins: `MainWindow/x` and `y` belong to the skin in use, `classicPos` or `modernPos` to the other kind.
 
 ## Playlist persistence
 

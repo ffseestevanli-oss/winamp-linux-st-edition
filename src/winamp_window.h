@@ -32,6 +32,7 @@
 #include <QToolTip>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <sys/resource.h>
 
 #include "compat.h"
@@ -814,19 +815,29 @@ public slots:
                     QMessageBox::warning(this, "Modern Skin", "No usable main layout with a Play button was found. Keeping the current skin.");
                 return;
             }
+            // Before any of the panels moves into this window
+            dock->rememberPlaces();
+            if (isVisible()) {
+                if (!modernSkin.layout.hasLibrary) reopenLibrary = mediaLibraryWindow->isVisible();
+                if (!isModernSkin) classicPos = pos();
+            }
+            const bool fromClassic = !isModernSkin;
             releasePanels();
             modernSkin = std::move(candidate);
             modernSkin.layout.splits = savedSplits;
             if (!savedTab.isEmpty()) showModernTab(savedTab);
             inlineFirst = 0;
             inlinePlaying = -1;
-            dock->rememberPlaces();
             isModernSkin = g_modernSkinActive = true;
             updateAvs();
             SkinCursors::instance().load(QString());
             playlistWindow->setPlaylistSkin(&modernSkin);
             refreshModernLayout();
+            if (fromClassic) returnTo(modernPos);
         } else {
+            const bool fromModern = isModernSkin;
+            if (fromModern && isVisible())
+                modernPos = isMaximized() ? normalGeometry().topLeft() : pos();
             isModernSkin = g_modernSkinActive = false;
             releasePanels();
             playlistWindow->setPlaylistSkin(nullptr);
@@ -847,11 +858,13 @@ public slots:
             
             // Restore classic fixed size before the panels dock to it again
             applyWindowSize();
+            if (fromModern) returnTo(classicPos);
             // Panels lined up at startup were left behind if the player has moved since
             if (!dock->hasPlace(eqWindow)) eqWindow->dockBelowMain();
             if (!dock->hasPlace(playlistWindow)) playlistWindow->dockRightOfMain();
             syncStandalonePanels();
         }
+        restoreLibrary();
         
         // Force all windows to repaint
         update();
@@ -868,6 +881,20 @@ public slots:
         QSettings s(configPath(), QSettings::IniFormat);
         activeSkinPath = source;
         s.setValue("skin", source);
+    }
+
+    // Opens the library window again, unless the skin shows the library itself.
+    void restoreLibrary() {
+        if (!isVisible() || modernSkin.layout.hasLibrary) return;
+        if (reopenLibrary && !mediaLibraryWindow->isVisible()) toggleLibrary();
+        reopenLibrary = false;
+    }
+
+    // Back to where the player was in the other kind of skin. Not when it has
+    // been taken to another screen since.
+    void returnTo(const std::optional<QPoint> &place) {
+        if (place && isVisible() && QGuiApplication::screenAt(*place) == screen())
+            dock->place(this, *place);
     }
 
     void setActiveSkinPath(const QString &path) { activeSkinPath = path; }
@@ -3665,6 +3692,9 @@ public:
         s.beginGroup("MainWindow");
         s.setValue("x", x());
         s.setValue("y", y());
+        // The skin in use has its place in x and y.
+        if (isModernSkin && classicPos) s.setValue("classicPos", *classicPos);
+        if (!isModernSkin && modernPos) s.setValue("modernPos", *modernPos);
         if (modernSize.isValid()) s.setValue("modernSize", modernSize);
         s.setValue("frostedGlass", frostedGlass);
         if (skinColorId.isEmpty()) s.remove("skinColor");
@@ -3726,9 +3756,10 @@ public:
         eqWindow->saveSettings(s);
         if (mediaLibraryWindow)
             mediaLibraryWindow->saveSettings(s);
-        // Skins with a library of their own leave this as it was.
-        if (mediaLibraryWindow && !modernSkin.layout.hasLibrary)
-            s.setValue("Library/open", mediaLibraryWindow->isVisible() || (isMinimized() && wasMediaLibVisible));
+        // In a skin with a library of its own: whether to open the window again after it.
+        if (mediaLibraryWindow)
+            s.setValue("Library/open", reopenLibrary || (!modernSkin.layout.hasLibrary
+                       && (mediaLibraryWindow->isVisible() || (isMinimized() && wasMediaLibVisible))));
         playlistWindow->saveSettings(s);
         if (videoWindow)
             videoWindow->saveSettings(s);
@@ -3753,6 +3784,8 @@ public:
             QPoint p(s.value("x").toInt(), s.value("y").toInt());
             if (QGuiApplication::screenAt(p)) move(p);  // skip off-screen (e.g. saved under Wayland)
         }
+        if (s.contains("classicPos")) classicPos = s.value("classicPos").toPoint();
+        if (s.contains("modernPos")) modernPos = s.value("modernPos").toPoint();
         modernSize = s.value("modernSize").toSize();
         frostedGlass = s.value("frostedGlass", true).toBool();
         setSkinColor(s.value("skinColor").toString());
@@ -3858,9 +3891,7 @@ public:
     void showPlayer() {
         show();
         syncStandalonePanels();
-        if (reopenLibrary && !modernSkin.layout.hasLibrary && !mediaLibraryWindow->isVisible())
-            toggleLibrary();
-        reopenLibrary = false;
+        restoreLibrary();
     }
 
 private:
@@ -4214,7 +4245,10 @@ private:
     MediaLibraryWindow *mediaLibraryWindow = nullptr;
     PanelDock *dock = nullptr;
     bool savedOnClose = false;
+    // The library window was open before a skin with its own library, or in the last session.
     bool reopenLibrary = false;
+    // Where the player was in the last classic and the last modern skin.
+    std::optional<QPoint> classicPos, modernPos;
     
     // Track child window visibility for minimize/restore grouping
     bool wasPlaylistVisible = false;

@@ -3,6 +3,7 @@
 #include "constants.h"
 
 #include <QEvent>
+#include <QGuiApplication>
 #include <QScreen>
 #include <QSettings>
 #include <QTimer>
@@ -290,7 +291,10 @@ void PanelDock::place(QWidget *widget, const QPoint &pos) {
     if (index < 0 || !waCanPositionWindows())
         return;
     panels[index].rect.setSize(widget->size());
-    moveTo(index, pos);
+    const QPoint shift = pos - panels[index].rect.topLeft();
+    const QVector<int> followers = index == 0 ? attachedTo(0) : QVector<int>{index};
+    for (int i : followers)
+        moveTo(i, panels[i].rect.topLeft() + shift);
 }
 
 bool PanelDock::hasPlace(const QWidget *widget) const {
@@ -646,6 +650,12 @@ void PanelDock::saveSettings(QSettings &s) const {
             s.setValue(panel.name, panel.offset);
         else
             s.remove(panel.name);
+        // One that stands on its own is kept by its place on the screen.
+        const QString loose = QStringLiteral("Loose") + panel.name;
+        if (panel.opened && !s.contains(panel.name))
+            s.setValue(loose, panel.rect.topLeft());
+        else
+            s.remove(loose);
     }
     s.endGroup();
 }
@@ -655,6 +665,11 @@ void PanelDock::loadSettings(QSettings &s) {
     for (int i = 1; i < panels.size(); ++i) {
         panels[i].hasOffset = s.contains(panels[i].name);
         panels[i].offset = s.value(panels[i].name).toPoint();
+        const QString loose = QStringLiteral("Loose") + panels[i].name;
+        if (s.contains(loose) && QGuiApplication::screenAt(s.value(loose).toPoint())) {
+            place(panels[i].widget, s.value(loose).toPoint());
+            panels[i].opened = true;
+        }
     }
     s.endGroup();
 }

@@ -47,6 +47,7 @@ public:
     void dragTo(const QPoint &globalPos);
     void endDrag();
 
+    // Moves one panel, or the main window with everything attached to it.
     void place(QWidget *panel, const QPoint &pos);
     // The geometry to use while the user resizes a panel to `wanted` by `edges`.
     QRect snapResize(QWidget *panel, const QRect &wanted, Qt::Edges edges);
@@ -56,7 +57,7 @@ public:
     void placeByStack(QWidget *panel);
     // True when the panel is attached to the main window.
     bool isAttached(const QWidget *panel) const;
-    // True when the panel has been open before, or was attached in the last session.
+    // True when the panel has been open before, now or in the last session.
     bool hasPlace(const QWidget *panel) const;
 
     // Call before closing several panels at once. Each one keeps its place, even

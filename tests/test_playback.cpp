@@ -727,14 +727,15 @@ private slots:
         w.onSkinChanged(party);
         QVERIFY(w.mediaLibraryWindow->isEmbedded());
         QVERIFY(!w.dock->isAttached(w.mediaLibraryWindow));
-        w.move(w.pos() + QPoint(40, 30));
+        const QPoint player = w.pos();
+        w.move(player + QPoint(40, 30));
 
         w.onSkinChanged(classic);
+        QCOMPARE(w.pos(), player);
         QVERIFY(w.eqWindow->isVisible() && w.eqWindow->isSnapped());
         QCOMPARE(w.eqWindow->pos(), w.pos() + QPoint(0, 116));
         QCOMPARE(w.playlistWindow->pos(), w.pos() + QPoint(275, 0));
-        if (!w.mediaLibraryWindow->isVisible())
-            w.toggleLibrary();
+        QVERIFY(w.mediaLibraryWindow->isVisible());
         QCOMPARE(w.mediaLibraryWindow->pos(), w.pos() + library);
         w.eqWindow->toggleShadeMode();
         QVERIFY(w.eqWindow->isSnapped() && w.playlistWindow->isSnapped());
@@ -755,6 +756,75 @@ private slots:
         QCOMPARE(w.playlistWindow->pos(), w.pos() + QPoint(275, 0));
     }
 
+    void testClassicLayoutSurvivesAModernSkin() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        const QString party = QFINDTESTDATA("../skins/Steventechno-Party");
+        const QString config = configPath();
+        const QByteArray before = [&] { QFile f(config); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
+        QFile::remove(config);
+        QVector<QRect> layout;
+        const auto panels = [](WinampWindow &w) {
+            return QVector<QRect>{w.geometry(), w.eqWindow->geometry(), w.playlistWindow->geometry(),
+                                  w.mediaLibraryWindow->geometry()};
+        };
+        const auto allOpen = [](WinampWindow &w) {
+            return w.eqWindow->isVisible() && w.playlistWindow->isVisible() && w.mediaLibraryWindow->isVisible();
+        };
+        QPoint partyPos;
+        {
+            WinampWindow w;
+            w.onSkinChanged(classic);
+            w.eqBtnOn = w.plBtnOn = true;
+            w.showPlayer();
+            w.dock->place(&w, QPoint(30, 40));
+            if (!w.mediaLibraryWindow->isVisible()) w.toggleLibrary();
+            w.playlistWindow->resize(330, 300);
+            w.mediaLibraryWindow->resize(590, 320);
+            // The library to the right of the playlist, the equalizer on its own
+            w.dock->place(w.mediaLibraryWindow, QPoint(30 + 275 + 330, 40));
+            w.dock->place(w.eqWindow, QPoint(20, 420));
+            QVERIFY(w.dock->isAttached(w.mediaLibraryWindow) && !w.dock->isAttached(w.eqWindow));
+            layout = panels(w);
+            for (int round = 0; round < 2; ++round) {
+                w.onSkinChanged(party);
+                QVERIFY(!w.eqWindow->isVisible() && !w.playlistWindow->isVisible());
+                if (round == 0) w.move(partyPos = QPoint(70, 10));
+                QCOMPARE(w.pos(), partyPos);
+                QCoreApplication::processEvents();
+                w.onSkinChanged(classic);
+                QVERIFY(allOpen(w));
+                QCOMPARE(panels(w), layout);
+            }
+            w.onSkinChanged(party);
+            w.saveAllSettings();
+        }
+        for (int start = 0; start < 2; ++start) {  // twice without leaving Party
+            WinampWindow w;
+            w.onSkinChanged(party);
+            w.showPlayer();
+            QCOMPARE(w.pos(), partyPos);
+            if (start == 1) {
+                w.onSkinChanged(classic);
+                QVERIFY(allOpen(w));
+                QCOMPARE(panels(w), layout);
+            }
+            w.saveAllSettings();
+        }
+        {
+            WinampWindow w;
+            w.onSkinChanged(classic);
+            w.showPlayer();
+            QVERIFY(allOpen(w));
+            QCOMPARE(panels(w), layout);
+            // A library closed by hand stays closed
+            w.toggleLibrary();
+            w.onSkinChanged(party);
+            w.onSkinChanged(classic);
+            QVERIFY(!w.mediaLibraryWindow->isVisible());
+        }
+        QFile f(config);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write(before) == before.size());
+    }
     void testLibraryReopensIfItWasOpen() {
         const QString config = configPath();
         const QByteArray before = [&] { QFile f(config); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();
