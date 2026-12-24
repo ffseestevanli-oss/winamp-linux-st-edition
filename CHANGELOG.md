@@ -35,6 +35,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Changed
 
+- The player uses less power. With nothing playing it no longer wakes the processor at all, and one second after a pause or stop it lets the sound device rest. The spectrum, AVS and Milkdrop pause while their window is hidden or minimized, and only the parts of the player that move are drawn again. Music keeps more sound ready, so the processor wakes less often. The song title scrolls only while music plays.
 - Preferences and all menus use the colors and font of the KDE color scheme. On other desktops they have a dark or light Winamp look. **Preferences → General Preferences** can force one of these.
 - Preferences follows the page order of Winamp 5 on Windows, and its display shows the page name and the live spectrum.
 - File Info, Jump to File, Play Location and the playlist generator use the same colors with a modern skin. With a classic skin they use the skin's own, from its `genex.bmp` or `pledit.txt`. Preferences and the menus can do so too, with **Same as the classic skin**.

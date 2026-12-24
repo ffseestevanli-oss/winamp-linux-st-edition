@@ -906,6 +906,7 @@ void PlaylistWindow::updateTotalTimeDisplay() {
     
     // Request a repaint to show the new time
     update();
+    emit totalsChanged();
 }
 
 void PlaylistWindow::promptSavePlaylist() {

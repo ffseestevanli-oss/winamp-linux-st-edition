@@ -69,7 +69,10 @@ public:
 
     void addView(QWidget *view);
     // For a skin that paints the frames itself in a small display.
-    void setSkinDisplay(QSize size) { skinDisplay = size; }
+    void setSkinDisplay(QSize size, QWidget *skin) {
+        skinDisplay = size;
+        skinWindow = skin;
+    }
     void fillMenu(QMenu *menu, QWidget *dialogParent);
     void browse(QWidget *parent);
     void chooseFolder(QWidget *parent);
@@ -85,10 +88,12 @@ signals:
     void presetsChanged();
 
 private:
+    friend class TestPlayback;
     void loadPresets();
     void scan(const QString &dir, const QString &group);
     void save(const char *key, const QVariant &value) const;
     void tick();
+    bool idle() const;
     void start();
     void stop();
     void readReply();
@@ -118,6 +123,7 @@ private:
     QElapsedTimer sent, shownFor;
     QVector<QPointer<QWidget>> views;
     QSize skinDisplay;
+    QPointer<QWidget> skinWindow;
     QPointer<QDialog> browser;
 
     // The latest block of sound and when it arrived.

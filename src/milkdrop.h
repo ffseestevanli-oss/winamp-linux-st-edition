@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QMenu>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QOpenGLWidget>
 #include <QOpenGLFunctions>
 #include <QCoreApplication>
@@ -13,6 +14,7 @@
 #include <QFile>
 #include <libprojectM/projectM.hpp>
 #include "constants.h"
+#include "on_screen.h"
 #include "pcm_feed.h"
 
 // Presets ship with the install prefix (and inside the AppImage). The host
@@ -44,7 +46,11 @@ public:
         
         // Timer driving projectM render at ~33fps
         renderTimer = new QTimer(this);
-        connect(renderTimer, &QTimer::timeout, this, QOverload<>::of(&MilkdropWindow::update));
+        connect(renderTimer, &QTimer::timeout, this, [this] {
+            // Rest while nothing plays or nobody looks. The next sound or key goes on.
+            if (awakeFor.elapsed() > 2000 || !isOnScreen(this)) renderTimer->stop();
+            else update();
+        });
     }
     
     ~MilkdropWindow() override {
@@ -63,6 +69,7 @@ public:
         const int n = copyStereoInt16(data, frames, channels, stereo, kMax);
         if (n > 0)
             pm->pcm()->addPCM16Data(stereo, static_cast<short>(n));
+        wake();
     }
     
     void feedPCMFloat(const float *data, int frames, int channels) {
@@ -73,6 +80,7 @@ public:
         const int n = copyMonoFloat(data, frames, channels, mono, kMax);
         if (n > 0)
             pm->pcm()->addPCMfloat(mono, n);
+        wake();
     }
     
     void nextPreset() { if (pm) pm->selectNext(true); }
@@ -134,7 +142,7 @@ protected:
             pm = nullptr;
         }
         
-        renderTimer->start(1000 / 33);
+        wake();
     }
     
     void resizeGL(int w, int h) override {
@@ -151,6 +159,7 @@ protected:
     
     void keyPressEvent(QKeyEvent *e) override {
         if (!pm) { QOpenGLWidget::keyPressEvent(e); return; }
+        wake();
         switch (e->key()) {
             case Qt::Key_Space: nextPreset(); break;
             case Qt::Key_Backspace: prevPreset(); break;
@@ -176,6 +185,7 @@ protected:
     
     void showEvent(QShowEvent *e) override {
         QOpenGLWidget::showEvent(e);
+        wake();
         setFocus();
     }
     
@@ -192,6 +202,11 @@ signals:
     void fullscreenChanged(bool fs);
     
 private:
+    void wake() {
+        awakeFor.start();
+        if (!renderTimer->isActive()) renderTimer->start(1000 / 33);
+    }
+
     void toggleFullScreen() {
         if (isFullScreen()) {
             showNormal();
@@ -205,5 +220,6 @@ private:
     
     projectM *pm = nullptr;
     QTimer *renderTimer;
+    QElapsedTimer awakeFor;
 };
 

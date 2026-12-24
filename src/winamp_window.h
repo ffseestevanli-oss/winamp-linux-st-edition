@@ -9,6 +9,8 @@
 #include <QFontMetrics>
 #include <QSystemTrayIcon>
 #include <QSettings>
+#include <QElapsedTimer>
+#include "on_screen.h"
 #include <QRandomGenerator>
 #include <QMessageBox>
 #include <QFileDialog>
@@ -162,18 +164,25 @@ public:
         titleTimer.setInterval(150);
         connect(&titleTimer, &QTimer::timeout, this, &WinampWindow::updateWindowTitle);
 
-        // Update timer (50ms = 20fps like original)
+        // Draws the player while something moves. updateActivity() starts and stops it.
         timer = new QTimer(this);
         connect(timer, &QTimer::timeout, this, &WinampWindow::updateDisplay);
-        timer->start(50);
-        
-        // Scroll timer for song title
-        scrollTimer = new QTimer(this);
-        connect(scrollTimer, &QTimer::timeout, this, [this]() {
-            scrollOffset++;
-            update();
+        qApp->installEventFilter(this);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+        // An open device keeps the sound hardware awake. By now it has played its last block.
+        sinkRest.setSingleShot(true);
+        sinkRest.setInterval(1000);
+        connect(&sinkRest, &QTimer::timeout, this, [this] {
+            if (player->playbackState() == QMediaPlayer::PlayingState) return;
+            if (audioSink) audioSink->suspend();
+            // Qt keeps the device of a paused player open. wakeOutput() connects it again.
+            if (player->playbackState() == QMediaPlayer::PausedState && !restingPlayer) {
+                restingPlayer = player;
+                restingOutput = audioOutput;
+                player->setAudioOutput(nullptr);
+            }
         });
-        scrollTimer->start(150);
+#endif
         
         // Both players stay connected. Gapless playback swaps the pointers, so a
         // connection made only on the original object would keep end-of-track,
@@ -184,6 +193,13 @@ public:
         // Create playlist and EQ windows
         playlistWindow = new PlaylistWindow(this);
         connect(playlistWindow, &PlaylistWindow::trackDoubleClicked, this, &WinampWindow::playTrack);
+        // Some skins draw the playlist in this window.
+        const auto *listed = playlistWindow->trackList()->model();
+        connect(playlistWindow, &PlaylistWindow::totalsChanged, this, &WinampWindow::stayAwake);
+        connect(listed, &QAbstractItemModel::rowsInserted, this, &WinampWindow::stayAwake);
+        connect(listed, &QAbstractItemModel::rowsRemoved, this, &WinampWindow::stayAwake);
+        connect(listed, &QAbstractItemModel::modelReset, this, &WinampWindow::stayAwake);
+        connect(listed, &QAbstractItemModel::dataChanged, this, &WinampWindow::stayAwake);
         eqWindow = new EqualizerWindow(this);
         hotkeys = new GlobalHotkeys(this);
         connect(hotkeys, &GlobalHotkeys::triggered, this, [this](int action) {
@@ -280,8 +296,7 @@ public:
         ++playbackGeneration;
         if (timer)
             timer->stop();
-        if (scrollTimer)
-            scrollTimer->stop();
+        qApp->removeEventFilter(this);
         if (player) {
             QObject::disconnect(player, nullptr, this, nullptr);
             waSetSource(player, QUrl());
@@ -648,8 +663,9 @@ public slots:
     // which runs regardless of window visibility) plus the current display
     // title, so the terminal UI can render without the GUI being shown.
     // Distribute the same logarithmic bands as the GUI across the terminal.
-    float tuiSpectrum(int column, int width) const {
+    float tuiSpectrum(int column, int width) {
         if (column < 0 || column >= width) return 0.f;
+        metersAsked.start();
         return spectrumData[column * spectrumBands / width];
     }
     const float *tuiVuMeters() const { return vuData; }         // L/R RMS, 0.0-1.0
@@ -881,9 +897,6 @@ public:
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     void updateMeters(const QAudioBuffer &buffer, int channels, int sampleCount) {
         const QAudioFormat fmt = buffer.format();
-        avs->feed(buffer);
-
-        // ---- VISUALIZATION (always runs, regardless of EQ) ----
         auto extractData = [&](const auto *data, float center, float scale) {
             const int n = qMin(sampleCount, 512);
             if (n <= 0 || channels <= 0) return;
@@ -930,12 +943,22 @@ public:
         case QAudioFormat::Float: extractData(buffer.constData<float>(), 0.f, 1.f); break;
         default: return;
         }
-        if (milkdropWindow && milkdropWindow->isVisible()) {
-            if (fmt.sampleFormat() == QAudioFormat::Int16)
-                milkdropWindow->feedPCMInt16(buffer.constData<qint16>(), sampleCount, channels);
-            else if (fmt.sampleFormat() == QAudioFormat::Float)
-                milkdropWindow->feedPCMFloat(buffer.constData<float>(), sampleCount, channels);
-        }
+    }
+
+    // Whether anything shows the levels: this window, the terminal, or Preferences.
+    bool metersWanted() const {
+        return (metersAsked.isValid() && metersAsked.elapsed() < 1000)
+            || (isOnScreen(this) && !movingRegion().isEmpty());
+    }
+
+    void feedVisualizers(const QAudioBuffer &buffer, int channels, int sampleCount) {
+        avs->feed(buffer);
+        if (metersWanted()) updateMeters(buffer, channels, sampleCount);
+        if (!isOnScreen(milkdropWindow)) return;
+        if (buffer.format().sampleFormat() == QAudioFormat::Int16)
+            milkdropWindow->feedPCMInt16(buffer.constData<qint16>(), sampleCount, channels);
+        else if (buffer.format().sampleFormat() == QAudioFormat::Float)
+            milkdropWindow->feedPCMFloat(buffer.constData<float>(), sampleCount, channels);
     }
 
     void processAudioBuffer(const QAudioBuffer &buffer) {
@@ -956,7 +979,7 @@ public:
 
         // A queued buffer can arrive after Pause or Stop cleared the display.
         if (player->playbackState() == QMediaPlayer::PlayingState)
-            updateMeters(buffer, channels, sampleCount);
+            feedVisualizers(buffer, channels, sampleCount);
 
         // ---- Output processing (EQ and/or balance) ----
         // QAudioOutput has no pan control. Whenever the equalizer is on, or
@@ -1000,6 +1023,8 @@ public:
                 releaseDspOutput();
                 return;
             }
+
+            if (audioSink->state() == QAudio::SuspendedState) audioSink->resume();
 
             if (eqOn && !eqFiltersReady) {
                 eq10_setup(eqState, eqChannels, static_cast<double>(sampleRate));
@@ -2029,6 +2054,7 @@ protected:
         state.openPage = page;
         state.spectrum = [this] {
             const bool playing = player->playbackState() == QMediaPlayer::PlayingState;
+            metersAsked.start();
             return playing ? QVector<float>(spectrumData, spectrumData + spectrumBands) : QVector<float>();
         };
         auto *prefs = new PreferencesDialog(this, state);
@@ -2823,22 +2849,40 @@ protected:
         memset(vuData, 0, sizeof(vuData));
     }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    void wakeOutput() {
+        if (restingPlayer) restingPlayer->setAudioOutput(restingOutput);
+        restingPlayer = nullptr;
+    }
+#endif
+
     void watchPlayer(QMediaPlayer *p) {
         if (!p)
             return;
         connect(p, &QMediaPlayer::playbackStateChanged, this, [this, p]() {
             titleTimer.start();
+            stayAwake();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+            if (p == restingPlayer && p->playbackState() != QMediaPlayer::PausedState) wakeOutput();
+#endif
             // The idle gapless player can stop while the active one is playing.
             if (p != player || p->playbackState() == QMediaPlayer::PlayingState) return;
             if (crossfadeActive && p->playbackState() == QMediaPlayer::PausedState && nextPlayer)
                 nextPlayer->pause();
             resetMeters();
+            if (p->playbackState() == QMediaPlayer::StoppedState) scrollOffset = 0;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+            sinkRest.start();
+#endif
             update();
         });
         connect(p, &QMediaPlayer::positionChanged, this, [this, p](qint64) {
-            if (p == player)
-                update();
+            if (p != player) return;
+            // The timer draws the position of a playing song.
+            if (p->playbackState() != QMediaPlayer::PlayingState) update();
+            updateActivity();
         });
+        connect(p, &QMediaPlayer::durationChanged, this, &WinampWindow::stayAwake);
         connect(p, &QMediaPlayer::hasVideoChanged, this, [this, p](bool hasVideo) {
             if (p == player)
                 applyVideoAvailability(hasVideo);
@@ -2851,6 +2895,7 @@ protected:
                 status == QMediaPlayer::BufferedMedia || status == QMediaPlayer::BufferingMedia))
                 applyCueSeek();
             handleActiveMediaStatus(p, status);
+            stayAwake();
         });
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         connect(p, &QMediaPlayer::metaDataChanged, this, [this, p]() {
@@ -3446,7 +3491,76 @@ public:
                 player->pause();
         }
         tickCrossfade();
-        update();
+        if (isOnScreen(this)) drawTick();
+        updateActivity();
+    }
+
+    // Something changed, or may be about to. Draw everything for a moment, then
+    // rest again if nothing plays.
+    void stayAwake() {
+        awakeFor.start();
+        updateActivity();
+    }
+    bool awake() const { return awakeFor.isValid() && awakeFor.elapsed() < 1000; }
+
+    // Runs the timer only while somebody can see something move, or while the
+    // end of the track needs watching. A playing song calls this regularly
+    // through positionChanged, so it notices when the window comes back.
+    void updateActivity() {
+        if (!timer || retiring) return;
+        const bool playing = player->playbackState() == QMediaPlayer::PlayingState;
+        int wait = 0;
+        if (playing && trackEndNear()) wait = SpectrumMs;
+        else if (isOnScreen(this) && awake()) wait = SpectrumMs;
+        else if (isOnScreen(this) && playing) wait = movingRegion().isEmpty() ? ScrollMs : SpectrumMs;
+        if (!wait) timer->stop();
+        else if (!timer->isActive() || timer->interval() != wait) timer->start(wait);
+    }
+
+    // A cue track's end and a crossfade need exact timing, even in the background.
+    bool trackEndNear() const {
+        const qint64 end = activeCueEndMs >= 0 ? activeCueEndMs : player->duration();
+        const qint64 left = end - player->position();
+        if (crossfadeActive || (activeCueEndMs >= 0 && !cueAtEnd && left < 1500)) return true;
+        return crossfadeOn && end > 0 && left < crossfadeSeconds * 1000 + 1500;
+    }
+
+    // The parts of the window that follow the sound: its spectrum and AVS displays.
+    QRegion movingRegion() const;
+
+    void drawTick() {
+        const bool playing = player->playbackState() == QMediaPlayer::PlayingState;
+        QRegion changed = movingRegion();
+        scrolledMs += timer->interval();
+        if (playing && !isModernSkin && scrolledMs >= ScrollMs) {
+            ++scrollOffset;
+            changed += classicRect(QRect(111, 27, 154, 6));
+        }
+        if (scrolledMs >= ScrollMs) scrolledMs = 0;
+        const qint64 half = shownPosition() / 500;
+        if (awake() || half != drawnHalfSecond) {
+            drawnHalfSecond = half;
+            update();
+        } else {
+            update(changed);
+        }
+    }
+    QRect classicRect(const QRect &r) const {
+        return doubleSize ? QRect(r.topLeft() * 2, r.size() * 2) : r;
+    }
+
+    // Input anywhere in the program can change what this window shows.
+    bool eventFilter(QObject *watched, QEvent *event) override {
+        switch (event->type()) {
+        case QEvent::MouseButtonPress: case QEvent::MouseButtonRelease: case QEvent::MouseMove:
+        case QEvent::Wheel: case QEvent::KeyPress: case QEvent::KeyRelease: case QEvent::Shortcut:
+        case QEvent::Drop: case QEvent::TouchBegin: case QEvent::TouchUpdate: case QEvent::TouchEnd:
+        case QEvent::WindowActivate: case QEvent::WindowDeactivate: case QEvent::Show: case QEvent::Hide:
+            stayAwake();
+            break;
+        default: break;
+        }
+        return QWidget::eventFilter(watched, event);
     }
 
     // The logo at the left end of the classic title bar opens the menu.
@@ -3736,6 +3850,9 @@ private:
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     QAudioSink *audioSink = nullptr;
     QIODevice *audioSinkDevice = nullptr;
+    QTimer sinkRest;
+    QMediaPlayer *restingPlayer = nullptr; // paused, without its output
+    QAudioOutput *restingOutput = nullptr;
 #endif
     eq10_t eqState[2];     // EQ filter state per channel (stereo max)
     int eqSampleRate = 0;  // Current configured sample rate
@@ -3745,8 +3862,13 @@ private:
     QVector<float> eqDspFloatBuf;  // Pre-allocated input buffer (resized on format change)
     QVector<float> eqDspOutBuf;    // Pre-allocated output buffer (resized on format change)
     QByteArray eqSinkPending;      // Tail of a short QAudioSink write, replayed next callback
+    static constexpr int SpectrumMs = 50; // 20 frames a second, like the original
+    static constexpr int ScrollMs = 150;  // a step of the song title
     QTimer *timer = nullptr;
-    QTimer *scrollTimer = nullptr;
+    QElapsedTimer awakeFor;
+    QElapsedTimer metersAsked;            // when something outside this window last read the levels
+    int scrolledMs = 0;
+    qint64 drawnHalfSecond = -1;
     QString currentFile;
     QString activeSkinPath;
     QNetworkAccessManager *networkManager = nullptr;
