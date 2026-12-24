@@ -1,6 +1,7 @@
 #include "winamp_window.h"
 #include "cover_art.h"
 #include "welcome.h"
+#include "app_theme.h"
 #include <QActionGroup>
 #include <QBitmap>
 
@@ -18,7 +19,7 @@ bool WinampWindow::modernVisible(const SkinControl &c) const {
     const auto &layout = modernSkin.layout;
     if (!layout.pageShown(c.tab) || (!c.offTab.isEmpty() && layout.pageShown(c.offTab))) return false;
     if (c.drawer.isEmpty()) {
-        if (c.action == "PLAYLIST" && !layout.rightOpen) return false;
+        if (c.action == "PLAYLIST" && !layout.rightOpen && layout.playlistTab.isEmpty()) return false;
         if ((c.action == "EQ_BAND" || c.action == "EQ_PREAMP") && !layout.leftOpen) return false;
     }
     if (c.drawer == "leftdrawer" && !layout.leftOpen) return false;
@@ -54,6 +55,10 @@ void WinampWindow::togglePanel(bool eq) {
         showModernTab(eqPanelOpen() ? other : layout.eqTab);
         return;
     }
+    if (!eq && !layout.playlistTab.isEmpty()) {
+        showModernTab(playlistOpen() ? layout.tabs.value(0) : layout.playlistTab);
+        return;
+    }
     if (eq ? layout.hasEq : layout.hasPlaylist) {
         bool &open = eq ? layout.leftOpen : layout.rightOpen;
         const QString target = eq ? (open ? layout.eqClosedLayout : layout.eqOpenLayout) : QString();
@@ -76,6 +81,12 @@ void WinampWindow::togglePanel(bool eq) {
 bool WinampWindow::eqPanelOpen() const {
     const auto &layout = modernSkin.layout;
     return layout.leftOpen && layout.pageShown(layout.eqTab);
+}
+
+bool WinampWindow::playlistOpen() const {
+    const auto &layout = modernSkin.layout;
+    if (!layout.hasPlaylist) return plBtnOn;
+    return layout.playlistTab.isEmpty() ? layout.rightOpen : layout.pageShown(layout.playlistTab);
 }
 
 bool WinampWindow::libraryOpen() const {
@@ -101,12 +112,10 @@ void WinampWindow::showModernTab(const QString &tab) {
         if (isModernSkin) arrangeModern();
         return;
     }
-    for (const auto &c : modernSkin.layout.controls) {
-        if (c.action != "TAB" || c.get("param").toLower() != tab) continue;
-        modernSkin.layout.activeTab = savedTab = tab;
-        if (isModernSkin) arrangeModern();
-        return;
-    }
+    // Before the window has its size, the saved page can be one of the narrow layout.
+    if (!modernSkin.layout.hasTab(tab)) return;
+    modernSkin.layout.activeTab = savedTab = tab;
+    if (isModernSkin) arrangeModern();
 }
 
 // Colors and style sheet for the library and the AVS buttons inside a skin.
@@ -151,6 +160,12 @@ QString WinampWindow::panelStyle(LibraryColors &look) const {
             "QPushButton:disabled {background:%5;}")
             .arg(button("flat"), button("hover"), button("active"), part("text.selected", Qt::white).name(),
                  button("disabled"));
+    if (layout.isNarrow()) // big enough for a finger
+        style += "* {font-size:14px;} QHeaderView::section {padding:6px 4px;}"
+                 "QPushButton {min-height:32px; padding:4px 10px;} QLineEdit {min-height:32px; padding:0 6px;}"
+                 "QTabBar::tab {min-height:28px; padding:4px 5px;}"
+                 "#folders::item {min-height:36px;} #allGroups, #back {text-align:left;}"
+                 "QScrollBar:vertical {width:14px;}";
     return style;
 }
 
@@ -160,12 +175,27 @@ void WinampWindow::setSkinColor(const QString &id) {
     skinColorId = accent.isValid() ? id : QString();
     if (!isModernSkin || modernSkin.layout.defaultAccent().isEmpty()) return;
     modernSkin.applyAccent(accent);
+    restylePanels();
+    update();
+}
+
+// Give the widgets inside the skin its colors, and sizes that suit its layout.
+void WinampWindow::restylePanels() {
+    const bool narrow = g_roomyMenus = modernSkin.layout.isNarrow();
     LibraryColors look;
     const QString style = panelStyle(look);
-    if (mediaLibraryWindow->isEmbedded()) mediaLibraryWindow->restyle(look, style);
-    if (avsBar) avsBar->setStyleSheet(avsBarStyle(look, style));
-    if (playlistWindow->trackList()->parentWidget() == this) playlistWindow->embedList(this, &modernSkin);
-    update();
+    if (mediaLibraryWindow->isEmbedded()) {
+        mediaLibraryWindow->restyle(look, style);
+        mediaLibraryWindow->setCompact(narrow);
+    }
+    if (avsBar) {
+        avsBar->setStyleSheet(avsBarStyle(look, style));
+        avsBar->setCompact(narrow);
+    }
+    if (playlistWindow->trackList()->parentWidget() == this) {
+        playlistWindow->setCompact(narrow);
+        playlistWindow->embedList(this, &modernSkin);
+    }
 }
 
 QString WinampWindow::avsBarStyle(const LibraryColors &look, const QString &style) {
@@ -232,6 +262,7 @@ void WinampWindow::arrangeModern() {
         modernSkin.glass = glass;
         update();
     }
+    const bool wasNarrow = layout.isNarrow();
     modernSkin.arrange(size());
     modernHovered = -1;
     // A skin can cut the two top corners off its window.
@@ -263,6 +294,7 @@ void WinampWindow::arrangeModern() {
             connect(avsBar, &AvsBar::fullScreenRequested, this, [this] { openAvs(true); });
         }
     }
+    if (wasNarrow != layout.isNarrow() || ((addLibrary || addAvs) && layout.isNarrow())) restylePanels();
     QRect list, library, picture, buttons;
     for (const auto &c : layout.controls) {
         if (!modernVisible(c)) continue;
@@ -338,6 +370,9 @@ void WinampWindow::releasePanels() {
     delete avsBar;
     avsPane = nullptr;
     avsBar = nullptr;
+    g_roomyMenus = false;
+    if (playlistWindow) playlistWindow->setCompact(false);
+    if (mediaLibraryWindow) mediaLibraryWindow->setCompact(false);
     if (playlistWindow && playlistWindow->trackList()->parentWidget() == this)
         playlistWindow->embedList(nullptr, nullptr);
     if (mediaLibraryWindow && mediaLibraryWindow->isEmbedded())
@@ -675,6 +710,7 @@ void WinampWindow::paintModern(QPainter &p) {
     p.drawPixmap(rect(), modernSkin.getBitmap(layout.background));
     const bool showAvs = !layout.resizable && avs->enabled() && !avs->frame().isNull() &&
                          player->playbackState() != QMediaPlayer::StoppedState;
+    const qreal scale = devicePixelRatioF();
     const double progress = trackLengthMs() > 0 ? double(shownPosition()) / trackLengthMs() : 0.;
     for (int i = 0; i < layout.controls.size(); ++i) {
         const auto &c = layout.controls[i];
@@ -704,15 +740,16 @@ void WinampWindow::paintModern(QPainter &p) {
         } else if (c.tag == "albumart") {
             refreshNowPlaying();
             if (nowArt.isNull()) {
-                p.drawPixmap(r, modernSkin.getBitmap(c.get("notfoundimage")));
+                p.drawPixmap(r, modernSkin.getSharpBitmap(c.get("notfoundimage"), scale));
                 continue;
             }
-            if (nowArtScaled.size() != r.size()) {
-                const QPixmap full = nowArt.scaled(r.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-                nowArtScaled = full.copy((full.width() - r.width()) / 2, (full.height() - r.height()) / 2,
-                                         r.width(), r.height());
+            const QSize wanted = (QSizeF(r.size()) * scale).toSize();
+            if (nowArtScaled.size() != wanted) {
+                const QPixmap full = nowArt.scaled(wanted, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                nowArtScaled = full.copy((full.width() - wanted.width()) / 2, (full.height() - wanted.height()) / 2,
+                                         wanted.width(), wanted.height());
             }
-            p.drawPixmap(r.topLeft(), nowArtScaled);
+            p.drawPixmap(r, nowArtScaled);
         } else if (c.tag == "grid") {
             QRect box = r;
             const QString kind = c.get("progress");
@@ -739,9 +776,9 @@ void WinampWindow::paintModern(QPainter &p) {
             else if (a == "SEEK") f = progress;
             else if (a == "EQ_BAND") f = eqWindow->getBandValue(c.number("param") - 1) / 63.;
             else if (a == "EQ_PREAMP") f = eqWindow->getPreampValue() / 63.;
-            auto thumb = modernSkin.getBitmap(c.get(i == modernPressed ? "downthumb"
-                                                    : i == modernHovered ? "hoverthumb" : "thumb"));
-            if (thumb.isNull()) thumb = modernSkin.getBitmap(c.get("thumb"));
+            QString thumbId = c.get(i == modernPressed ? "downthumb" : i == modernHovered ? "hoverthumb" : "thumb");
+            if (modernSkin.getBitmap(thumbId).isNull()) thumbId = c.get("thumb");
+            const auto thumb = modernSkin.getBitmap(thumbId);
             const int dx = r.width() - thumb.width(), dy = r.height() - thumb.height();
             const auto fill = modernSkin.getBitmap(c.get("fillimage"));
             if (!fill.isNull()) {
@@ -761,7 +798,7 @@ void WinampWindow::paintModern(QPainter &p) {
                 if (!bar.isEmpty()) p.drawPixmap(QRectF(bar), fill, part);
             }
             p.drawPixmap(r.x() + qRound(dx * (c.vertical() ? .5 : f)),
-                         r.y() + qRound(dy * (c.vertical() ? 1. - f : .5)), thumb);
+                         r.y() + qRound(dy * (c.vertical() ? 1. - f : .5)), modernSkin.getSharpBitmap(thumbId, scale));
         } else if (c.tag == "text") {
             const QString label = modernText(c);
             if (!c.get("needs").isEmpty()) {
@@ -844,19 +881,19 @@ void WinampWindow::paintModern(QPainter &p) {
             const bool active = (a == "SHUFFLE" && shuffleOn) || (a == "REPEAT" && repeatOn) ||
                 (a == "EQ_TOGGLE" && eqWindow->isEnabled()) || (a == "EQ_AUTO" && eqWindow->isAutoEnabled()) ||
                 (a == "EQ" && (layout.hasEq ? eqPanelOpen() : eqBtnOn)) ||
-                (a == "CROSSFADE" && crossfadeOn) || (a == "TAB" && c.get("param").toLower() == layout.activeTab) ||
-                (a == "PL" && (layout.hasPlaylist ? layout.rightOpen : plBtnOn));
+                (a == "CROSSFADE" && crossfadeOn) || (a == "TAB" && c.get("param").toLower() == layout.page()) ||
+                (a == "PL" && playlistOpen());
             QString key = i == modernPressed ? "downimage" : i == modernHovered ? "hoverimage" : "";
             // A lit toggle keeps its lit artwork under the pointer.
             if (layout.resizable && active && key == "hoverimage") key.clear();
-            auto pix = modernSkin.getBitmap(c.get(key));
+            auto pix = modernSkin.getSharpBitmap(c.get(key), scale);
             if (pix.isNull() && a == "REPEAT" && repeatOn && repeatTrack)
-                pix = modernSkin.getBitmap(c.get("activeoneimage"));
-            if (pix.isNull() && active) pix = modernSkin.getBitmap(c.get("activeimage"));
+                pix = modernSkin.getSharpBitmap(c.get("activeoneimage"), scale);
+            if (pix.isNull() && active) pix = modernSkin.getSharpBitmap(c.get("activeimage"), scale);
             // Diablo II normally swaps the panel artwork from a skin script.
             if (pix.isNull() && active && a == "EQ" && c.get("image").toLower() == "eq.off")
                 pix = modernSkin.getBitmap("eq.on");
-            if (pix.isNull()) pix = modernSkin.getBitmap(c.get("image"));
+            if (pix.isNull()) pix = modernSkin.getSharpBitmap(c.get("image"), scale);
             if (c.id() == "monster" && mediaChannels > 0)
                 pix = modernSkin.getBitmap(mediaChannels == 1 ? "player.songinfo.mono"
                     : mediaChannels == 2 ? "player.songinfo.stereo" : "player.songinfo.multi");

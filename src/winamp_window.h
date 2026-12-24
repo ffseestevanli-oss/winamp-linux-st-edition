@@ -731,6 +731,16 @@ public slots:
                 setMinimumSize(layout.minimumSize);
                 if (!main) setMaximumHeight(layout.size.height());
             }
+            // A phone's screen can be smaller than the usual size of the window.
+            if (const QScreen *display = screen(); display && !isMaximized()) {
+                const QRect room = display->availableGeometry();
+                if (wanted.width() > room.width() || wanted.height() > room.height()) {
+                    // An upright one is filled from top to bottom.
+                    const bool upright = wanted.width() > room.width() && room.height() > room.width();
+                    wanted = (upright ? room.size() : wanted.boundedTo(room.size())).expandedTo(minimumSize());
+                    move(room.topLeft());
+                }
+            }
             if (!isMaximized()) resize(wanted);
             return;
         }
@@ -871,6 +881,8 @@ public:
     void setSkinColor(const QString &id);
     void addSkinColorMenu(QMenu *skins);
     QString panelStyle(LibraryColors &look) const;
+    void restylePanels();
+    bool playlistOpen() const;
     static QString avsBarStyle(const LibraryColors &look, const QString &style);
     void arrangeModern();
     void releasePanels();
@@ -2232,7 +2244,7 @@ protected:
         eqTogAct->setChecked(modernSkin.layout.hasEq ? eqPanelOpen() : eqBtnOn);
         QAction *plTogAct = winMenu->addAction("Playlist editor\tAlt+E");
         plTogAct->setCheckable(true);
-        plTogAct->setChecked(modernSkin.layout.hasPlaylist ? modernSkin.layout.rightOpen : plBtnOn);
+        plTogAct->setChecked(playlistOpen());
         QAction *vidTogAct = winMenu->addAction("Video window");
         vidTogAct->setCheckable(true);
         vidTogAct->setChecked(videoWindow && videoWindow->isVisible());

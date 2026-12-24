@@ -519,6 +519,16 @@ AvsBar::AvsBar(AvsPlayer *player, QWidget *parent) : QWidget(parent), avs(player
     refresh();
 }
 
+void AvsBar::setCompact(bool on) {
+    previous->setText(on ? QString(QChar(0x2039)) : tr("Previous"));
+    next->setText(on ? QString(QChar(0x203a)) : tr("Next"));
+    choose->setText(on ? tr("Presets") : tr("Presets..."));
+    full->setText(on ? tr("Full") : tr("Full screen"));
+    if (on) setStyleSheet(styleSheet() + "QPushButton {padding:4px 6px; min-height:28px;}");
+    for (QPushButton *arrow : {previous, next}) arrow->setStyleSheet(on ? "min-width:20px;" : "");
+    refresh();
+}
+
 void AvsBar::refresh() {
     const bool on = avs->enabled();
     toggle->setText(on ? tr("Spectrum") : tr("AVS"));

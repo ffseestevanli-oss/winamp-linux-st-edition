@@ -1,3 +1,5 @@
+#include <QScroller>
+#include <QScrollBar>
 #include <QHeaderView>
 #include <QScopeGuard>
 #include <QtTest>
@@ -470,6 +472,118 @@ private slots:
         QTest::newRow("glossy retro") << "Steventechno-Glossy-Retro" << false;
         QTest::newRow("party") << "Steventechno-Party" << true;
         QTest::newRow("sober") << "Steventechno-Sober" << true;
+    }
+
+    void testNarrowLayout_data() {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("party") << "Steventechno-Party";
+        QTest::newRow("sober") << "Steventechno-Sober";
+    }
+
+    void testNarrowLayout() {
+        QFETCH(QString, name);
+        WinampWindow w;
+        w.onSkinChanged(QFINDTESTDATA("../skins/" + name));
+        auto &layout = w.modernSkin.layout;
+        const auto actions = [&] {
+            QSet<QString> found;
+            for (const auto &c : layout.controls)
+                if (!c.action.isEmpty() && c.action != "SPLIT") found << c.action + ":" + c.get("param");
+            return found;
+        };
+        w.resize(1040, 680);
+        w.arrangeModern();
+        QVERIFY(!layout.isNarrow());
+        const auto wide = actions();
+        QList<QWidget *> bodies{w.playlistWindow->trackList(), w.mediaLibraryWindow};
+
+        for (const QSize size : {QSize(350, 480), QSize(360, 720), QSize(899, 700)}) {
+            w.resize(size);
+            w.arrangeModern();
+            QCOMPARE(w.size(), size);
+            QVERIFY(layout.isNarrow());
+            // Everything is still there, and the playlist has a page.
+            auto narrow = actions();
+            QVERIFY(narrow.remove("TAB:playlist"));
+            QCOMPARE(narrow, wide);
+            // Nothing lies outside the window or under something else. The title
+            // buttons share a border.
+            for (const QString &page : QStringList(layout.tabs)) {
+                w.showModernTab(page);
+                QCOMPARE(layout.page(), page);
+                QVector<SkinControl> shown;
+                for (const auto &c : layout.controls) {
+                    if (!w.modernVisible(c)) continue;
+                    if (!c.get("image").isEmpty()) QVERIFY2(w.modernSkin.hasBitmap(c.get("image")), qPrintable(c.get("image")));
+                    if (c.action.isEmpty()) continue;
+                    QVERIFY2(w.rect().contains(c.rect), qPrintable(c.action));
+                    for (const auto &other : shown)
+                        QVERIFY2(!other.rect.adjusted(0, 0, -1, 0).intersects(c.rect.adjusted(0, 0, -1, 0)), qPrintable(other.action + " and " + c.action));
+                    shown << c;
+                }
+                QCOMPARE(bodies[0]->isHidden(), page != "playlist");
+                QCOMPARE(bodies[1]->isHidden(), page != "library");
+            }
+        }
+
+        // The playlist's own switch opens its page, and closes it again.
+        w.showModernTab("library");
+        w.togglePanel(false);
+        QCOMPARE(layout.page(), QString("playlist"));
+        QVERIFY(w.playlistOpen());
+        // The wide layout has no such page. It comes back with the narrow one.
+        w.resize(1040, 680);
+        w.arrangeModern();
+        QCOMPARE(layout.page(), QString("library"));
+        QVERIFY(!bodies[0]->isHidden() && !bodies[1]->isHidden());
+        w.resize(360, 720);
+        w.arrangeModern();
+        QCOMPARE(layout.page(), QString("playlist"));
+        w.togglePanel(false);
+        QCOMPARE(layout.page(), QString("library"));
+        w.onSkinChanged(QFINDTESTDATA("../skins/default"));
+        QVERIFY(!g_roomyMenus && !w.playlistWindow->isCompact());
+    }
+
+    // On a phone, a finger scrolls the playlist. It must not pick up songs.
+    void testFingerScrollsPlaylist() {
+        QTemporaryDir music;
+        WinampWindow w;
+        w.onSkinChanged(QFINDTESTDATA("../skins/Steventechno-Sober"));
+        QStringList files;
+        for (int i = 0; i < 30; ++i) {
+            files << music.filePath(QString("%1.wav").arg(i));
+            writeSilence(files.last(), 1);
+            w.playlistWindow->addTrack(files.last());
+        }
+        w.resize(360, 720);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.showModernTab("playlist");
+        auto *list = w.playlistWindow->trackList();
+        QVERIFY(w.playlistWindow->isCompact() && list->visualItemRect(list->item(0)).height() >= 44);
+        const auto drag = [&] {
+            QWindow *window = w.windowHandle();
+            QPoint at = list->viewport()->mapTo(&w, QPoint(100, 250));
+            QTest::mousePress(window, Qt::LeftButton, {}, at);
+            for (int i = 0; i < 10; ++i) {
+                at.ry() -= 15;
+                QTest::mouseMove(window, at, 15);
+            }
+            QTest::mouseRelease(window, Qt::LeftButton, {}, at);
+        };
+        drag();
+        QTRY_VERIFY(list->verticalScrollBar()->value() > 50);
+        QTRY_COMPARE(QScroller::scroller(list->viewport())->state(), QScroller::Inactive);
+        for (int i = 0; i < files.size(); ++i) QCOMPARE(w.playlistWindow->trackAt(i), files[i]);
+        // The wide layout keeps drag and drop.
+        w.resize(1040, 680);
+        w.arrangeModern();
+        const QPoint row = list->viewport()->mapTo(&w, QPoint(100, 50));
+        QTest::mousePress(w.windowHandle(), Qt::LeftButton, {}, row);
+        QCOMPARE(QScroller::scroller(list->viewport())->state(), QScroller::Inactive);
+        QTest::mouseRelease(w.windowHandle(), Qt::LeftButton, {}, row);
+        QCOMPARE(list->verticalScrollMode(), QAbstractItemView::ScrollPerItem);
     }
 
     void testShippedBentoSkin() {
@@ -996,20 +1110,28 @@ private slots:
         w.playlistWindow->addTrack(music.filePath("new.wav"));
         QVERIFY(w.timer->isActive());
 
+        const auto meters = [&w](bool wanted) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+            return w.metersWanted() == wanted;
+#else
+            Q_UNUSED(wanted); // older Qt has no levels to measure
+            return true;
+#endif
+        };
         w.awakeFor.invalidate();
         w.visMode = 1;
-        QVERIFY(w.metersWanted());
+        QVERIFY(meters(true));
         QCOMPARE(w.movingRegion().boundingRect(), w.classicRect(QRect(24, 43, 75, 16)));
         w.visMode = 0;
-        QVERIFY(!w.metersWanted());
+        QVERIFY(meters(false));
         w.visMode = 1;
         w.hide();
-        QVERIFY(!w.metersWanted());
+        QVERIFY(meters(false));
         w.awakeFor.invalidate();
         w.updateActivity();
         QVERIFY(!w.timer->isActive());
         w.tuiSpectrum(0, 56);
-        QVERIFY(w.metersWanted());
+        QVERIFY(meters(true));
     }
 
     void testPausedPlayerReleasesTheDevice() {

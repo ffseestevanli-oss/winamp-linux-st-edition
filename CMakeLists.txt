@@ -55,6 +55,7 @@ add_executable(winamp
     src/winamp_window.h
     src/modern_player.cpp
     src/skin_color.h
+    src/finger_scroll.h
     src/skin_color.cpp
     src/welcome.h
     src/welcome.cpp
@@ -307,6 +308,7 @@ add_test(NAME eq_dsp_test COMMAND winamp_tests)
 add_executable(playlist_tests
     tests/test_playlist.cpp
     src/skin_color.h
+    src/finger_scroll.h
     src/skin_color.cpp
     src/playlist.cpp
     src/media_index.h
@@ -362,6 +364,7 @@ add_executable(playback_tests
     src/winamp_window.h
     src/modern_player.cpp
     src/skin_color.h
+    src/finger_scroll.h
     src/skin_color.cpp
     src/welcome.h
     src/welcome.cpp

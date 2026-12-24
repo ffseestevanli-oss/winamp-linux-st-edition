@@ -187,14 +187,18 @@ struct AppTheme {
 };
 
 // Stylesheet for every menu of the player
+// On while the window has its phone layout, where menus need room for a finger
+inline bool g_roomyMenus = false;
+
 static inline QString waMenuStyle() {
-    return AppTheme::current().fill(QStringLiteral(
+    const QString style = AppTheme::current().fill(QStringLiteral(
         "QMenu { background: @window; color: @text; border: 1px solid @line; padding: 4px 0; menu-scrollable: 1; }"
         "QMenu::item { background: transparent; color: @text; padding: 5px 28px 5px 30px; }"
         "QMenu::item:selected { background: @accent; color: @accentText; }"
         "QMenu::item:disabled { background: transparent; color: @faded; }"
         "QMenu::indicator { width: 14px; height: 14px; left: 8px; }"
         "QMenu::separator { height: 1px; background: @line; margin: 4px 8px; }"));
+    return g_roomyMenus ? style + "QMenu::item { padding: 10px 28px 10px 30px; }" : style;
 }
 
 // Fusion with a flat check box in the accent color

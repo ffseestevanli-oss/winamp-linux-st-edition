@@ -1,3 +1,4 @@
+#include "finger_scroll.h"
 #include "app_theme.h"
 #include "playlist.h"
 #include "file_dialogs.h"
@@ -377,7 +378,7 @@ public:
     }
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override {
-        return QSize(40, option.fontMetrics.height() + 4);
+        return QSize(40, playlist->isCompact() ? 44 : option.fontMetrics.height() + 4);
     }
 
 private:
@@ -400,6 +401,8 @@ void PlaylistWindow::embedList(QWidget *host, const ModernSkinEngine *skin) {
         listWidget->setItemDelegate(new QStyledItemDelegate(this));
     delete previous;
     applyPlaylistColors();
+    setFingerScroll(listWidget, host && compact);
+    if (!host || !compact) listWidget->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
     if (!host) updateListGeometry();
 }
 
@@ -429,7 +432,7 @@ void PlaylistWindow::applyPlaylistColors() {
             .arg(useCustomPlaylistFont ? playlistFontFamily
                  : listHostSkin ? QApplication::font().family() : QStringLiteral("Sans Serif"))
             .arg(useCustomPlaylistFont ? QString("%1pt").arg(playlistFontSize)
-                                       : listHostSkin ? QStringLiteral("12px") : QStringLiteral("9pt"))
+                                       : listHostSkin ? QString(compact ? "14px" : "12px") : QStringLiteral("9pt"))
             .arg(colors.value("wasabi.list.text.selected.background", Qt::darkGray).name())
             .arg(colors.value("wasabi.list.text.selected", Qt::white).name())
             + (listHostSkin ? QString( // the same scroll bar as the library beside it

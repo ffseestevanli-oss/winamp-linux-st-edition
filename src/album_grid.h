@@ -18,6 +18,9 @@ public:
     int tileSide() const { return m_tileSide; }
     void setColors(const QColor &background, const QColor &text);
 
+    // Names in rows that are easy to tap
+    void setRoomyRows(bool on);
+
     // `key` changes when the album's files do. `files` are searched for a cover.
     static void setAlbum(QListWidgetItem *item, const QString &name, const QString &key,
                          const QStringList &files);
@@ -29,6 +32,7 @@ protected:
 
 private:
     friend class AlbumTileDelegate;
+    friend class NameRowDelegate;
     void updateTiles();
 
     CoverLoader *m_covers;
@@ -37,5 +41,6 @@ private:
     QColor m_background = Qt::black;
     QColor m_text = Qt::green;
     bool m_coverMode = false;
+    bool m_roomyRows = false;
     int m_tileSide = 0; // 0 = share the width
 };
