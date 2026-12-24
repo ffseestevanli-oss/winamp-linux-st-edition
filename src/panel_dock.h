@@ -45,7 +45,8 @@ public:
 
     void place(QWidget *panel, const QPoint &pos);
     // Flush against everything attached to the main window, on the first side with
-    // room: below, right, left, above. Failing that, below and less tall.
+    // room: below, right, left, above. Failing that, below and less tall, moving
+    // the group up when even that does not fit.
     void placeByStack(QWidget *panel);
     // True when the panel is attached to the main window.
     bool isAttached(const QWidget *panel) const;
