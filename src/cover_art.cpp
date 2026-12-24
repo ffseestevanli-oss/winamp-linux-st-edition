@@ -229,6 +229,7 @@ void CoverLoader::clear() {
     m_requested.clear();
     m_missing.clear();
     m_covers.clear();
+    emit cleared();
 }
 
 void CoverLoader::startNext() {

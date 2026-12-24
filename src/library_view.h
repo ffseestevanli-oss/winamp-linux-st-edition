@@ -8,6 +8,7 @@
 #include "media_index.h"
 
 class AlbumGrid;
+class CoverLoader;
 class QFileSystemModel;
 class QLabel;
 class QLineEdit;
@@ -78,10 +79,14 @@ private:
     Tab tab() const;
     void rebuild();        // after the tab, the search or the library changed
     void showSelection();  // tracks of the chosen artists, albums or genres
+    void showTracks();     // the same, less the albums not chosen above them
+    // Sorts tracks, given by position, into artists, albums or genres.
+    QVector<Group> makeGroups(const QVector<int> &tracks, Tab kind) const;
+    void fillList(AlbumGrid *list, const QVector<Group> &groups, bool albums) const;
     void updateButtons();
     void updateStatus();
     void updateAlbumHeader();
-    QVector<Group> selectedGroups() const;
+    static QVector<Group> selectedGroups(const AlbumGrid *list, const QVector<Group> &groups);
     void act(Action action);
     void shuffleAll();
     void showContextMenu(QWidget *view, const QPoint &pos);
@@ -96,6 +101,8 @@ private:
     QPushButton *m_allAlbums;
     QPushButton *m_coverToggle;
     AlbumGrid *m_groupList;
+    AlbumGrid *m_artistAlbums; // above the tracks of the chosen artists
+    CoverLoader *m_covers;
     QTreeView *m_trackView;
     LibraryTrackModel *m_model;
     QTreeView *m_folderView;
@@ -107,6 +114,7 @@ private:
     QPushButton *m_rescan;
     QLabel *m_status;
     QVector<Group> m_groups;
+    QVector<Group> m_albumGroups; // rows of m_artistAlbums
     QVector<int> m_matches; // tracks that match the search
     bool m_albumCovers = true;
     bool m_checkedFolders = false;

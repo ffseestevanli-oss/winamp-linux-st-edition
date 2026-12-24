@@ -32,6 +32,7 @@ private slots:
     void testCoverSources();
     void testCoverLoader();
     void testAlbumCoverGrid();
+    void testArtistAlbums();
 
 private:
     QString addSong(const QString &name, const QString &artist, const QString &album,
@@ -371,6 +372,66 @@ void TestLibrary::testAlbumCoverGrid() {
     view.m_tabs->setCurrentIndex(LibraryView::Artists);
     QVERIFY(!grid->coverMode());
     QVERIFY(!view.m_allAlbums->isVisible());
+}
+
+void TestLibrary::testArtistAlbums() {
+    addSong("A/1.mp3", "Ann", "A", "Rock", 1);
+    addSong("A/2.mp3", "Ann", "A", "Rock", 2);
+    addSong("B/1.mp3", "Ann", "B", "Rock");
+    addSong("loose.mp3", "Ann", "", "Rock");
+    addSong("C/1.mp3", "Bob", "C", "Rock");
+    MediaIndex index(cache());
+    LibraryView view(&index);
+    view.resize(900, 600);
+    scan(index);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    AlbumGrid *albums = view.m_artistAlbums;
+    const auto click = [](AlbumGrid *list, int row) {
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, {},
+                          list->visualItemRect(list->item(row)).center());
+    };
+    view.m_tabs->setCurrentIndex(LibraryView::Artists);
+    QVERIFY(!albums->isVisible());
+
+    click(view.m_groupList, 0);
+    QVERIFY(albums->isVisible());
+    QCOMPARE(albums->count(), 3);
+    QCOMPARE(albums->item(0)->text(), QString("A - Ann (2)"));
+    QCOMPARE(albums->item(2)->text(), QString("Unknown album (1)"));
+    QCOMPARE(view.m_model->rowCount(), 4);
+    QCOMPARE(view.m_shuffle->text(), QString("Shuffle artist"));
+
+    // Tiles keep their size and sit side by side.
+    QTRY_COMPARE(albums->gridSize(), QSize(150, 150));
+    QTRY_COMPARE(albums->visualItemRect(albums->item(1)).topLeft(), QPoint(150, 0));
+    click(albums, 0);
+    QCOMPARE(view.m_model->rowCount(), 2);
+    QCOMPARE(view.m_shuffle->text(), QString("Shuffle album"));
+    QSignalSpy play(&view, &LibraryView::playRequested);
+    view.m_shuffle->click();
+    QCOMPARE(play.at(0).at(0).value<QVector<LibraryTrack>>().size(), 2);
+
+    // The artist is still chosen. Clicking it again lists every album's songs.
+    click(view.m_groupList, 0);
+    QCOMPARE(view.m_model->rowCount(), 4);
+    QVERIFY(albums->selectedItems().isEmpty());
+    QCOMPARE(view.m_shuffle->text(), QString("Shuffle artist"));
+
+    click(albums, 1);
+    click(view.m_groupList, 1);
+    QCOMPARE(albums->count(), 1);
+    QCOMPARE(view.m_model->rowCount(), 1);
+    QCOMPARE(view.m_model->tracks()[0].artist, QString("Bob"));
+
+    // A new library list must not leave rows that point at other songs.
+    click(albums, 0);
+    QVERIFY(QFile::remove(music() + "/A/1.mp3"));
+    scan(index);
+    QCOMPARE(view.m_model->rowCount(), 4);
+    QVERIFY(!albums->isVisible());
+    view.m_tabs->setCurrentIndex(LibraryView::Albums);
+    QVERIFY(!albums->isVisible());
 }
 
 QTEST_MAIN(TestLibrary)
