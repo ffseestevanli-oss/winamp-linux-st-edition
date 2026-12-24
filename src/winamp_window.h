@@ -78,7 +78,7 @@ class WinampWindow : public QWidget {
 public:
     WinampWindow(QWidget *parent = nullptr) : QWidget(parent), isDragging(false),
                  volume(200), hoveredButton(-1), pressedButton(-1),
-                 shuffleOn(false), repeatOn(false), eqBtnOn(false), plBtnOn(false),
+                 shuffleOn(false), repeatOn(false), eqBtnOn(false), plBtnOn(true),
                  repeatTrack(false), stopAfterCurrent(false),
                  isDraggingVolume(false), isDraggingPos(false), isDraggingBalance(false), 
                  scrollOffset(0), balance(0),

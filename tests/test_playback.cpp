@@ -418,6 +418,24 @@ private slots:
                      qPrintable(QString::number(area->widget()->minimumSizeHint().width())));
     }
 
+    void testClassicFirstStartShowsThePlaylist() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        QVERIFY(!classic.isEmpty());
+        const QString config = configPath(), aside = config + ".aside";
+        const bool had = QFile::exists(config);
+        QVERIFY(!had || QFile::rename(config, aside));
+        bool shown = false;
+        {
+            WinampWindow w;
+            w.onSkinChanged(classic);
+            w.showPlayer();
+            shown = w.playlistWindow->isVisible() && !w.eqWindow->isVisible();
+        }
+        QFile::remove(config);
+        QVERIFY(!had || QFile::rename(aside, config));
+        QVERIFY(shown);
+    }
+
     void testShippedBentoSkin_data() {
         QTest::addColumn<QString>("name");
         QTest::addColumn<bool>("glass");
