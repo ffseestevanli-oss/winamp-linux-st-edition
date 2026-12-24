@@ -305,7 +305,7 @@ def no_cover():
     save(img, "no-cover")
 
 
-def draw(caption_button):
+def draw_glossy():
     # The row of player buttons glows in rainbow order.
     icon_button("prev", 38, 30, tint=RAINBOW[0])
     icon_button("play", 46, 30, tint=RAINBOW[1])
@@ -319,9 +319,9 @@ def draw(caption_button):
     glyph(ImageDraw.Draw(one), "repeat1", 19, 13, (255, 255, 255, 255))
     save(one, "repeat-one")
     icon_button("mute", 26, 22, icons="speaker")
-    caption_button("minimize", 29, 20, left_cut=6)
-    caption_button("maximize", 29, 20)
-    caption_button("close", 46, 20, right_cut=6)
+    glossy_caption_button("minimize", 29, 20, left_cut=6)
+    glossy_caption_button("maximize", 29, 20)
+    glossy_caption_button("close", 46, 20, right_cut=6)
     corners()
     icon_button("menu", 24, 18, radius=4)
     tab("library", "LIBRARY", 96, 26)
@@ -341,13 +341,100 @@ def draw(caption_button):
     no_cover()
 
 
+def flat(w, h, fill, radius):
+    img = canvas(w, h)
+    ImageDraw.Draw(img).rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius * S, fill=fill)
+    return img
+
+
+def flat_icon(name, size, tint, icons=None, toggle=False, scale=1.0):
+    """A flat round button in one color. A toggle is quiet until it is on."""
+    white = (255, 255, 255)
+    faces = {"normal": (tint + (255,), NIGHT), "hover": (mix(tint, white, .4) + (255,), NIGHT),
+             "down": (mix(tint, NIGHT, .35) + (255,), NIGHT)}
+    if toggle:
+        faces = {"normal": ((255, 255, 255, 46), white), "hover": ((255, 255, 255, 92), white),
+                 "down": (mix(tint, NIGHT, .35) + (255,), NIGHT), "active": (tint + (255,), NIGHT)}
+    for state, (fill, ink) in faces.items():
+        img = flat(size, size, fill, size / 2)
+        # A play triangle looks centered a little to the right.
+        side = round(size * S / scale)
+        mark = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        middle = side / S / 2
+        glyph(ImageDraw.Draw(mark), icons or name, middle, middle, ink + (255,))
+        img.alpha_composite(mark.resize(img.size, Image.LANCZOS))
+        save(img, f"{name}-{state}")
+
+
+def flat_text(name, label, w, h, tint, size=9, toggle=False):
+    """A flat labelled button. The color is darkened so white text reads on it."""
+    font = ImageFont.truetype(str(FONT), size * S)
+    quiet = mix(tint, NIGHT, .58)
+    faces = {"normal": quiet, "hover": mix(tint, NIGHT, .38), "down": mix(tint, NIGHT, .78)}
+    if toggle:
+        faces["active"] = tint
+    for state, fill in faces.items():
+        img = flat(w, h, fill + (255,), 4)
+        ink = NIGHT if state == "active" else TEXT
+        ImageDraw.Draw(img).text((w * S / 2, h * S / 2), label, font=font, fill=ink + (255,), anchor="mm")
+        save(img, f"{name}-{state}")
+
+
+def flat_tab(name, label, w, h):
+    font = ImageFont.truetype(str(FONT), 11 * S)
+    for state in ("normal", "hover", "down", "active"):
+        lit = state in ("active", "down")
+        img = flat(w, h, (255, 255, 255, 26 if lit else 14 if state == "hover" else 0), 0)
+        if lit:
+            img.paste(gradient(w * S, 2 * S, RAINBOW), (0, (h - 2) * S))
+        ink = TEXT if state != "normal" else (196, 172, 198)
+        ImageDraw.Draw(img).text((w * S / 2, h * S / 2), label, font=font, fill=ink + (255,), anchor="mm")
+        save(img, f"tab-{name}-{state}")
+
+
+def draw_party():
+    for i, name in enumerate(("prev", "play", "pause", "stop", "next", "eject")):
+        flat_icon(name, 46 if name == "play" else 36, RAINBOW[(0, 1, 2, 4, 5, 6)[i]],
+                  scale=1.45 if name == "play" else 1.0)
+    flat_icon("shuffle", 36, RAINBOW[8], toggle=True)
+    flat_icon("repeat", 36, MAGENTA, toggle=True)
+    one = flat(36, 36, MAGENTA + (255,), 18)
+    glyph(ImageDraw.Draw(one), "repeat1", 18, 18, NIGHT + (255,))
+    save(one, "repeat-one")
+    for state, ink in (("normal", TEXT), ("hover", MAGENTA), ("down", CYAN)):
+        img = canvas(26, 22)
+        glyph(ImageDraw.Draw(img), "speaker", 13, 11, ink + (255,))
+        save(img, f"mute-{state}")
+        img = canvas(24, 18)
+        glyph(ImageDraw.Draw(img), "menu", 12, 9, (MAGENTA if state == "normal" else TEXT) + (255,))
+        save(img, f"menu-{state}")
+    flat_caption_button("minimize", 29, 20, left_cut=6)
+    flat_caption_button("maximize", 29, 20)
+    flat_caption_button("close", 46, 20, right_cut=6)
+    corners()
+    flat_tab("library", "LIBRARY", 96, 28)
+    flat_tab("visualizer", "VISUALIZER", 118, 28)
+    flat_tab("equalizer", "EQUALIZER", 114, 28)
+    for name, color in zip(("add", "rem", "sel", "misc", "list"), (4, 0, 2, 6, 8)):
+        flat_text("pl-" + name, name.upper(), 44, 20, RAINBOW[color])
+    flat_text("eq-on", "ON", 48, 22, RAINBOW[4], 10, toggle=True)
+    flat_text("eq-auto", "AUTO", 54, 22, RAINBOW[5], 10, toggle=True)
+    flat_text("eq-presets", "PRESETS", 82, 22, RAINBOW[7], 10)
+    flat_text("eq-reset", "RESET", 64, 22, RAINBOW[0], 10)
+    flat_text("milkdrop", "OPEN MILKDROP", 124, 22, MAGENTA, 10)
+    thumb("seek-thumb", 14, 14)
+    thumb("volume-thumb", 12, 12)
+    thumb("eq-thumb", 18, 12)
+    tracks()
+    no_cover()
+
+
 def main():
     global OUT
-    for skin, caption_button in (("Steventechno-Glossy-Retro", glossy_caption_button),
-                                 ("Steventechno-Party", flat_caption_button)):
+    for skin, draw in (("Steventechno-Glossy-Retro", draw_glossy), ("Steventechno-Party", draw_party)):
         OUT = ROOT / "skins" / skin / "images"
         OUT.mkdir(parents=True, exist_ok=True)
-        draw(caption_button)
+        draw()
 
 
 if __name__ == "__main__":

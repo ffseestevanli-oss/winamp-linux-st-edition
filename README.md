@@ -103,7 +103,7 @@ The XML renderer supports main layouts, groups, bitmap controls, text, spectrum 
 
 ### Bento
 
-Two skins ship with the player, both in the "DD Party" style with rainbow edges and magenta accents. **Steventechno Glossy Retro** has solid panels and glossy title buttons. **Steventechno Party** has frosted glass and flat title buttons. Each is one resizable window with the library, playlist, equalizer, visualizer and cover art. Pick one under **Preferences → Skins → Modern Skins**. Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws their artwork.
+Two skins ship with the player, both in the "DD Party" style with rainbow edges and magenta accents. **Steventechno Glossy Retro** has solid panels and glossy title buttons. **Steventechno Party** has one frosted glass panel on top and flat, colorful buttons. Each is one resizable window with the library, playlist, equalizer, visualizer and cover art. Pick one under **Preferences → Skins → Modern Skins**. Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws their artwork.
 
 The frosted glass shows the desktop blurred behind the window, and the desktop has to do the blurring:
 

@@ -125,7 +125,7 @@
     <truetypefont id="st.font.bold" file="fonts/SteventechnoDisplay-Bold.ttf"/>
 
     <color id="st.window" value="12,12,22"/>
-    <color id="st.panel" value="24,8,26"/>
+    <color id="st.panel" value="14,12,24"/>
     <color id="st.well" value="14,12,24"/>
     <color id="st.edge" value="168,30,112"/>
     <color id="st.groove" value="62,24,58"/>
@@ -141,68 +141,52 @@
     <color id="wasabi.list.text.selected.background" value="150,24,112"/>
     <color id="wasabi.list.column.background" value="63,14,54"/>
 
-    <color id="st.pane" value="st.well"/>
-    <color id="st.title.top" value="72,20,66"/>
-    <color id="st.title.bottom" value="62,14,53"/>
-    <color id="st.title.a" value="50,4,32"/>
-    <color id="st.title.b" value="74,28,60"/>
-    <color id="st.title.c" value="150,22,58"/>
-    <color id="st.title.d" value="166,14,82"/>
-    <color id="st.now.a" value="74,14,60"/>
-    <color id="st.now.b" value="20,10,28"/>
-    <color id="st.now.c" value="30,12,40"/>
+    <color id="st.body" value="14,12,24"/>
+    <color id="st.line" value="74,26,66"/>
+    <color id="st.top.a" value="84,16,66"/>
+    <color id="st.top.b" value="38,12,46"/>
+    <color id="st.top.c" value="52,18,72"/>
 
     <!-- Frosted glass: used instead of the colors above while the desktop
          blurs behind the window. Dark enough to read on a white wallpaper. -->
     <color id="glass.st.window" value="32,6,36,166"/>
-    <color id="glass.st.pane" value="14,12,24,70"/>
-    <color id="glass.st.title.top" value="72,20,66,90"/>
-    <color id="glass.st.title.bottom" value="62,14,53,60"/>
-    <color id="glass.st.title.a" value="50,4,32,110"/>
-    <color id="glass.st.title.b" value="74,28,60,90"/>
-    <color id="glass.st.title.c" value="150,22,58,150"/>
-    <color id="glass.st.title.d" value="166,14,82,150"/>
-    <color id="glass.st.now.a" value="74,14,60,110"/>
-    <color id="glass.st.now.b" value="20,10,28,50"/>
-    <color id="glass.st.now.c" value="30,12,40,90"/>
+    <color id="glass.st.top.a" value="110,14,72,70"/>
+    <color id="glass.st.top.b" value="30,8,40,30"/>
+    <color id="glass.st.top.c" value="60,16,86,50"/>
     <color id="glass.st.edge" value="255,79,216,150"/>
     <color id="glass.st.groove" value="255,255,255,60"/>
     <color id="glass.st.dim" value="244,222,242"/>
     <color id="glass.st.pink" value="255,184,240"/>
     <color id="glass.st.cyan" value="176,236,255"/>
 
-    <!-- Glass buttons in the media library -->
-    <color id="library.button.top" value="152,92,146"/>
-    <color id="library.button.middle" value="104,42,96"/>
-    <color id="library.button.bottom" value="45,12,43"/>
-    <color id="library.button.glow" value="118,28,98"/>
-    <color id="library.button.edge" value="182,54,152"/>
+    <!-- Flat buttons in the media library -->
+    <color id="library.button.flat" value="84,24,74"/>
+    <color id="library.button.hover" value="128,34,106"/>
+    <color id="library.button.active" value="186,40,136"/>
+    <color id="library.button.disabled" value="38,20,42"/>
   </elements>
 
   <!-- Left pane: library, visualizer and equalizer share one place -->
   <groupdef id="st.left">
-    <button id="tab-library" action="TAB" x="6" y="0" param="library" image="st.tab-library-normal" hoverImage="st.tab-library-hover" downImage="st.tab-library-down" activeImage="st.tab-library-active" tooltip="Media library"/>
-    <button id="tab-visualizer" action="TAB" x="104" y="0" param="visualizer" image="st.tab-visualizer-normal" hoverImage="st.tab-visualizer-hover" downImage="st.tab-visualizer-down" activeImage="st.tab-visualizer-active" tooltip="Visualizer"/>
-    <button id="tab-equalizer" action="TAB" x="224" y="0" param="equalizer" image="st.tab-equalizer-normal" hoverImage="st.tab-equalizer-hover" downImage="st.tab-equalizer-down" activeImage="st.tab-equalizer-active" tooltip="Equalizer"/>
-    <rect x="0" y="26" w="0" relatw="1" h="-26" relath="1" filled="0" color="st.edge"/>
-    <group id="st.library" x="0" y="26" w="0" relatw="1" h="-26" relath="1" tab="library"/>
-    <group id="st.visualizer" x="0" y="26" w="0" relatw="1" h="-26" relath="1" tab="visualizer"/>
-    <group id="st.equalizer" x="0" y="26" w="0" relatw="1" h="-26" relath="1" tab="equalizer"/>
+    <button id="tab-library" action="TAB" x="0" y="0" param="library" image="st.tab-library-normal" hoverImage="st.tab-library-hover" downImage="st.tab-library-down" activeImage="st.tab-library-active" tooltip="Media library"/>
+    <button id="tab-visualizer" action="TAB" x="98" y="0" param="visualizer" image="st.tab-visualizer-normal" hoverImage="st.tab-visualizer-hover" downImage="st.tab-visualizer-down" activeImage="st.tab-visualizer-active" tooltip="Visualizer"/>
+    <button id="tab-equalizer" action="TAB" x="218" y="0" param="equalizer" image="st.tab-equalizer-normal" hoverImage="st.tab-equalizer-hover" downImage="st.tab-equalizer-down" activeImage="st.tab-equalizer-active" tooltip="Equalizer"/>
+    <rect x="0" y="28" w="0" relatw="1" h="1" color="st.line"/>
+    <group id="st.library" x="0" y="29" w="0" relatw="1" h="-29" relath="1" tab="library"/>
+    <group id="st.visualizer" x="0" y="29" w="0" relatw="1" h="-29" relath="1" tab="visualizer"/>
+    <group id="st.equalizer" x="0" y="29" w="0" relatw="1" h="-29" relath="1" tab="equalizer"/>
   </groupdef>
 
   <groupdef id="st.library">
-    <rect x="1" y="1" w="-2" relatw="1" h="-2" relath="1" color="st.well"/>
-    <component param="guid:ml" x="4" y="4" w="-8" relatw="1" h="-8" relath="1"/>
+    <component param="guid:ml" x="0" y="4" w="0" relatw="1" h="-4" relath="1"/>
   </groupdef>
 
   <groupdef id="st.visualizer">
-    <rect x="1" y="1" w="-2" relatw="1" h="-2" relath="1" color="st.pane"/>
     <vis x="16" y="16" w="-32" relatw="1" h="-70" relath="1" colorband1="87,151,255" colorband2="68,175,251" colorband3="50,199,247" colorband4="52,220,210" colorband5="57,240,169" colorband6="72,247,147" colorband7="91,248,133" colorband8="141,238,110" colorband9="213,219,82" colorband10="255,196,59" colorband11="255,169,44" colorband12="255,140,41" colorband13="255,104,63" colorband14="255,73,92" colorband15="255,76,154" colorband16="255,79,216"/>
     <button id="milkdrop" action="VIS" x="16" y="-36" relaty="1" image="st.milkdrop-normal" hoverImage="st.milkdrop-hover" downImage="st.milkdrop-down" tooltip="Open the Milkdrop window"/>
   </groupdef>
 
   <groupdef id="st.equalizer">
-    <rect x="1" y="1" w="-2" relatw="1" h="-2" relath="1" color="st.pane"/>
     <button id="eq-on" action="EQ_TOGGLE" x="16" y="16" image="st.eq-on-normal" hoverImage="st.eq-on-hover" downImage="st.eq-on-down" activeImage="st.eq-on-active" tooltip="Turn the equalizer on or off"/>
     <button id="eq-auto" action="EQ_AUTO" x="70" y="16" image="st.eq-auto-normal" hoverImage="st.eq-auto-hover" downImage="st.eq-auto-down" activeImage="st.eq-auto-active" tooltip="Load a preset for each song"/>
     <button id="eq-presets" action="MENU" x="130" y="16" param="presets" image="st.eq-presets-normal" hoverImage="st.eq-presets-hover" downImage="st.eq-presets-down" tooltip="Presets"/>
@@ -248,70 +232,59 @@
 
   <!-- Right pane: playlist -->
   <groupdef id="st.right">
-    <text x="4" y="0" w="90" h="26" text="PLAYLIST" font="st.font.bold" bold="1" fontsize="12" color="st.text"/>
-    <text display="pe_info" x="96" y="0" w="-102" relatw="1" h="26" align="right" font="st.font" fontsize="11" color="st.dim"/>
-    <rect x="0" y="26" w="0" relatw="1" h="-26" relath="1" filled="0" color="st.edge"/>
-    <rect x="1" y="27" w="-2" relatw="1" h="-28" relath="1" color="st.panel"/>
-    <component param="guid:pl" x="1" y="27" w="-2" relatw="1" h="-56" relath="1"/>
-    <button id="pl-add" action="PE_Add" x="5" y="-25" relaty="1" image="st.pl-add-normal" hoverImage="st.pl-add-hover" downImage="st.pl-add-down" tooltip="Add files or folders"/>
-    <button id="pl-rem" action="PE_Rem" x="52" y="-25" relaty="1" image="st.pl-rem-normal" hoverImage="st.pl-rem-hover" downImage="st.pl-rem-down" tooltip="Remove songs"/>
-    <button id="pl-sel" action="PE_Sel" x="99" y="-25" relaty="1" image="st.pl-sel-normal" hoverImage="st.pl-sel-hover" downImage="st.pl-sel-down" tooltip="Select songs"/>
-    <button id="pl-misc" action="PE_Misc" x="146" y="-25" relaty="1" image="st.pl-misc-normal" hoverImage="st.pl-misc-hover" downImage="st.pl-misc-down" tooltip="Sort and other actions"/>
-    <button id="pl-list" action="PE_List" x="193" y="-25" relaty="1" image="st.pl-list-normal" hoverImage="st.pl-list-hover" downImage="st.pl-list-down" tooltip="Open or save the playlist"/>
+    <text x="4" y="0" w="90" h="28" text="PLAYLIST" font="st.font.bold" bold="1" fontsize="12" color="st.text"/>
+    <text display="pe_info" x="96" y="0" w="-100" relatw="1" h="28" align="right" font="st.font" fontsize="11" color="st.dim"/>
+    <rect x="0" y="28" w="0" relatw="1" h="1" color="st.line"/>
+    <component param="guid:pl" x="0" y="31" w="0" relatw="1" h="-58" relath="1"/>
+    <button id="pl-add" action="PE_Add" x="0" y="-23" relaty="1" image="st.pl-add-normal" hoverImage="st.pl-add-hover" downImage="st.pl-add-down" tooltip="Add files or folders"/>
+    <button id="pl-rem" action="PE_Rem" x="47" y="-23" relaty="1" image="st.pl-rem-normal" hoverImage="st.pl-rem-hover" downImage="st.pl-rem-down" tooltip="Remove songs"/>
+    <button id="pl-sel" action="PE_Sel" x="94" y="-23" relaty="1" image="st.pl-sel-normal" hoverImage="st.pl-sel-hover" downImage="st.pl-sel-down" tooltip="Select songs"/>
+    <button id="pl-misc" action="PE_Misc" x="141" y="-23" relaty="1" image="st.pl-misc-normal" hoverImage="st.pl-misc-hover" downImage="st.pl-misc-down" tooltip="Sort and other actions"/>
+    <button id="pl-list" action="PE_List" x="188" y="-23" relaty="1" image="st.pl-list-normal" hoverImage="st.pl-list-hover" downImage="st.pl-list-down" tooltip="Open or save the playlist"/>
   </groupdef>
 
-  <groupdef id="st.titlebar">
-    <gradient x="0" y="0" w="0" relatw="1" h="31" orientation="vertical" points="0.0=st.title.top;1.0=st.title.bottom"/>
-    <gradient x="0" y="0" w="640" h="31" points="0.0=st.title.a;0.3=st.title.b;0.47=st.title.c;0.62=st.title.d;1.0=68,19,63,0"/>
-    <gradient x="0" y="3" w="0" relatw="1" h="13" orientation="vertical" points="0.0=255,255,255,58;1.0=255,255,255,14"/>
+  <!-- The top half is one sheet of frosted glass: title bar, song, seek bar and buttons -->
+  <groupdef id="st.top">
+    <gradient x="0" y="0" w="0" relatw="1" h="0" relath="1" points="0.0=st.top.a;0.5=st.top.b;1.0=st.top.c"/>
     <gradient x="0" y="0" w="0" relatw="1" h="3" points="0.0=255,73,83;0.06=255,93,70;0.18=255,162,30;0.29=255,208,65;0.35=236,228,83;0.47=99,249,127;0.53=59,246,157;0.64=48,205,238;0.75=98,138,255;0.82=132,100,255;0.93=211,84,231;1.0=255,79,216"/>
-    <gradient x="0" y="28" w="0" relatw="1" h="3" points="0.0=60,252,146;0.18=52,222,206;0.3=47,202,246;0.36=55,187,255;0.53=102,133,255;0.64=134,97,255;0.76=173,88,243;0.87=213,84,230;1.0=255,79,216"/>
-    <button id="menu" action="SYSMENU" x="12" y="7" image="st.menu-normal" hoverImage="st.menu-hover" downImage="st.menu-down" tooltip="Main menu"/>
-    <text x="44" y="6" w="84" h="20" text="WINAMP" font="st.font.bold" bold="1" fontsize="14" color="st.text"/>
-    <text x="126" y="6" w="260" h="20" text="STEVENTECHNO EDITION" font="st.font" fontsize="11" color="st.text"/>
+    <gradient x="0" y="-3" relaty="1" w="0" relatw="1" h="3" points="0.0=60,252,146;0.18=52,222,206;0.3=47,202,246;0.36=55,187,255;0.53=102,133,255;0.64=134,97,255;0.76=173,88,243;0.87=213,84,230;1.0=255,79,216"/>
+    <button id="menu" action="SYSMENU" x="12" y="8" image="st.menu-normal" hoverImage="st.menu-hover" downImage="st.menu-down" tooltip="Main menu"/>
+    <text x="40" y="7" w="84" h="20" text="WINAMP" font="st.font.bold" bold="1" fontsize="13" color="st.text"/>
+    <text x="118" y="7" w="260" h="20" text="STEVENTECHNO EDITION" font="st.font" fontsize="11" color="st.dim"/>
     <button id="minimize" action="MINIMIZE" x="-113" y="3" relatx="1" image="st.minimize-normal" hoverImage="st.minimize-hover" downImage="st.minimize-down" tooltip="Minimize"/>
     <button id="maximize" action="MAXIMIZE" x="-85" y="3" relatx="1" image="st.maximize-normal" hoverImage="st.maximize-hover" downImage="st.maximize-down" tooltip="Maximize or restore"/>
     <button id="close" action="CLOSE" x="-57" y="3" relatx="1" image="st.close-normal" hoverImage="st.close-hover" downImage="st.close-down" tooltip="Close"/>
-  </groupdef>
-
-  <!-- Now playing: cover, song, clock and spectrum -->
-  <groupdef id="st.now">
-    <rect fitparent="1" filled="0" color="st.edge"/>
-    <gradient x="1" y="1" w="-2" relatw="1" h="-2" relath="1" points="0.0=st.now.a;0.5=st.now.b;1.0=st.now.c"/>
-    <albumart x="8" y="7" w="92" h="92" notfoundImage="st.no-cover"/>
-    <text display="songtitle" text="Winamp - Linux" x="114" y="12" w="-420" relatw="1" h="28" font="st.font.bold" bold="1" fontsize="19" color="st.text"/>
-    <text display="songartist" x="114" y="42" w="-420" relatw="1" h="20" font="st.font" fontsize="14" color="st.pink"/>
-    <text display="songalbum" x="114" y="63" w="-420" relatw="1" h="16" font="st.font" fontsize="12" color="st.dim"/>
-    <text display="songinfo" x="114" y="82" w="-420" relatw="1" h="16" font="st.font" fontsize="12" color="st.cyan"/>
-    <vis x="-292" relatx="1" y="16" w="170" h="76" colorband1="87,151,255" colorband2="68,175,251" colorband3="50,199,247" colorband4="52,220,210" colorband5="57,240,169" colorband6="72,247,147" colorband7="91,248,133" colorband8="141,238,110" colorband9="213,219,82" colorband10="255,196,59" colorband11="255,169,44" colorband12="255,140,41" colorband13="255,104,63" colorband14="255,73,92" colorband15="255,76,154" colorband16="255,79,216"/>
-    <text display="time" x="-116" relatx="1" y="22" w="102" h="44" align="right" font="st.font.bold" bold="1" fontsize="28" color="st.text"/>
-    <text display="songlength" x="-116" relatx="1" y="68" w="102" h="18" align="right" font="st.font" fontsize="13" color="st.dim"/>
-  </groupdef>
-
-  <groupdef id="st.controls">
-    <rect x="7" y="5" w="-14" relatw="1" h="4" color="st.groove"/>
-    <slider action="SEEK" x="0" y="0" w="0" relatw="1" h="14" thumb="st.seek-thumb-normal" hoverThumb="st.seek-thumb-hover" downThumb="st.seek-thumb-down" fillImage="st.seek-fill" fillsize="4" tooltip="Seek"/>
-    <button id="prev" action="PREV" x="0" y="22" image="st.prev-normal" hoverImage="st.prev-hover" downImage="st.prev-down" tooltip="Previous track"/>
-    <button id="play" action="PLAY" x="42" y="22" image="st.play-normal" hoverImage="st.play-hover" downImage="st.play-down" tooltip="Play"/>
-    <button id="pause" action="PAUSE" x="92" y="22" image="st.pause-normal" hoverImage="st.pause-hover" downImage="st.pause-down" tooltip="Pause"/>
-    <button id="stop" action="STOP" x="134" y="22" image="st.stop-normal" hoverImage="st.stop-hover" downImage="st.stop-down" tooltip="Stop"/>
-    <button id="next" action="NEXT" x="176" y="22" image="st.next-normal" hoverImage="st.next-hover" downImage="st.next-down" tooltip="Next track"/>
-    <button id="eject" action="EJECT" x="222" y="24" image="st.eject-normal" hoverImage="st.eject-hover" downImage="st.eject-down" tooltip="Open files"/>
-    <button id="shuffle" action="SHUFFLE" x="268" y="24" image="st.shuffle-normal" hoverImage="st.shuffle-hover" downImage="st.shuffle-down" activeImage="st.shuffle-active" tooltip="Shuffle"/>
-    <button id="repeat" action="REPEAT" x="310" y="24" activeOneImage="st.repeat-one" image="st.repeat-normal" hoverImage="st.repeat-hover" downImage="st.repeat-down" activeImage="st.repeat-active" tooltip="Repeat"/>
-    <button id="mute" action="MUTE" x="-182" y="26" relatx="1" image="st.mute-normal" hoverImage="st.mute-hover" downImage="st.mute-down" tooltip="Mute"/>
-    <rect x="-146" relatx="1" y="35" w="140" h="4" color="st.groove"/>
-    <slider action="VOLUME" x="-152" relatx="1" y="30" w="152" h="14" thumb="st.volume-thumb-normal" hoverThumb="st.volume-thumb-hover" downThumb="st.volume-thumb-down" fillImage="st.volume-fill" fillsize="4" tooltip="Volume"/>
+    <albumart x="18" y="42" w="152" h="152" notfoundImage="st.no-cover"/>
+    <text display="songtitle" text="Winamp - Linux" x="184" y="38" w="-458" relatw="1" h="28" font="st.font.bold" bold="1" fontsize="19" color="st.text"/>
+    <text display="songartist" x="184" y="66" w="-458" relatw="1" h="20" font="st.font" fontsize="14" color="st.pink"/>
+    <text display="songalbum" x="184" y="86" w="-458" relatw="1" h="16" font="st.font" fontsize="12" color="st.dim"/>
+    <text display="songinfo" x="184" y="103" w="-458" relatw="1" h="16" font="st.font" fontsize="12" color="st.cyan"/>
+    <vis x="-256" relatx="1" y="42" w="238" h="76" colorband1="87,151,255" colorband2="68,175,251" colorband3="50,199,247" colorband4="52,220,210" colorband5="57,240,169" colorband6="72,247,147" colorband7="91,248,133" colorband8="141,238,110" colorband9="213,219,82" colorband10="255,196,59" colorband11="255,169,44" colorband12="255,140,41" colorband13="255,104,63" colorband14="255,73,92" colorband15="255,76,154" colorband16="255,79,216"/>
+    <text display="time" x="184" y="129" w="54" h="18" font="st.font.bold" bold="1" fontsize="13" color="st.text"/>
+    <rect x="247" y="136" w="-324" relatw="1" h="4" color="st.groove"/>
+    <slider action="SEEK" x="240" y="131" w="-310" relatw="1" h="14" thumb="st.seek-thumb-normal" hoverThumb="st.seek-thumb-hover" downThumb="st.seek-thumb-down" fillImage="st.seek-fill" fillsize="4" tooltip="Seek"/>
+    <text display="songlength" x="-68" relatx="1" y="129" w="50" h="18" align="right" font="st.font" fontsize="13" color="st.text"/>
+    <button id="prev" action="PREV" x="184" y="157" image="st.prev-normal" hoverImage="st.prev-hover" downImage="st.prev-down" tooltip="Previous track"/>
+    <button id="play" action="PLAY" x="228" y="152" image="st.play-normal" hoverImage="st.play-hover" downImage="st.play-down" tooltip="Play"/>
+    <button id="pause" action="PAUSE" x="282" y="157" image="st.pause-normal" hoverImage="st.pause-hover" downImage="st.pause-down" tooltip="Pause"/>
+    <button id="stop" action="STOP" x="326" y="157" image="st.stop-normal" hoverImage="st.stop-hover" downImage="st.stop-down" tooltip="Stop"/>
+    <button id="next" action="NEXT" x="370" y="157" image="st.next-normal" hoverImage="st.next-hover" downImage="st.next-down" tooltip="Next track"/>
+    <button id="eject" action="EJECT" x="414" y="157" image="st.eject-normal" hoverImage="st.eject-hover" downImage="st.eject-down" tooltip="Open files"/>
+    <rect x="462" y="163" w="1" h="24" color="st.groove"/>
+    <button id="shuffle" action="SHUFFLE" x="476" y="157" activeImage="st.shuffle-active" image="st.shuffle-normal" hoverImage="st.shuffle-hover" downImage="st.shuffle-down" tooltip="Shuffle"/>
+    <button id="repeat" action="REPEAT" x="520" y="157" activeImage="st.repeat-active" activeOneImage="st.repeat-one" image="st.repeat-normal" hoverImage="st.repeat-hover" downImage="st.repeat-down" tooltip="Repeat"/>
+    <button id="mute" action="MUTE" x="-182" y="164" relatx="1" image="st.mute-normal" hoverImage="st.mute-hover" downImage="st.mute-down" tooltip="Mute"/>
+    <rect x="-147" relatx="1" y="173" w="124" h="4" color="st.groove"/>
+    <slider action="VOLUME" x="-153" relatx="1" y="168" w="136" h="14" thumb="st.volume-thumb-normal" hoverThumb="st.volume-thumb-hover" downThumb="st.volume-thumb-down" fillImage="st.volume-fill" fillsize="4" tooltip="Volume"/>
   </groupdef>
 
   <container id="main" name="Main Window">
     <layout id="normal" minimum_w="760" minimum_h="480" default_w="1040" default_h="680" titleheight="31" cornercut="11" glass="1">
       <rect fitparent="1" filled="0" color="st.edge"/>
       <rect x="1" y="1" w="-2" relatw="1" h="-2" relath="1" color="st.window"/>
-      <group id="st.titlebar" x="1" y="0" w="-2" relatw="1" h="31"/>
-      <group id="st.now" x="10" y="37" w="-20" relatw="1" h="106"/>
-      <group id="st.controls" x="10" y="150" w="-20" relatw="1" h="56"/>
-      <Wasabi:Frame id="st.split" x="10" y="212" w="-20" relatw="1" h="-224" relath="1" orientation="v" from="right" left="st.left" right="st.right" width="330" minwidth="246"/>
+      <group id="st.top" x="1" y="0" w="-2" relatw="1" h="208"/>
+      <rect x="1" y="208" w="-2" relatw="1" h="-209" relath="1" color="st.body"/>
+      <Wasabi:Frame id="st.split" x="10" y="212" w="-20" relatw="1" h="-222" relath="1" orientation="v" from="right" left="st.left" right="st.right" width="330" minwidth="246"/>
       <layer x="0" y="0" image="st.corner-left"/>
       <layer x="-12" relatx="1" y="0" image="st.corner-right"/>
       <rect x="-9" relatx="1" y="-4" relaty="1" w="6" h="1" color="st.pink"/>

@@ -159,6 +159,14 @@ void WinampWindow::arrangeModern() {
                 "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %5,stop:0.5 %4,stop:1 %5);}")
                 .arg(button("top"), button("middle"), button("bottom"), button("glow"), button("edge"),
                      part("text.selected", Qt::white).name());
+        else if (layout.colors.contains("library.button.flat"))
+            style += QString(
+                "QPushButton, QTabBar::tab, QTabBar QToolButton {border:none; padding:4px 9px; background:%1;}"
+                "QPushButton:hover, QTabBar::tab:hover {background:%2;}"
+                "QTabBar::tab:selected, #allAlbums:checked, QPushButton:pressed {background:%3; color:%4;}"
+                "QPushButton:disabled {background:%5;}")
+                .arg(button("flat"), button("hover"), button("active"), part("text.selected", Qt::white).name(),
+                     button("disabled"));
         mediaLibraryWindow->embed(this, look, style);
     }
     QRect list, library;
