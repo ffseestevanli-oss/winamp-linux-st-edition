@@ -68,6 +68,7 @@ Written/read outside the grouped window sections:
 |-----|------|-------------|
 | `skin` | string | Last selected skin: a directory, or a `.wsz` / `.zip` / `.wal` file. Restored at startup. If the path is missing, the default skin is used |
 | `language` | string | Language code (default `en`); UI language packs under `lang/` |
+| `look` | string | Colors of Preferences and the menus: `system` (default), `dark` or `light` |
 
 ---
 
@@ -194,7 +195,7 @@ XML-based modern skins are parsed in `modern_skin.h` with:
 - Maximum include depth **10**
 - Circular include detection via canonical paths  
 
-In **Preferences → Skins → Modern Skins**, double-click a folder or `.wal` file in `~/.winamp/skins/`. The player remembers the original path. It keeps the current skin if it cannot find a main layout with a visible Play bitmap. XML layouts are experimental. MAKI scripts are ignored, and separate windows use the classic skin.
+The **Skins** menu and **Preferences → Skins** list the folders and `.wal` files in `~/.winamp/skins/`. Click one to use it. The player remembers the original path. It keeps the current skin if it cannot find a main layout with a visible Play bitmap. XML layouts are experimental. MAKI scripts are ignored, and separate windows use the classic skin.
 
 ---
 

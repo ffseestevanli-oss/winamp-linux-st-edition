@@ -29,114 +29,169 @@
 #include <QTextStream>
 #include <QStandardPaths>
 #include <QUrl>
+#include <QEvent>
+#include <QPainter>
+#include <QTimer>
+#include <algorithm>
+#include "app_theme.h"
+#include "skin_list.h"
+#include "winamp_bitmaps.h"
+
+// The black display above the pages: the page's name in the skin's own bitmap
+// font, and the spectrum of what is playing in its analyzer colors.
+class DisplayStrip : public QWidget {
+public:
+    DisplayStrip(std::function<QVector<float>()> spectrum, QWidget *parent)
+        : QWidget(parent), m_spectrum(std::move(spectrum)) {
+        setFixedHeight(48);
+        if (m_spectrum) {
+            auto *timer = new QTimer(this);
+            connect(timer, &QTimer::timeout, this, [this] { step(); });
+            timer->start(33);
+        }
+    }
+
+    void setTitle(const QString &title) {
+        m_title = title;
+        setAccessibleName(title);
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.fillRect(rect(), visColors[0]);
+        p.setPen(AppTheme::current().line());
+        p.drawRect(rect().adjusted(0, 0, -1, -1));
+
+        const QPixmap &font = WinampBitmaps::instance().text;
+        const int scale = 3;
+        if (!font.isNull() && bitmapFontCanRender(m_title)) {
+            // Only the letters: the font's own background differs from skin to skin.
+            QImage sheet = font.toImage().convertToFormat(QImage::Format_ARGB32);
+            const QRgb back = sheet.pixel(142, 2);
+            const QImage mask = sheet.createMaskFromColor(back, Qt::MaskOutColor);
+            sheet.setAlphaChannel(mask);
+            int x = 14;
+            for (const QChar ch : m_title) {
+                p.drawImage(QRect(x, (height() - 6 * scale) / 2, 5 * scale, 6 * scale), sheet,
+                            QRect(getTextCharPos(ch), QSize(5, 6)));
+                x += 5 * scale;
+            }
+        } else {
+            p.setPen(visColors[12]);
+            p.drawText(rect().adjusted(14, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, m_title);
+        }
+
+        const int left = width() - 14 - kBars * 8, bottom = height() - 8;
+        for (int i = 0; i < kBars; ++i) {
+            for (int row = 0; row < 16; ++row) {
+                const bool lit = row < qRound(m_level[i] * 16);
+                if (lit) p.fillRect(left + i * 8, bottom - row * 2 - 2, 6, 2, visColors[17 - row]);
+                else if (row % 4 == 0) p.fillRect(left + i * 8 + 2, bottom - row * 2 - 2, 2, 2, visColors[1]);
+            }
+        }
+    }
+
+private:
+    static constexpr int kBars = 19;
+
+    void step() {
+        const QVector<float> now = m_spectrum();
+        bool changed = false;
+        for (int i = 0; i < kBars; ++i) {
+            const float target = i < now.size() ? qBound(0.0f, now[i], 1.0f) : 0.0f;
+            const float next = qMax(target, m_level[i] - 0.05f);
+            changed |= next != m_level[i];
+            m_level[i] = next;
+        }
+        if (changed) update();
+    }
+
+    std::function<QVector<float>()> m_spectrum;
+    QString m_title;
+    float m_level[kBars] = {};
+};
 
 PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialState &state) : QDialog(parent), initState(state) {
         setWindowTitle("Winamp Preferences");
-        setMinimumSize(600, 450);
-        setStyleSheet(
-            "QDialog { background-color: #2b2b3d; color: #00ff00; }"
-            "QTreeWidget { background-color: #1a1a2e; color: #00ff00; border: 1px solid #555; font-size: 9pt; }"
-            "QTreeWidget::item:selected { background-color: #0000c6; }"
-            "QStackedWidget { background-color: #2b2b3d; }"
-            "QLabel { color: #00ff00; }"
-            "QCheckBox { color: #00ff00; }"
-            "QCheckBox::indicator { border: 1px solid #555; background: #000; width: 12px; height: 12px; }"
-            "QCheckBox::indicator:checked { background: #00ff00; }"
-            "QGroupBox { border: 1px solid #555; color: #00ff00; margin-top: 8px; padding-top: 10px; }"
-            "QGroupBox::title { subcontrol-origin: margin; left: 10px; }"
-            "QSpinBox, QComboBox, QLineEdit { background-color: #000; color: #00ff00; border: 1px solid #555; padding: 2px; }"
-            "QPushButton { background-color: #3a3a4d; color: #00ff00; border: 1px solid #555; padding: 4px 12px; }"
-            "QPushButton:hover { background-color: #4a4a5d; }"
-            "QSlider::groove:horizontal { border: 1px solid #555; height: 4px; background: #000; }"
-            "QSlider::handle:horizontal { background: #00ff00; border: 1px solid #555; width: 12px; margin: -4px 0; }"
-            "QListWidget { background-color: #000; color: #00FF00; border: 1px solid #555; }"
-            "QListWidget::item:selected { background-color: #0000C6; }"
-        );
+        setMinimumSize(700, 480);
+        resize(840, 580);
 
-        QHBoxLayout *mainLayout = new QHBoxLayout(this);
-
-        // Left: tree navigation (like Windows Winamp Options.cpp tree)
         treeWidget = new QTreeWidget(this);
-        treeWidget->setFixedWidth(180);
+        treeWidget->setFixedWidth(200);
         treeWidget->setHeaderHidden(true);
-        treeWidget->setRootIsDecorated(true);
         treeWidget->setIndentation(16);
-
-        // Right: stacked pages
         stackedWidget = new QStackedWidget(this);
+        auto *strip = new DisplayStrip(state.spectrum, this);
 
-        // -- Build preference tree items (matches Windows Winamp) --
-        auto addPage = [&](QTreeWidgetItem *parent, const QString &label, QWidget *page) -> QTreeWidgetItem* {
-            QTreeWidgetItem *item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(treeWidget);
+        const auto addPage = [&](QTreeWidgetItem *parent, const QString &label, QWidget *page) {
+            auto *item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(treeWidget);
             item->setText(0, label);
-            int idx = stackedWidget->addWidget(page);
-            item->setData(0, Qt::UserRole, idx);
+            item->setData(0, Qt::UserRole, stackedWidget->addWidget(page));
             return item;
         };
 
-        // Setup category
-        QTreeWidgetItem *setupItem = addPage(nullptr, "Setup", createGeneralPage());
-        addPage(setupItem, "File Types", createFileTypesPage());
-        addPage(setupItem, "Language", createLanguagePage());
-
-        // Skins category
-        QTreeWidgetItem *skinsItem = addPage(nullptr, "Skins", createSkinsPage());
-        addPage(skinsItem, "Classic Skins", createClassicSkinsPage());
-        addPage(skinsItem, "Modern Skins", createModernSkinsPage());
-
-        // Playback category
-        addPage(nullptr, "Playback", createPlaybackPage());
-        addPage(nullptr, "Global Hotkeys", createHotkeysPage());
-
-        // Playlist category
-        addPage(nullptr, "Playlist", createPlaylistPrefsPage());
-
-        // Bookmarks
-        addPage(nullptr, "Bookmarks", createBookmarksPage());
-
-        // Visualization category
-        addPage(nullptr, "Visualization", createVisualizationPage());
-
-        // Plug-ins category
-        addPage(nullptr, "Plug-ins", createPluginsPage());
-
+        // The order of Winamp 5 on Windows
+        QTreeWidgetItem *general = addPage(nullptr, "General Preferences", createGeneralPage());
+        addPage(general, "File Types", createFileTypesPage());
+        addPage(general, "Playlist", createPlaylistPrefsPage());
+        addPage(general, "Playback", createPlaybackPage());
+        addPage(general, "Language", createLanguagePage());
+        addPage(general, "Global Hotkeys", createHotkeysPage());
+        addPage(general, "Bookmarks", createBookmarksPage());
+        addPage(nullptr, "Skins", createSkinsPage());
+        QTreeWidgetItem *plugins = addPage(nullptr, "Plug-ins", createPluginsPage());
+        addPage(plugins, "Visualization", createVisualizationPage());
         treeWidget->expandAll();
-        treeWidget->setCurrentItem(setupItem);
 
-        connect(treeWidget, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *current) {
-            if (current) {
-                int idx = current->data(0, Qt::UserRole).toInt();
-                stackedWidget->setCurrentIndex(idx);
-            }
+        connect(treeWidget, &QTreeWidget::currentItemChanged, this, [this, strip](QTreeWidgetItem *current) {
+            if (!current) return;
+            stackedWidget->setCurrentIndex(current->data(0, Qt::UserRole).toInt());
+            strip->setTitle(current->text(0));
         });
+        const auto wanted = treeWidget->findItems(state.openPage, Qt::MatchExactly | Qt::MatchRecursive);
+        treeWidget->setCurrentItem(wanted.isEmpty() || state.openPage.isEmpty() ? general : wanted.first());
 
-        mainLayout->addWidget(treeWidget);
-        mainLayout->addWidget(stackedWidget, 1);
-
-        // Close button at bottom
-        QVBoxLayout *rightLayout = new QVBoxLayout();
-        rightLayout->addWidget(stackedWidget, 1);
-        QHBoxLayout *btnLayout = new QHBoxLayout();
-        QPushButton *closeBtn = new QPushButton("Close", this);
+        auto *version = new QLabel(QString("Winamp %1, Steventechno Edition, build %2")
+                                       .arg(QLatin1String(kWinampVersion), QLatin1String(kEditionBuild)), this);
+        version->setObjectName("faded");
+        auto *closeBtn = new QPushButton("Close", this);
         connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
-        btnLayout->addStretch();
-        btnLayout->addWidget(closeBtn);
-        rightLayout->addLayout(btnLayout);
 
-        // Redo layout
-        delete mainLayout;
-        QHBoxLayout *newMain = new QHBoxLayout(this);
-        newMain->addWidget(treeWidget);
-        QWidget *rightPanel = new QWidget(this);
-        rightPanel->setLayout(rightLayout);
-        newMain->addWidget(rightPanel, 1);
+        auto *right = new QVBoxLayout;
+        right->setSpacing(10);
+        right->addWidget(strip);
+        right->addWidget(stackedWidget, 1);
+        auto *columns = new QHBoxLayout;
+        columns->setSpacing(12);
+        columns->addWidget(treeWidget);
+        columns->addLayout(right, 1);
+        auto *bottom = new QHBoxLayout;
+        bottom->addWidget(version);
+        bottom->addStretch();
+        bottom->addWidget(closeBtn);
+        auto *all = new QVBoxLayout(this);
+        all->setContentsMargins(12, 12, 12, 12);
+        all->setSpacing(12);
+        all->addLayout(columns, 1);
+        all->addLayout(bottom);
+
+        for (QObject *page : stackedWidget->children()) {
+            if (auto *widget = qobject_cast<QWidget *>(page))
+                if (widget->layout()) widget->layout()->setContentsMargins(2, 2, 2, 2);
+        }
+        waApplyTheme(this);
+    }
+
+void PreferencesDialog::changeEvent(QEvent *event) {
+        QDialog::changeEvent(event);
+        if (event->type() == QEvent::ApplicationPaletteChange) waApplyTheme(this);
     }
 
 QWidget *PreferencesDialog::createGeneralPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>General Preferences</b>"));
-        layout->addSpacing(10);
 
         QCheckBox *aotCheck = new QCheckBox("Always on top", page);
         aotCheck->setChecked(initState.alwaysOnTop);
@@ -165,6 +220,26 @@ QWidget *PreferencesDialog::createGeneralPage() {
         QCheckBox *splashCheck = new QCheckBox("Show splash screen on startup", page);
         splashCheck->setChecked(QSettings(QDir::homePath() + "/.config/winamp/winamp.conf", QSettings::IniFormat)
                                      .value("showSplashScreen", true).toBool());
+
+        QHBoxLayout *lookRow = new QHBoxLayout();
+        lookRow->addWidget(new QLabel("Colors of this window and the menus:"));
+        QComboBox *lookCombo = new QComboBox(page);
+        lookCombo->addItem("Same as the desktop", "system");
+        lookCombo->addItem("Winamp dark", "dark");
+        lookCombo->addItem("Winamp light", "light");
+        lookCombo->setCurrentIndex(qMax(0, lookCombo->findData(
+            QSettings(configPath(), QSettings::IniFormat).value(kLookKey, "system"))));
+        lookRow->addWidget(lookCombo);
+        lookRow->addStretch();
+        layout->addLayout(lookRow);
+        connect(lookCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this, lookCombo] {
+            QSettings(configPath(), QSettings::IniFormat).setValue(kLookKey, lookCombo->currentData());
+            // After the combo box has finished with its own event
+            QTimer::singleShot(0, this, [this] {
+                waApplyTheme(this);
+                populatePlugins();
+            });
+        });
 
         layout->addWidget(aotCheck);
         layout->addWidget(trayCheck);
@@ -199,8 +274,6 @@ QWidget *PreferencesDialog::createGeneralPage() {
 QWidget *PreferencesDialog::createFileTypesPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>File Type Associations</b>"));
-        layout->addSpacing(10);
 
         QLabel *desc = new QLabel("Configure which file types Winamp handles.\n"
                                   "On Linux, .desktop file registration is used.", page);
@@ -226,7 +299,7 @@ QWidget *PreferencesDialog::createFileTypesPage() {
                 QMessageBox::information(this, "File Types", "Desktop file created at:\n" + desktopPath);
             }
         });
-        layout->addWidget(registerBtn);
+        layout->addWidget(registerBtn, 0, Qt::AlignLeft);
         layout->addStretch();
         return page;
     }
@@ -259,8 +332,6 @@ QWidget *PreferencesDialog::createTitlesPage() {
 QWidget *PreferencesDialog::createLanguagePage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Language</b>"));
-        layout->addSpacing(10);
         
         QLabel *infoLabel = new QLabel(
             "Select your preferred language for the Winamp interface.\n"
@@ -327,43 +398,136 @@ QWidget *PreferencesDialog::createLanguagePage() {
 QWidget *PreferencesDialog::createSkinsPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Skins</b>"));
-        layout->addSpacing(10);
-        layout->addWidget(new QLabel("Select a skin category on the left.\n\n"
-                                     "Classic skins (.wsz) use bitmap sprite sheets.\n"
-                                     "Modern skins (.wal) use XML layouts. Script support is limited."));
-        layout->addStretch();
-        return page;
-    }
-
-QWidget *PreferencesDialog::createClassicSkinsPage() {
-        QWidget *page = new QWidget();
-        QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Classic Skins</b>"));
 
         skinListWidget = new QListWidget(page);
-        populateSkins();
-        connect(skinListWidget, &QListWidget::itemDoubleClicked, this, &PreferencesDialog::onSkinSelected);
-        layout->addWidget(skinListWidget);
+        skinPreview = new QLabel(page);
+        skinPreview->setObjectName("preview");
+        skinPreview->setFixedSize(300, 200);
+        skinPreview->setAlignment(Qt::AlignCenter);
+        skinInfo = new QLabel(page);
+        skinInfo->setWordWrap(true);
+        skinHint = new QLabel("Winamp's own Bento is not included. If you have it as a zip, add it with Install skin.", page);
+        skinHint->setObjectName("faded");
+        skinHint->setWordWrap(true);
+
+        QHBoxLayout *row = new QHBoxLayout();
+        QVBoxLayout *side = new QVBoxLayout();
+        side->addWidget(skinPreview);
+        side->addWidget(skinInfo);
+        side->addStretch();
+        side->addWidget(skinHint);
+        row->addWidget(skinListWidget, 1);
+        row->addLayout(side);
+        layout->addLayout(row, 1);
 
         QHBoxLayout *btnRow = new QHBoxLayout();
-        QPushButton *openDirBtn = new QPushButton("Open Skins Folder", page);
-        connect(openDirBtn, &QPushButton::clicked, this, []() {
-            QString skinsDir = QDir::homePath() + "/.winamp/skins";
-            QDir().mkpath(skinsDir);
-            QDesktopServices::openUrl(QUrl::fromLocalFile(skinsDir));
-        });
+        QPushButton *installBtn = new QPushButton("Install skin...", page);
+        QPushButton *moreBtn = new QPushButton("Get more skins", page);
+        QPushButton *openDirBtn = new QPushButton("Open skins folder", page);
+        btnRow->addWidget(installBtn);
+        btnRow->addWidget(moreBtn);
         btnRow->addWidget(openDirBtn);
         btnRow->addStretch();
         layout->addLayout(btnRow);
+
+        connect(installBtn, &QPushButton::clicked, this, [this] {
+            const QString file = waOpenFileName(this, "Install skin", kSkinFileFilter, kSkinDirKey);
+            if (file.isEmpty()) return;
+            QString error;
+            const QString path = installSkin(file, &error);
+            if (path.isEmpty()) {
+                QMessageBox::warning(this, "Install skin", error);
+                return;
+            }
+            chooseSkin(path);
+        });
+        connect(moreBtn, &QPushButton::clicked, this, [] { QDesktopServices::openUrl(QUrl(kMoreSkinsUrl)); });
+        connect(openDirBtn, &QPushButton::clicked, this,
+                [] { QDesktopServices::openUrl(QUrl::fromLocalFile(userSkinsDir())); });
+
+        populateSkins();
+        connect(skinListWidget, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *item) {
+            if (item) showSkinPreview(item);
+        });
+        // As on Windows, one click changes the skin. The arrow keys only preview, Enter applies.
+        const auto apply = [this](QListWidgetItem *item) {
+            const QString path = item->data(Qt::UserRole).toString();
+            if (!path.isEmpty() && path != savedSkin()) chooseSkin(path);
+        };
+        connect(skinListWidget, &QListWidget::itemClicked, this, apply);
+        connect(skinListWidget, &QListWidget::itemActivated, this, apply);
         return page;
+    }
+
+QString PreferencesDialog::savedSkin() const {
+        return QSettings(configPath(), QSettings::IniFormat).value("skin").toString();
+    }
+
+// The player keeps its skin when it cannot use the new one, so the list is
+// filled again from what it saved.
+void PreferencesDialog::chooseSkin(const QString &path) {
+        emit skinChanged(path);
+        QTimer::singleShot(0, this, [this] { populateSkins(); });
+    }
+
+static QPixmap loadIgnoringCase(const QStringList &dirs, const QString &name) {
+        for (const QString &path : dirs) {
+            const QDir dir(path);
+            for (const QString &file : dir.entryList(QDir::Files))
+                if (file.compare(name, Qt::CaseInsensitive) == 0) return QPixmap(dir.absoluteFilePath(file));
+        }
+        return QPixmap();
+    }
+
+// The main window of a classic skin, put together from its bitmaps. Those it
+// lacks come from the default skin, as in the player.
+static QPixmap classicPreview(const QString &skin) {
+        const QStringList dirs = QStringList(skin) + winampSkinAndResourcePaths(QCoreApplication::applicationDirPath());
+        QPixmap window = loadIgnoringCase(dirs, "main.bmp");
+        if (window.isNull()) return window;
+        QPainter p(&window);
+        p.drawPixmap(QPoint(0, 0), loadIgnoringCase(dirs, "titlebar.bmp"), QRect(27, 0, 275, 14));
+        const QPixmap seek = loadIgnoringCase(dirs, "posbar.bmp");
+        p.drawPixmap(QPoint(16, 72), seek, QRect(0, 0, 248, 10));
+        p.drawPixmap(QPoint(16, 72), seek, QRect(248, 0, 29, 10));
+        p.drawPixmap(QPoint(107, 57), loadIgnoringCase(dirs, "volume.bmp"), QRect(0, 270, 68, 13));
+        p.drawPixmap(QPoint(177, 57), loadIgnoringCase(dirs, "balance.bmp"), QRect(9, 0, 38, 13));
+        const QPixmap buttons = loadIgnoringCase(dirs, "cbuttons.bmp");
+        p.drawPixmap(QPoint(16, 88), buttons, QRect(0, 0, 114, 18));
+        p.drawPixmap(QPoint(136, 89), buttons, QRect(114, 0, 22, 16));
+        const QPixmap toggles = loadIgnoringCase(dirs, "shufrep.bmp");
+        p.drawPixmap(QPoint(164, 89), toggles, QRect(28, 0, 47, 15));
+        p.drawPixmap(QPoint(210, 89), toggles, QRect(0, 0, 28, 15));
+        p.drawPixmap(QPoint(219, 58), toggles, QRect(0, 61, 23, 12));
+        p.drawPixmap(QPoint(242, 58), toggles, QRect(23, 61, 23, 12));
+        return window;
+    }
+
+void PreferencesDialog::showSkinPreview(QListWidgetItem *item) {
+        const QString path = item->data(Qt::UserRole).toString();
+        if (path.isEmpty()) return;
+        const QDir dir(resolveSkinForLoad(path));
+        const bool modern = isModernSkinDir(dir.absolutePath());
+        QPixmap picture = modern ? loadIgnoringCase({dir.absolutePath()}, "screenshot.png")
+                                 : classicPreview(dir.absolutePath());
+        if (modern && picture.isNull()) picture = loadIgnoringCase({dir.absolutePath()}, "screenshot.jpg");
+        if (picture.isNull()) {
+            skinPreview->setPixmap(QPixmap());
+            skinPreview->setText("No preview");
+        } else {
+            const double ratio = devicePixelRatioF();
+            picture = picture.scaled(skinPreview->size() * ratio - QSize(16, 16), Qt::KeepAspectRatio,
+                                     Qt::SmoothTransformation);
+            picture.setDevicePixelRatio(ratio);
+            skinPreview->setPixmap(picture);
+        }
+        skinInfo->setText(QString("<b>%1</b><br>%2").arg(item->text().toHtmlEscaped(),
+                                                         modern ? "Modern skin" : "Classic skin"));
     }
 
 QWidget *PreferencesDialog::createPlaybackPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Playback Settings</b>"));
-        layout->addSpacing(10);
 
         QGroupBox *priorityGroup = new QGroupBox("Priority", page);
         QVBoxLayout *priLayout = new QVBoxLayout(priorityGroup);
@@ -417,7 +581,6 @@ QWidget *PreferencesDialog::createPlaybackPage() {
 QWidget *PreferencesDialog::createHotkeysPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Global Hotkeys</b>"));
         QLabel *note = new QLabel(initState.hotkeyNote, page);
         note->setWordWrap(true);
         layout->addWidget(note);
@@ -457,8 +620,6 @@ QWidget *PreferencesDialog::createHotkeysPage() {
 QWidget *PreferencesDialog::createPlaylistPrefsPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Playlist Settings</b>"));
-        layout->addSpacing(10);
 
         QGroupBox *fontGroup = new QGroupBox("Font", page);
         QVBoxLayout *fontLayout = new QVBoxLayout(fontGroup);
@@ -504,7 +665,6 @@ QWidget *PreferencesDialog::createPlaylistPrefsPage() {
 QWidget *PreferencesDialog::createBookmarksPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Bookmarks</b>"));
 
         QListWidget *bmList = new QListWidget(page);
         auto &mgr = BookmarkManager::instance();
@@ -543,8 +703,6 @@ QWidget *PreferencesDialog::createBookmarksPage() {
 QWidget *PreferencesDialog::createVisualizationPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Visualization Settings</b>"));
-        layout->addSpacing(10);
 
         QGroupBox *saGroup = new QGroupBox("Spectrum Analyzer", page);
         QVBoxLayout *saLayout = new QVBoxLayout(saGroup);
@@ -585,8 +743,6 @@ QWidget *PreferencesDialog::createVisualizationPage() {
 QWidget *PreferencesDialog::createPluginsPage() {
         QWidget *page = new QWidget();
         QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Plug-ins (Python)</b>"));
-        layout->addSpacing(5);
 
         QLabel *desc = new QLabel(
             "Python plugins are loaded from <b>~/.config/winamp/plugins/</b><br>"
@@ -604,7 +760,7 @@ QWidget *PreferencesDialog::createPluginsPage() {
 
         // Status label
         QLabel *statusLabel = new QLabel("", page);
-        statusLabel->setStyleSheet("color: #aaffaa; font-size: 8pt;");
+        statusLabel->setObjectName("faded");
         layout->addWidget(statusLabel);
 
         // Button row
@@ -781,153 +937,30 @@ void PreferencesDialog::populatePlugins() {
 
             QListWidgetItem *item = new QListWidgetItem(label);
             item->setData(Qt::UserRole, filename); // store real filename
-            if (disabled) {
-                item->setForeground(QColor(120, 120, 120));
-            } else {
-                item->setForeground(QColor(0, 255, 0));
-            }
+            if (disabled) item->setForeground(AppTheme::current().faded());
             pluginListWidget->addItem(item);
         }
     }
 
 void PreferencesDialog::populateSkins() {
-        if (!skinListWidget) return;
-        // Find the built-in default skin path (check all known locations)
-        QString appDir = QCoreApplication::applicationDirPath();
-        QStringList defaultCandidates = {
-            appDir + "/../skins/default",
-            appDir + "/../../skins/default",
-            appDir + "/../assets",
-            appDir + "/../../assets",
-            appDir + "/../share/winamp/skins/default",
-            appDir + "/../share/winamp/resource",
-            "/usr/share/winamp/skins/default",
-            "/usr/share/winamp/resource",
-            "/usr/local/share/winamp/skins/default",
-            "/usr/local/share/winamp/resource",
-            QDir::homePath() + "/.local/share/winamp/skins/default",
-            QDir::homePath() + "/.winamp/skins/default"
-        };
-        for (const QString &p : defaultCandidates) {
-            QDir d(p);
-            if (d.exists()) {
-                QStringList bmps = d.entryList(QStringList() << "*.bmp" << "*.BMP", QDir::Files);
-                if (!bmps.isEmpty()) {
-                    defaultSkinPath = d.absolutePath();
-                    break;
-                }
+        const QSignalBlocker quiet(skinListWidget);
+        skinListWidget->clear();
+        const QVector<SkinEntry> skins = availableSkins();
+        const int active = activeSkinIndex(skins, savedSkin());
+        bool haveBento = false;
+        for (int i = 0; i < skins.size(); ++i) {
+            const SkinEntry &skin = skins[i];
+            if (i == 0 || skins[i - 1].modern != skin.modern) {
+                auto *heading = new QListWidgetItem(skin.modern ? "Modern skins" : "Classic skins", skinListWidget);
+                heading->setFlags(Qt::NoItemFlags);
+            }
+            auto *item = new QListWidgetItem(skin.name, skinListWidget);
+            item->setData(Qt::UserRole, skin.path);
+            haveBento |= skin.modern && skin.name.contains("Bento", Qt::CaseInsensitive);
+            if (i == active) {
+                skinListWidget->setCurrentItem(item);
+                showSkinPreview(item);
             }
         }
-        
-        // Always show "Winamp Default" as the first entry
-        skinListWidget->addItem("Winamp Default");
-        
-        QDir skinsDir(QDir::homePath() + "/.winamp/skins");
-        if (!skinsDir.exists()) {
-            skinsDir.mkpath(".");
-        }
-        // List directories (unzipped skins), skip "default" since we already show it
-        QStringList skinFolders = skinsDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-        for (const QString &folder : skinFolders) {
-            if (folder.toLower() != "default" && !isModernSkinDir(skinsDir.filePath(folder)))
-                skinListWidget->addItem(folder);
-        }
-        
-        // List .wsz and .zip archives (.wal files have their own page)
-        QStringList archiveFilters;
-        archiveFilters << "*.wsz" << "*.WSZ" << "*.zip" << "*.ZIP";
-        QStringList archiveFiles = skinsDir.entryList(archiveFilters, QDir::Files);
-        for (const QString &f : archiveFiles) {
-            QFileInfo fi(f);
-            skinListWidget->addItem(fi.fileName());
-        }
-    }
-
-QWidget *PreferencesDialog::createModernSkinsPage() {
-        QWidget *page = new QWidget();
-        QVBoxLayout *layout = new QVBoxLayout(page);
-        layout->addWidget(new QLabel("<b>Modern Skins (XML)</b><br>Double-click a skin to apply it. MAKI scripts are not run."));
-
-        modernSkinListWidget = new QListWidget(page);
-        populateModernSkins();
-        connect(modernSkinListWidget, &QListWidget::itemDoubleClicked, this, &PreferencesDialog::onModernSkinSelected);
-        layout->addWidget(modernSkinListWidget);
-
-        QHBoxLayout *btnRow = new QHBoxLayout();
-        QPushButton *openDirBtn = new QPushButton("Open Skins Folder", page);
-        connect(openDirBtn, &QPushButton::clicked, this, []() {
-            QString skinsDir = QDir::homePath() + "/.winamp/skins";
-            QDir().mkpath(skinsDir);
-            QDesktopServices::openUrl(QUrl::fromLocalFile(skinsDir));
-        });
-        btnRow->addWidget(openDirBtn);
-        btnRow->addStretch();
-        layout->addLayout(btnRow);
-        return page;
-    }
-
-void PreferencesDialog::populateModernSkins() {
-        if (!modernSkinListWidget) return;
-
-        // Modern skins that ship with the player
-        QSet<QString> addedNames;
-        for (const QString &base : builtinSkinRoots()) {
-            const QDir dir(base);
-            for (const QString &folder : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-                if (!isModernSkinDir(dir.absoluteFilePath(folder)) || addedNames.contains(folder)) continue;
-                addedNames.insert(folder);
-                auto *item = new QListWidgetItem(QString(folder).replace('-', ' '), modernSkinListWidget);
-                item->setData(Qt::UserRole, "builtin:" + folder);
-            }
-        }
-
-        // List modern skins in user's skins directory (directories with skin.xml)
-        QDir skinsDir(QDir::homePath() + "/.winamp/skins");
-        if (skinsDir.exists()) {
-            QStringList folders = skinsDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-            for (const QString &folder : folders) {
-                if (addedNames.contains(folder)) continue;
-                QString fullPath = skinsDir.absolutePath() + "/" + folder;
-                if (isModernSkinDir(fullPath)) {
-                    addedNames.insert(folder);
-                    modernSkinListWidget->addItem(folder);
-                    modernSkinListWidget->item(modernSkinListWidget->count() - 1)->setData(Qt::UserRole, fullPath);
-                }
-            }
-
-            // List .wal archives
-            QStringList walFiles = skinsDir.entryList(QStringList() << "*.wal" << "*.WAL", QDir::Files);
-            for (const QString &f : walFiles) {
-                modernSkinListWidget->addItem(f);
-                modernSkinListWidget->item(modernSkinListWidget->count() - 1)->setData(Qt::UserRole, skinsDir.absolutePath() + "/" + f);
-            }
-        }
-    }
-
-void PreferencesDialog::onModernSkinSelected(QListWidgetItem *item) {
-        QString skinPath = item->data(Qt::UserRole).toString();
-        if (!skinPath.isEmpty()) emit skinChanged(skinPath);
-    }
-
-void PreferencesDialog::onSkinSelected(QListWidgetItem *item) {
-        QString skinName = item->text();
-        
-        // Handle "Winamp Default" entry
-        if (skinName == "Winamp Default") {
-            if (!defaultSkinPath.isEmpty()) {
-                emit skinChanged(defaultSkinPath);
-            }
-            return;
-        }
-        
-        QString skinsBase = QDir::homePath() + "/.winamp/skins/";
-        QString fullPath = skinsBase + skinName;
-        
-        // Check if it's an archive (.wsz or .zip)
-        if (skinName.endsWith(".wsz", Qt::CaseInsensitive) ||
-            skinName.endsWith(".zip", Qt::CaseInsensitive)) {
-            emit skinChanged(fullPath);
-        } else {
-            emit skinChanged(fullPath);
-        }
+        skinHint->setVisible(!haveBento);
     }

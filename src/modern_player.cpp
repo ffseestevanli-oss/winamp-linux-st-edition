@@ -560,6 +560,7 @@ void WinampWindow::modernAction(SkinControl c, QPoint pos) {
         playlistWindow->showPanelMenu(a, mapToGlobal(QPoint(c.rect.left(), c.rect.bottom() + 1)));
     else if (a == "SIDE_MENU") {
         QMenu menu(this);
+        menu.setStyleSheet(waMenuStyle());
         const auto add = [&](const QString &text, const QString &tab) {
             QAction *item = menu.addAction(text, this, [this, tab] { showModernTab(tab); });
             item->setCheckable(true);

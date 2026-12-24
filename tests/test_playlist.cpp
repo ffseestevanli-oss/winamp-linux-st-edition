@@ -8,6 +8,9 @@
 #include <QSettings>
 #include <cstring>
 #include <zlib.h>
+#include "../src/app_theme.h"
+#include "../src/skin_list.h"
+#include <QScopeGuard>
 #include "../src/playlist.h"
 #include "../src/modern_skin.h"
 #include "../src/equalizer.h"
@@ -100,6 +103,8 @@ static QByteArray makeZip(const QList<StoredZipItem> &items) {
 // In our build, playlist.cpp links with constants.h which declares the externs.
 // We should define them here so the test executable links properly if main.cpp is not linked.
 bool g_isModernSkin = false;
+QColor visColors[24];
+
 class ModernSkinEngine;
 ModernSkinEngine *g_modernSkin = nullptr;
 SkinPlaylistColors g_plColors;
@@ -110,6 +115,8 @@ class TestPlaylist : public QObject {
     Q_OBJECT
 
 private slots:
+    void testInstallSkins();
+    void testThemeColors();
     void initTestCase();
     void cleanupTestCase();
     
@@ -333,6 +340,75 @@ void TestPlaylist::testAddFolderAsync() {
     
     QCOMPARE(playlist.trackAt(0), expected[0]);
     QCOMPARE(playlist.trackAt(1), expected[1]);
+}
+
+// Home is a temporary folder, so the user's own skins are left alone.
+void TestPlaylist::testInstallSkins() {
+    QTemporaryDir home;
+    const QByteArray oldHome = qgetenv("HOME");
+    qputenv("HOME", home.path().toLocal8Bit());
+    const auto restore = qScopeGuard([&] { qputenv("HOME", oldHome); });
+    const auto write = [&](const QString &name, const QByteArray &data) {
+        QFile file(home.filePath(name));
+        if (file.open(QIODevice::WriteOnly)) file.write(data);
+        return file.fileName();
+    };
+    const auto names = [] {
+        QStringList out;
+        for (const SkinEntry &skin : availableSkins()) out << skin.name;
+        return out;
+    };
+
+    // One zip with two skin folders and something that is not a skin
+    const QString pack = write("pack.zip", makeZip({
+        {"Bento/skin.xml", "<WinampAbstractionLayer/>"},
+        {"Big Bento/skin.xml", "<WinampAbstractionLayer/>"},
+        {"docs/readme.txt", "hello"},
+    }));
+    QString error;
+    QCOMPARE(installSkin(pack, &error), userSkinsDir() + "/Bento");
+    QVERIFY(error.isEmpty());
+    QVERIFY(names().contains("Bento") && names().contains("Big Bento"));
+    QVERIFY(!QFile::exists(userSkinsDir() + "/docs"));
+    QVERIFY(QDir(home.filePath(".winamp")).entryList({"install-*"}, QDir::Dirs).isEmpty());
+
+    // A second time, nothing is replaced
+    QVERIFY(installSkin(pack, &error).isEmpty());
+    QVERIFY(error.contains("already installed"));
+
+    // A classic skin zip is kept as it is
+    const QString classic = write("Old.zip", makeZip({{"MAIN.BMP", "x"}}));
+    QCOMPARE(installSkin(classic, &error), userSkinsDir() + "/Old.zip");
+    const QVector<SkinEntry> skins = availableSkins();
+    const int old = activeSkinIndex(skins, userSkinsDir() + "/Old.zip");
+    QVERIFY(old >= 0 && skins[old].name == "Old" && !skins[old].modern);
+
+    error.clear();
+    QVERIFY(installSkin(write("no.zip", makeZip({{"a.txt", "x"}})), &error).isEmpty());
+    QVERIFY(error.contains("no skin"));
+    error.clear();
+    QVERIFY(installSkin(write("bad.zip", "not a zip"), &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+}
+
+// Without KDE's colors, the chosen Winamp look is used
+void TestPlaylist::testThemeColors() {
+    QTemporaryDir home;
+    const QByteArray oldHome = qgetenv("HOME"), oldDesktop = qgetenv("XDG_CURRENT_DESKTOP");
+    qputenv("HOME", home.path().toLocal8Bit());
+    qputenv("XDG_CURRENT_DESKTOP", "GNOME");
+    const auto restore = qScopeGuard([&] {
+        qputenv("HOME", oldHome);
+        qputenv("XDG_CURRENT_DESKTOP", oldDesktop);
+    });
+    for (const QString look : {"dark", "light"}) {
+        QSettings(configPath(), QSettings::IniFormat).setValue(kLookKey, look);
+        const AppTheme theme = AppTheme::current();
+        QVERIFY(!theme.fromDesktop);
+        QCOMPARE(theme.window.lightness() > 128, look == "light");
+        QVERIFY(qAbs(theme.window.lightness() - theme.text.lightness()) > 128);
+        QVERIFY(!waMenuStyle().contains('@'));
+    }
 }
 
 // Regression test for the Preferences dialog controls that used to be cosmetic-only

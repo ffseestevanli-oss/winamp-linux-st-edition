@@ -1,3 +1,4 @@
+#include "app_theme.h"
 #include "equalizer.h"
 #include "eq_dsp.h"
 #include "winamp_window.h"
@@ -97,7 +98,7 @@ void EqualizerWindow::toggleShadeMode() {
 
 void EqualizerWindow::showPresetsMenu(QPoint globalPos) {
         QMenu menu;
-        menu.setStyleSheet(kWinampMenuStyle);
+        menu.setStyleSheet(waMenuStyle());
         
         // Built-in presets submenu
         QMenu *builtinMenu = menu.addMenu("Presets");

@@ -12,6 +12,10 @@
 #include <QRandomGenerator>
 #include <QMessageBox>
 #include <QFileDialog>
+#include "app_theme.h"
+#include "file_dialogs.h"
+#include "skin_list.h"
+#include <QDesktopServices>
 #include "file_dialogs.h"
 #include <QInputDialog>
 #include <QMouseEvent>
@@ -1831,6 +1835,10 @@ protected:
             toggleLibrary();
             return;
         }
+        if (event->modifiers() == Qt::AltModifier && event->key() == Qt::Key_S) {
+            openPreferences("Skins");
+            return;
+        }
         // Easter egg detection (matches Windows eggstat/eggstr from main.cpp)
         if (event->text().length() == 1) {
             QChar ch = event->text().at(0).toUpper();
@@ -1944,11 +1952,7 @@ protected:
             case Qt::Key_P:
                 if (event->modifiers() & Qt::ControlModifier) {
                     // Ctrl+P = Preferences
-                    PreferencesDialog *prefs = new PreferencesDialog(this, buildPreferencesState());
-                    connect(prefs, &PreferencesDialog::skinChanged, this, &WinampWindow::onSkinChanged);
-                    connect(prefs, &PreferencesDialog::settingChanged, this, &WinampWindow::applyPreferenceChange);
-                    prefs->setAttribute(Qt::WA_DeleteOnClose);
-                    prefs->exec();
+                    openPreferences();
                 }
                 break;
             case Qt::Key_3:
@@ -2005,8 +2009,60 @@ protected:
         event->accept();
     }
 
+    void openPreferences(const QString &page = QString()) {
+        PreferencesInitialState state = buildPreferencesState();
+        state.openPage = page;
+        state.spectrum = [this] {
+            const bool playing = player->playbackState() == QMediaPlayer::PlayingState;
+            return playing ? QVector<float>(spectrumData, spectrumData + spectrumBands) : QVector<float>();
+        };
+        auto *prefs = new PreferencesDialog(this, state);
+        connect(prefs, &PreferencesDialog::skinChanged, this, &WinampWindow::onSkinChanged);
+        connect(prefs, &PreferencesDialog::settingChanged, this, &WinampWindow::applyPreferenceChange);
+        prefs->setAttribute(Qt::WA_DeleteOnClose);
+        prefs->exec();
+    }
+
+    // Adds the Skins submenu. Every skin's action carries "skin:" and its path.
+    QMenu *addSkinsMenu(QMenu &menu) {
+        QMenu *skinMenu = menu.addMenu("Skins");
+        skinMenu->addAction("Install skin...")->setData("skins:install");
+        skinMenu->addAction("Get more skins...")->setData("skins:more");
+        skinMenu->addAction("Skin preferences...\tAlt+S")->setData("skins:preferences");
+        const QVector<SkinEntry> skins = availableSkins();
+        const int active = activeSkinIndex(skins, activeSkinPath);
+        for (int i = 0; i < skins.size(); ++i) {
+            if (i == 0 || skins[i - 1].modern != skins[i].modern) skinMenu->addSeparator();
+            QAction *action = skinMenu->addAction(QString(skins[i].name).replace('&', "&&"));
+            action->setCheckable(true);
+            action->setChecked(i == active);
+            action->setData("skin:" + skins[i].path);
+        }
+        return skinMenu;
+    }
+
+    bool handleSkinsAction(const QString &data) {
+        if (data.startsWith("skin:")) {
+            onSkinChanged(data.mid(5));
+        } else if (data == "skins:more") {
+            QDesktopServices::openUrl(QUrl(kMoreSkinsUrl));
+        } else if (data == "skins:preferences") {
+            openPreferences("Skins");
+        } else if (data == "skins:install") {
+            const QString file = waOpenFileName(this, "Install skin", kSkinFileFilter, kSkinDirKey);
+            if (file.isEmpty()) return true;
+            QString error;
+            const QString path = installSkin(file, &error);
+            if (path.isEmpty()) QMessageBox::warning(this, "Install skin", error);
+            else onSkinChanged(path);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
     void showContextMenu(QPoint globalPos) {
-        const char *menuStyle = kWinampMenuStyle;
+        const QString menuStyle = waMenuStyle();
 
         QMenu menu;
         menu.setStyleSheet(menuStyle);
@@ -2100,6 +2156,8 @@ protected:
         stopAfterAct->setCheckable(true);
         stopAfterAct->setChecked(stopAfterCurrent);
         
+        addSkinsMenu(menu)->setStyleSheet(menuStyle);
+
         // -- Playback submenu --
         QMenu *pbMenu = menu.addMenu("Playback");
         pbMenu->setStyleSheet(menuStyle);
@@ -2174,6 +2232,7 @@ protected:
         QAction *sel = menu.exec(globalPos);
         if (!sel) return;
         
+        if (handleSkinsAction(sel->data().toString())) return;
         if (sel == playFileAct) onPlayFile();
         else if (sel == playLocAct) onPlayLocation();
         else if (sel == playCdAct) playAudioCd();
@@ -2186,11 +2245,7 @@ protected:
         else if (sel == easyMoveAct) easyMove = sel->isChecked();
         else if (sel == stopAfterAct) stopAfterCurrent = sel->isChecked();
         else if (sel == prefsAct) {
-            PreferencesDialog *prefs = new PreferencesDialog(this, buildPreferencesState());
-            connect(prefs, &PreferencesDialog::skinChanged, this, &WinampWindow::onSkinChanged);
-            connect(prefs, &PreferencesDialog::settingChanged, this, &WinampWindow::applyPreferenceChange);
-            prefs->setAttribute(Qt::WA_DeleteOnClose);
-            prefs->exec();
+            openPreferences();
         }
         else if (sel == jumpTimeAct) {
             bool ok;
@@ -2303,7 +2358,7 @@ protected:
             // Right-click on repeat button: show repeat mode menu
             if (x >= 210 && x < 238 && y >= 89 && y < 104) {
                 QMenu menu;
-                menu.setStyleSheet(kWinampMenuStyle);
+                menu.setStyleSheet(waMenuStyle());
                 QAction *repOffAct = menu.addAction("Repeat off");
                 repOffAct->setCheckable(true);
                 repOffAct->setChecked(!repeatOn);

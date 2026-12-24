@@ -1,4 +1,5 @@
 // avs.cpp — Advanced Visualization Studio: engine process, presets and widgets
+#include "app_theme.h"
 #include "avs.h"
 
 #include <QContextMenuEvent>
@@ -468,7 +469,7 @@ void AvsDisplay::mouseDoubleClickEvent(QMouseEvent *event) {
 
 void AvsDisplay::contextMenuEvent(QContextMenuEvent *event) {
     QMenu menu;
-    menu.setStyleSheet(kWinampMenuStyle);
+    menu.setStyleSheet(waMenuStyle());
     avs->fillMenu(&menu, window());
     menu.addSeparator();
     menu.addAction(tr("Full screen"), this, &AvsDisplay::fullScreenRequested);

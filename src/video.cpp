@@ -1,3 +1,4 @@
+#include "app_theme.h"
 #include "video.h"
 #include "constants.h"
 #include "winamp_bitmaps.h"
@@ -579,12 +580,12 @@ void VideoWindow::showContextMenu(const QPoint &globalPos) {
 
 QMenu *VideoWindow::createContextMenu() {
         auto *menu = new QMenu(this);
-        menu->setStyleSheet(kWinampMenuStyle);
+        menu->setStyleSheet(waMenuStyle());
         QAction *full = menu->addAction(QStringLiteral("Fullscreen\tAlt+Enter"));
         connect(full, &QAction::triggered, this, &VideoWindow::toggleFullscreen);
 
         QMenu *size = menu->addMenu(QStringLiteral("Size"));
-        size->setStyleSheet(kWinampMenuStyle);
+        size->setStyleSheet(waMenuStyle());
         const struct { const char *label; int percent; } sizes[] = {
             {"50%", 50}, {"100%", 100}, {"200%", 200}
         };
