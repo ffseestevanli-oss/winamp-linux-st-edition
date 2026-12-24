@@ -95,10 +95,17 @@ void AlbumGrid::setCoverMode(bool on) {
 }
 
 void AlbumGrid::setTileSide(int side) {
+    // Keep the album in the top corner there, or the list jumps to others.
+    const QModelIndex corner = m_coverMode && verticalScrollBar()->value() > 0
+        ? indexAt(QPoint(gridSize().width() / 2, gridSize().height() / 2)) : QModelIndex();
     m_tileSide = side;
     if (m_coverMode)
         updateTiles();
     updateGeometry();
+    if (corner.isValid()) {
+        doItemsLayout();
+        scrollTo(corner, QAbstractItemView::PositionAtTop);
+    }
 }
 
 QSize AlbumGrid::sizeHint() const {
