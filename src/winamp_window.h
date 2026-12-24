@@ -3052,7 +3052,7 @@ public:
                 if (ainfo.bitrateKbps > 0)
                     mediaBitrate = ainfo.bitrateKbps;
                 if (ainfo.sampleRate > 0)
-                    mediaSampleRate = ainfo.sampleRate;
+                    mediaSampleRate = ainfo.sampleRate / 1000;
                 if (ainfo.channels > 0)
                     mediaChannels = ainfo.channels;
             }
@@ -3710,7 +3710,7 @@ private:
                 return;
             }
             mediaBitrate = 1411;
-            mediaSampleRate = 44100;
+            mediaSampleRate = 44;
             mediaChannels = 2;
             if (player)
                 waSetSource(player, QUrl());

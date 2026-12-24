@@ -211,7 +211,7 @@ QString WinampWindow::modernText(const SkinControl &c) {
     if (display == "songlength") return trackLengthMs() > 0 ? clock(trackLengthMs()) : QString();
     if (display == "songname") return name;
     if (display == "bitrate") return mediaBitrate > 0 ? QString::number(mediaBitrate) : QString();
-    if (display == "songsamplerate") return mediaSampleRate > 0 ? QString::number(mediaSampleRate / 1000) : QString();
+    if (display == "songsamplerate") return mediaSampleRate > 0 ? QString::number(mediaSampleRate) : QString();
     if (display == "crossfade") return QString("%1").arg(crossfadeSeconds, 2, 10, QChar('0'));
     if (display == "songgenre" || display == "songyear") {
         refreshNowPlaying();
@@ -232,7 +232,7 @@ QString WinampWindow::modernText(const SkinControl &c) {
     if (display == "songinfo") {
         QStringList parts;
         if (mediaBitrate > 0) parts << QString("%1 kbps").arg(mediaBitrate);
-        if (mediaSampleRate > 0) parts << QString("%1 kHz").arg(mediaSampleRate / 1000.);
+        if (mediaSampleRate > 0) parts << QString("%1 kHz").arg(mediaSampleRate);
         if (mediaChannels > 0) parts << (mediaChannels == 1 ? tr("mono") : mediaChannels == 2 ? tr("stereo")
                                                              : tr("%1 channels").arg(mediaChannels));
         return parts.join(QString::fromUtf8("  \u00b7  "));
