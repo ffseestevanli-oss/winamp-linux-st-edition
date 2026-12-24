@@ -12,6 +12,7 @@
 #include <QDebug>
 #include "constants.h"
 #include "modern_layout.h"
+#include <QFontDatabase>
 #include <QPainter>
 #include <QRegularExpression>
 
@@ -25,7 +26,7 @@
 struct ModernBitmapDef {
     QString file;
     int x = 0, y = 0, w = 0, h = 0;
-    QString gammagroup;
+    QString gammagroup, color;
 };
 
 struct ModernBitmapFontDef {
@@ -39,6 +40,39 @@ public:
     ModernLayout layout;
     bool selectLayout(const QString &id) {
         return layout.select(id, [this](const QString &key) { return getBitmap(key); });
+    }
+
+    void arrange(QSize size) {
+        layout.arrange(size, [this](const QString &key) { return getBitmap(key); });
+    }
+
+    // "r,g,b" with an optional alpha, "#rrggbb", or the id of a <color>.
+    QColor color(const QString &value, const QColor &fallback = Qt::white) const {
+        // A color can name another one.
+        QString text = value;
+        for (int hops = 0; hops < 4 && layout.colors.contains(text.toLower()); ++hops)
+            text = layout.colors.value(text.toLower());
+        const auto parts = text.split(',');
+        if (parts.size() == 3 || parts.size() == 4) {
+            const QColor c(parts[0].toInt(), parts[1].toInt(), parts[2].toInt(),
+                           parts.size() == 4 ? parts[3].toInt() : 255);
+            return c.isValid() ? c : fallback;
+        }
+        const QColor c = text.startsWith('#') ? QColor(text) : QColor();
+        return c.isValid() ? c : fallback;
+    }
+
+    // Family of a <truetypefont> shipped with the skin, or an empty string.
+    QString fontFamily(const QString &id) const {
+        static QMap<QString, QString> loaded;
+        const QString file = layout.fontFiles.value(id.toLower());
+        if (file.isEmpty()) return QString();
+        const QString path = resolveFilePath(file);
+        if (path.isEmpty()) return QString();
+        if (!loaded.contains(path))
+            loaded.insert(path, QFontDatabase::applicationFontFamilies(
+                QFontDatabase::addApplicationFont(path)).value(0));
+        return loaded.value(path);
     }
 
     bool loadSkin(const QString &dir) {
@@ -63,6 +97,7 @@ public:
         QSet<QString> visited;
         parseFile(skinXml, 0, visited);
         qDebug() << "ModernSkin: parsed" << bitmapDefs.size() << "bitmap defs," << bitmapFonts.size() << "fonts";
+        resolveListColors();
         loadAllBitmaps();
         qDebug() << "ModernSkin: loaded" << loadedBitmaps.size() << "bitmaps from" << imageCache.size() << "image files";
         
@@ -167,7 +202,7 @@ public:
 
     // Draw text using a skin bitmap font (e.g. player.BIGNUM, player.songticker.font)
     void drawBitmapText(QPainter &p, const QString &fontId, const QString &text,
-                        int x, int y, int maxWidth = -1) const {
+                        int x, int y, int maxWidth = -1, int colonWidth = 0) const {
         auto it = bitmapFonts.constFind(fontId);
         if (it == bitmapFonts.constEnd()) return;
 
@@ -183,12 +218,28 @@ public:
 
             if (maxWidth > 0 && (cx - x + font.charWidth) > maxWidth) break;
 
+            if (ch == ':' && colonWidth > 0 && colonWidth < font.charWidth) {
+                p.drawPixmap(cx, y, fontBitmap, srcX, srcY,
+                             colonWidth, font.charHeight);
+                cx += colonWidth;
+                continue;
+            }
             // Bounds check against bitmap dimensions
             if (srcX + font.charWidth <= fontBitmap.width() &&
                 srcY + font.charHeight <= fontBitmap.height()) {
                 p.drawPixmap(cx, y, fontBitmap, srcX, srcY, font.charWidth, font.charHeight);
             }
             cx += font.charWidth + font.hSpacing;
+        }
+    }
+
+    bool hasBitmapFont(const QString &id) const { return bitmapFonts.contains(id); }
+
+    // Bento names list colors through its other colors, so resolve them last.
+    void resolveListColors() {
+        for (auto it = layout.colors.constBegin(); it != layout.colors.constEnd(); ++it) {
+            const QColor c = color(it.key(), QColor());
+            if (it.key().startsWith("wasabi.list.") && c.isValid()) layout.listColors.insert(it.key(), c);
         }
     }
 
@@ -219,7 +270,7 @@ private:
         // Case-insensitive file open for Linux
         QString resolved = resolveCasePath(filePath);
         QString canonical = QFileInfo(resolved).canonicalFilePath();
-        if (!canonical.startsWith(skinDir + "/") || visited.size() >= 256) return;
+        if (!isSkinFile(canonical) || visited.size() >= 256) return;
 
         // Guard against circular includes
         if (visited.contains(canonical)) {
@@ -294,6 +345,7 @@ private:
         def.w = attrs.value("w").toInt();
         def.h = attrs.value("h").toInt();
         def.gammagroup = attrs.value("gammagroup").toString();
+        def.color = attrs.value("color").toString();
 
         bitmapDefs[id.toLower()] = def;
     }
@@ -350,13 +402,29 @@ private:
         QString path = relPath;
         path.replace('\\', '/');
         const QString resolved = QFileInfo(resolveCasePath(skinDir + "/" + path)).canonicalFilePath();
-        return resolved.startsWith(skinDir + "/") ? resolved : QString();
+        return isSkinFile(resolved) ? resolved : QString();
+    }
+
+    // Files belong to the skin, or to a skin folder next to it: Winamp's Bento
+    // takes most of its artwork from "../Big Bento".
+    bool isSkinFile(const QString &canonical) const {
+        if (canonical.startsWith(skinDir + "/")) return true;
+        const QString parent = QFileInfo(skinDir).path() + "/";
+        if (parent == "//" || !canonical.startsWith(parent)) return false;
+        const QString sibling = canonical.mid(parent.size()).section('/', 0, 0);
+        return canonical.size() > parent.size() + sibling.size() && isModernSkinDir(parent + sibling);
     }
 
     void loadAllBitmaps() {
         for (auto it = bitmapDefs.constBegin(); it != bitmapDefs.constEnd(); ++it) {
             const ModernBitmapDef &def = it.value();
             if (def.file.isEmpty()) continue;
+            if (def.file == "$solid") {
+                QPixmap solid(qBound(1, def.w, 1024), qBound(1, def.h, 1024));
+                solid.fill(color(def.color, Qt::black));
+                loadedBitmaps[it.key()] = solid;
+                continue;
+            }
 
             // Load the full image file (cached per path, case-insensitive)
             QString fullPath = resolveFilePath(def.file);

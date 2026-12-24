@@ -1,5 +1,7 @@
 #include "playlist.h"
 #include <QSaveFile>
+#include <QStyledItemDelegate>
+#include <QScrollBar>
 #include "winamp_window.h"
 #include "tag_metadata.h"
 #include "cue_sheet.h"
@@ -311,12 +313,79 @@ void PlaylistWindow::setPlaylistSkin(const ModernSkinEngine *skin) {
     update();
 }
 
+namespace {
+// Adds the length on the right and marks the playing row, as Winamp 5 does.
+class EmbeddedRowDelegate : public QStyledItemDelegate {
+public:
+    EmbeddedRowDelegate(PlaylistWindow *playlist, QColor playing)
+        : QStyledItemDelegate(playlist), playlist(playlist), playing(playing) {}
+
+    void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        QStyleOptionViewItem opt = option;
+        initStyleOption(&opt, index);
+        const QString text = opt.text;
+        opt.text.clear();
+        const QWidget *view = option.widget;
+        view->style()->drawControl(QStyle::CE_ItemViewItem, &opt, p, view);
+        p->save();
+        p->setFont(opt.font);
+        const bool isPlaying = index.row() == playlist->playingTrackIndex();
+        p->setPen(isPlaying ? playing : opt.palette.color(opt.state & QStyle::State_Selected
+                                            ? QPalette::HighlightedText : QPalette::Text));
+        QRect line = option.rect.adjusted(8, 0, -8, 0);
+        const qint64 seconds = playlist->durationAt(index.row()) / 1000;
+        if (seconds > 0) {
+            const QString time = QString("%1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0'));
+            p->drawText(line, Qt::AlignVCenter | Qt::AlignRight, time);
+            line.setRight(line.right() - p->fontMetrics().horizontalAdvance(time) - 10);
+        }
+        p->drawText(line, Qt::AlignVCenter | Qt::AlignLeft,
+                    p->fontMetrics().elidedText(text, Qt::ElideRight, line.width()));
+        p->restore();
+    }
+
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override {
+        return QSize(40, option.fontMetrics.height() + 4);
+    }
+
+private:
+    PlaylistWindow *playlist;
+    QColor playing;
+};
+}
+
+void PlaylistWindow::embedList(QWidget *host, const ModernSkinEngine *skin) {
+    QWidget *owner = host ? host : this;
+    listHostSkin = host ? skin : nullptr;
+    if (listWidget->parentWidget() != owner) {
+        listWidget->setParent(owner);
+        listWidget->setVisible(!host);
+    }
+    QAbstractItemDelegate *previous = listWidget->itemDelegate();
+    if (host)
+        listWidget->setItemDelegate(new EmbeddedRowDelegate(this, skin->color("wasabi.list.text.current", Qt::green)));
+    else
+        listWidget->setItemDelegate(new QStyledItemDelegate(this));
+    delete previous;
+    applyPlaylistColors();
+    if (!host) updateListGeometry();
+}
+
+void PlaylistWindow::showPanelMenu(const QString &name, QPoint globalPos) {
+    if (name == "PE_ADD") showAddMenu(globalPos);
+    else if (name == "PE_REM") showRemMenu(globalPos);
+    else if (name == "PE_SEL") showSelMenu(globalPos);
+    else if (name == "PE_MISC") showMiscMenu(globalPos);
+    else if (name == "PE_LIST") showListMenu(globalPos);
+}
+
 void PlaylistWindow::applyPlaylistColors() {
-    listWidget->setVerticalScrollBarPolicy(playlistSkin ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
-    if (playlistSkin) {
-        const auto &colors = playlistSkin->layout.listColors;
+    const ModernSkinEngine *skin = listHostSkin ? listHostSkin : playlistSkin;
+    listWidget->setVerticalScrollBarPolicy(skin ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    if (skin) {
+        const auto &colors = skin->layout.listColors;
         listWidget->setStyleSheet(QString(
-            "QListWidget {background:%1; color:%2; border:none; font-family:'%3'; font-size:%4pt;"
+            "QListWidget {background:%1; color:%2; border:none; font-family:'%3'; font-size:%4;"
             "selection-background-color:%5; selection-color:%6;}"
             "QListWidget::item {padding:1px 4px;}"
             "QScrollBar:vertical {width:9px; background:%1;}"
@@ -326,7 +395,8 @@ void PlaylistWindow::applyPlaylistColors() {
             .arg(colors.value("wasabi.list.background", Qt::black).name())
             .arg(colors.value("wasabi.list.text", Qt::lightGray).name())
             .arg(useCustomPlaylistFont ? playlistFontFamily : QStringLiteral("Sans Serif"))
-            .arg(useCustomPlaylistFont ? playlistFontSize : 9)
+            .arg(useCustomPlaylistFont ? QString("%1pt").arg(playlistFontSize)
+                                       : listHostSkin ? QStringLiteral("12px") : QStringLiteral("9pt"))
             .arg(colors.value("wasabi.list.text.selected.background", Qt::darkGray).name())
             .arg(colors.value("wasabi.list.text.selected", Qt::white).name()));
     } else {
@@ -359,6 +429,7 @@ void PlaylistWindow::applyPlaylistColors() {
 }
 
 void PlaylistWindow::updateListGeometry() {
+    if (listWidget->parentWidget() != this) return;
     if (playlistSkin) {
         const auto &layout = playlistSkin->layout;
         frameButtons.clear();

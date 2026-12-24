@@ -868,24 +868,15 @@ QWidget *PreferencesDialog::createModernSkinsPage() {
 void PreferencesDialog::populateModernSkins() {
         if (!modernSkinListWidget) return;
 
-        // Scan built-in modern skins from source tree
-        QString appDir = QCoreApplication::applicationDirPath();
-        QStringList builtinDirs = {
-            appDir + "/../Src/resources/skins",
-            appDir + "/../../Src/resources/skins"
-        };
+        // Modern skins that ship with the player
         QSet<QString> addedNames;
-        for (const QString &base : builtinDirs) {
-            QDir dir(base);
-            if (!dir.exists()) continue;
-            QStringList folders = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-            for (const QString &folder : folders) {
-                QString fullPath = dir.absoluteFilePath(folder);
-                if (isModernSkinDir(fullPath) && !addedNames.contains(folder)) {
-                    addedNames.insert(folder);
-                    modernSkinListWidget->addItem(folder);
-                    modernSkinListWidget->item(modernSkinListWidget->count() - 1)->setData(Qt::UserRole, fullPath);
-                }
+        for (const QString &base : builtinSkinRoots()) {
+            const QDir dir(base);
+            for (const QString &folder : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                if (!isModernSkinDir(dir.absoluteFilePath(folder)) || addedNames.contains(folder)) continue;
+                addedNames.insert(folder);
+                auto *item = new QListWidgetItem(QString(folder).replace('-', ' '), modernSkinListWidget);
+                item->setData(Qt::UserRole, "builtin:" + folder);
             }
         }
 

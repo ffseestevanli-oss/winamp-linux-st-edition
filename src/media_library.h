@@ -69,6 +69,33 @@ public:
         resizeEdge = NoEdge;
     }
     
+    // Show the library inside another window, without its own frame. A null
+    // host turns it back into a separate, hidden window.
+    void embed(QWidget *host, const QString &treeStyle = QString()) {
+        if (embedded == bool(host) && (!host || parentWidget() == host)) {
+            if (host) treeView->setStyleSheet(treeStyle);
+            return;
+        }
+        if (host) {
+            floatingGeometry = geometry();
+            floatingStyle = treeView->styleSheet();
+            floatingParent = parentWidget();
+            embedded = true;
+            setMinimumSize(0, 0);
+            setParent(host, Qt::Widget);
+            unsetCursor();
+            treeView->setStyleSheet(treeStyle);
+        } else {
+            embedded = false;
+            setParent(floatingParent, Qt::Window | Qt::FramelessWindowHint);
+            treeView->setStyleSheet(floatingStyle);
+            setMinimumSize(275, 200);
+            setGeometry(floatingGeometry);
+        }
+        updateLayout();
+    }
+    bool isEmbedded() const { return embedded; }
+
     void setPlaylistWindow(QObject *pl) { playlistWindow = pl; }
     
 signals:
@@ -77,6 +104,7 @@ signals:
     
 protected:
     void paintEvent(QPaintEvent*) override {
+        if (embedded) return;
         QPainter p(this);
         
         if (genBitmap.isNull()) {
@@ -138,6 +166,7 @@ protected:
     }
     
     void mousePressEvent(QMouseEvent *event) override {
+        if (embedded) return;
         if (event->button() == Qt::LeftButton) {
             // Check for resize edges first
             ResizeEdge edge = hitTestResize(event->pos());
@@ -158,6 +187,7 @@ protected:
     }
     
     void mouseMoveEvent(QMouseEvent *event) override {
+        if (embedded) return;
         if (isResizing) {
             QPoint delta = waMouseGlobalPos(event) - resizeStartPos;
             QRect newGeom = resizeStartGeometry;
@@ -209,13 +239,13 @@ protected:
     
     void mouseDoubleClickEvent(QMouseEvent *event) override {
         // Double-click titlebar to close
-        if (event->pos().y() < 24) {
+        if (!embedded && event->pos().y() < 24) {
             hide();
         }
     }
     
     void keyPressEvent(QKeyEvent *event) override {
-        if (event->key() == Qt::Key_Escape) {
+        if (!embedded && event->key() == Qt::Key_Escape) {
             hide();
         } else {
             QWidget::keyPressEvent(event);
@@ -340,6 +370,10 @@ private:
     }
     
     void updateLayout() {
+        if (embedded) {
+            treeView->setGeometry(rect());
+            return;
+        }
         // Position tree view inside the window frame (24px border on all sides)
         if (treeView) {
             treeView->setGeometry(24, 24, width() - 48, height() - 48);
@@ -353,6 +387,11 @@ private:
     QColor bgColor;
     QColor fgColor;
     
+    bool embedded = false;
+    QRect floatingGeometry;
+    QString floatingStyle;
+    QWidget *floatingParent = nullptr;
+
     bool isDragging;
     bool isResizing;
     ResizeEdge resizeEdge;

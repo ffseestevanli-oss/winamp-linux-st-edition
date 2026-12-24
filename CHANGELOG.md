@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries come from the published GitHub release notes and the commits between tags.
 Release package text that only repeats the distro matrix is summarized, not copied in full.
 
+## Unreleased (Steventechno Edition)
+
+### Added
+
+- Steventechno Bento, a resizable single-window skin with library, playlist, equalizer, visualizer and cover art.
+- Winamp's Bento and Big Bento skins, loaded from your own copy. `tools/get-winamp-bento.sh` unpacks them from a Winamp installer.
+- Modern skins can resize, split panes, use tabs, nine-piece grids, gradients, bitmap fonts and their own TrueType fonts.
+
 ## [1.5.2] - 2026-12-22
 
 ### Added
