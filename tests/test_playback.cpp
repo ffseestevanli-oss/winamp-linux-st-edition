@@ -808,6 +808,95 @@ private slots:
 #endif
     }
 
+    void testRestsWhenNothingMoves() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        QVERIFY(!classic.isEmpty());
+        WinampWindow w;
+        w.onSkinChanged(classic);
+        w.crossfadeOn = false;
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTRY_VERIFY_WITH_TIMEOUT(!w.timer->isActive(), 3000);
+        // Anything that can change the display draws it for a moment.
+        QTest::mouseMove(&w, QPoint(20, 20));
+        QTest::keyClick(w.playlistWindow, Qt::Key_Shift);
+        QVERIFY(w.timer->isActive());
+        QTRY_VERIFY_WITH_TIMEOUT(!w.timer->isActive(), 3000);
+        QTemporaryDir music;
+        writeSilence(music.filePath("new.wav"), 1);
+        w.playlistWindow->addTrack(music.filePath("new.wav"));
+        QVERIFY(w.timer->isActive());
+
+        w.awakeFor.invalidate();
+        w.visMode = 1;
+        QVERIFY(w.metersWanted());
+        QCOMPARE(w.movingRegion().boundingRect(), w.classicRect(QRect(24, 43, 75, 16)));
+        w.visMode = 0;
+        QVERIFY(!w.metersWanted());
+        w.visMode = 1;
+        w.hide();
+        QVERIFY(!w.metersWanted());
+        w.awakeFor.invalidate();
+        w.updateActivity();
+        QVERIFY(!w.timer->isActive());
+        w.tuiSpectrum(0, 56);
+        QVERIFY(w.metersWanted());
+    }
+
+    void testPausedPlayerReleasesTheDevice() {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+        if (QMediaDevices::defaultAudioOutput().isNull()) QSKIP("Requires an audio output device");
+        QTemporaryDir dir;
+        const QString song = dir.filePath("a.wav");
+        writeSilence(song, 16);
+        WinampWindow w;
+        w.playTrack(song);
+        QTRY_VERIFY(w.player->position() > 200);
+        w.player->pause();
+        QVERIFY(w.player->audioOutput());
+        QTRY_VERIFY_WITH_TIMEOUT(!w.player->audioOutput(), 3000);
+        const qint64 at = w.player->position();
+        w.playOrResume();
+        QCOMPARE(w.player->audioOutput(), w.audioOutput);
+        QTRY_VERIFY(w.player->position() > at + 100);
+        // Stopping a paused song also makes it ready for the next one.
+        w.player->pause();
+        QTRY_VERIFY_WITH_TIMEOUT(!w.player->audioOutput(), 3000);
+        w.stopPlayback();
+        QCOMPARE(w.player->audioOutput(), w.audioOutput);
+#endif
+    }
+
+    void testAvsRestsOutOfSight() {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+        if (!AvsPlayer::installed()) QSKIP("The optional AVS engine is not installed");
+        AvsPlayer avs;
+        QAudioFormat format;
+        format.setSampleRate(44100);
+        format.setChannelCount(1);
+        format.setSampleFormat(QAudioFormat::Float);
+        QAudioBuffer tone(1024, format);
+        std::fill_n(tone.data<float>(), 1024, .5f);
+        QTimer sound;
+        connect(&sound, &QTimer::timeout, &avs, [&] { avs.feed(tone); });
+        sound.start(23);
+        AvsDisplay display(&avs);
+        display.resize(200, 150);
+        display.show();
+        avs.setEnabled(true);
+        QTRY_VERIFY_WITH_TIMEOUT(!avs.frame().isNull(), 3000);
+        QVERIFY(avs.timer.isActive());
+        display.hide();
+        QTRY_VERIFY_WITH_TIMEOUT(!avs.timer.isActive(), 1000);
+        QTest::qWait(100);
+        QVERIFY(!avs.timer.isActive());
+        display.show();
+        QTRY_VERIFY_WITH_TIMEOUT(avs.timer.isActive(), 1000);
+        sound.stop();
+        QTRY_VERIFY_WITH_TIMEOUT(!avs.timer.isActive(), 4000);
+#endif
+    }
+
     void testClassicMeterReset() {
         WinampWindow w;
         w.vuData[0] = w.vuData[1] = 0.8f;

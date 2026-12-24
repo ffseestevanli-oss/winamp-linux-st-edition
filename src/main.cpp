@@ -344,6 +344,11 @@ int main(int argc, char *argv[]) {
     // Qt's when no portal is running.
     if (!tuiMode && !qEnvironmentVariableIsEmpty("APPIMAGE"))
         qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
+    // Qt's streams otherwise keep only about 17 ms of sound ready, and wake the
+    // processor hundreds of times a second to refill it. 60 ms halves that and
+    // still answers the volume and the equalizer at once.
+    if (qEnvironmentVariableIsEmpty("PULSE_LATENCY_MSEC"))
+        qputenv("PULSE_LATENCY_MSEC", "60");
     if (tuiMode) {
         // The terminal is the UI in --tui mode, so keep it clean: send the
         // multimedia backend / Qt / plugin diagnostics (all stderr) to a log

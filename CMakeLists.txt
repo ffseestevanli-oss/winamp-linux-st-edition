@@ -82,6 +82,7 @@ add_executable(winamp
     src/video.cpp
     src/milkdrop.h
     src/avs.h
+    src/on_screen.h
     src/avs.cpp
     src/media_library.h
     src/media_index.h

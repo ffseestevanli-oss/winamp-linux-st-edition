@@ -213,6 +213,18 @@ void WinampWindow::arrangeModern() {
     update();
 }
 
+QRegion WinampWindow::movingRegion() const {
+    QRegion region;
+    if (!isModernSkin) {
+        if (visMode != 0) region = classicRect(shadeMode ? QRect(79, 5, 38, 5) : QRect(24, 43, 75, 16));
+        return region;
+    }
+    for (const auto &c : modernSkin.layout.controls)
+        if ((c.tag == "vis" || (c.action == "AVS" && !modernSkin.layout.resizable)) && modernVisible(c))
+            region += c.rect;
+    return region;
+}
+
 // AVS runs for the skin's own display, for the separate window, or not at all.
 void WinampWindow::updateAvs() {
     const auto &layout = modernSkin.layout;
@@ -221,7 +233,7 @@ void WinampWindow::updateAvs() {
     if (inSkin && !layout.resizable)
         for (const auto &c : layout.controls)
             if (c.action == "AVS") display = c.rect.size();
-    avs->setSkinDisplay(display);
+    avs->setSkinDisplay(display, this);
     avs->setEnabled(avsWindow || (inSkin && (!layout.resizable || avsInPane)));
 }
 

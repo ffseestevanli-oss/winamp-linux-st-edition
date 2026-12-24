@@ -150,6 +150,8 @@ void WinampTui::onKey() {
     inbuf.append(reinterpret_cast<char *>(buf), n);
     if (inbuf.size() > 4096) inbuf.clear();  // safety against a malformed flood
     parseInput();
+    // Show the answer at once. Quitting has already left the screen.
+    if (rawModeActive) render();
 }
 
 // Consume complete tokens from inbuf. Escape/mouse sequences can be split
@@ -344,7 +346,8 @@ void WinampTui::render() {
         int off = scrollPos % padded.size();
         QString rolled = padded.mid(off) + padded.left(off);
         titleLine = rolled.left(titleW);
-        if ((++scrollTick % 3) == 0) scrollPos++;  // slow the marquee down
+        // Slow the marquee down, but not further at the resting frame rate.
+        if (!playing || (++scrollTick % 3) == 0) scrollPos++;
     }
 
     // --- Spectrum ---
@@ -513,6 +516,12 @@ void WinampTui::render() {
     line(r++, QString::fromUtf8("  z prev  x play  c pause  v stop  b next  ←/→ seek  +/- vol  q quit"),
          kDimGreen);
 
-    ssize_t _w = ::write(STDOUT_FILENO, out.data(), out.size());
-    (void)_w;
+    // An unchanged frame would only make the terminal draw the same again.
+    if (out != lastFrame) {
+        ssize_t _w = ::write(STDOUT_FILENO, out.data(), out.size());
+        (void)_w;
+        lastFrame = out;
+    }
+    const int wait = playing ? 50 : 250;  // 20 frames a second, 4 while nothing plays
+    if (renderTimer && renderTimer->interval() != wait) renderTimer->start(wait);
 }
