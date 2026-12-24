@@ -15,6 +15,7 @@
 
 #include <QMenu>
 #include <QAction>
+#include "../src/desktop_entry.h"
 #include "../src/constants.h"
 #include "../src/winamp_window.h"
 #include "../src/welcome.h"
@@ -886,6 +887,67 @@ private slots:
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QByteArray text = file.readAll();
         QVERIFY2(text.contains("Exec=\"/home/me/My Apps/Winamp \\\\$1 100%%.AppImage\" %F\n"), text.constData());
+    }
+
+    void testOnlyOneMenuEntry() {
+        QApplication::setWindowIcon(createFallbackAppIcon()); // as main() does
+        const QByteArray home = qgetenv("XDG_DATA_HOME");
+        QTemporaryDir dir;
+        qputenv("XDG_DATA_HOME", dir.path().toLocal8Bit());
+        const QString image = dir.filePath("My Winamp.AppImage"), old = dir.filePath("Old.AppImage");
+        qputenv("APPIMAGE", image.toLocal8Bit());
+        QVERIFY(QDir(dir.path()).mkpath("applications"));
+        const QString own = dir.filePath("applications/winamp.desktop"), other = dir.filePath("applications/tool.desktop");
+        const auto write = [](const QString &path, const QByteArray &text) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly) && file.write(text) >= 0);
+        };
+        const auto read = [](const QString &path) {
+            QFile file(path);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        const auto entry = [](const QString &program) {
+            return QString("[Desktop Entry]\nName=Winamp - Linux (Steventechno Edition)\nExec=%1 %F\n").arg(program).toUtf8();
+        };
+        write(image, "x");
+        write(old, "x");
+
+        // Alone, the entry of an earlier build gets its icon and keeps its program.
+        write(own, entry('"' + old + '"'));
+        DesktopEntry::repair();
+        QVERIFY(read(own).contains("Icon=winamp\n"));
+        QVERIFY(read(own).contains("Old.AppImage\" %F\n"));
+        QVERIFY(QFile::exists(dir.filePath("icons/hicolor/128x128/apps/winamp.png")));
+
+        // Its program is gone: it starts this one.
+        QVERIFY(QFile::remove(old));
+        DesktopEntry::repair();
+        QVERIFY(read(own).contains("My Winamp.AppImage\" %F\n"));
+
+        // Another entry for the same program makes it needless.
+        write(other, entry("env A=1 \"" + image + "\""));
+        DesktopEntry::repair();
+        QVERIFY(!QFile::exists(own) && QFile::exists(other));
+        DesktopEntry::Result result = DesktopEntry::registerFileTypes();
+        QVERIFY(result.ok && result.path == other && result.otherBuilds.isEmpty());
+        QVERIFY(!QFile::exists(own));
+
+        // One for another build is reported, and left alone.
+        write(old, "x");
+        write(other, entry(old));
+        result = DesktopEntry::registerFileTypes();
+        QVERIFY(result.ok && result.path == own);
+        QCOMPARE(result.otherBuilds, QStringList{other});
+        QVERIFY(QFile::exists(other));
+
+        // Somebody else's winamp.desktop is not touched.
+        const QByteArray foreign = "[Desktop Entry]\nName=Winamp\nExec=wine winamp.exe\n";
+        write(own, foreign);
+        DesktopEntry::repair();
+        QCOMPARE(read(own), foreign);
+
+        qunsetenv("APPIMAGE");
+        home.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", home);
     }
 
     void testWindowTitle() {

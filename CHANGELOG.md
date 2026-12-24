@@ -49,6 +49,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Fixed
 
+- **Register File Types** no longer adds a second Winamp without an icon to the application menu. An entry left by an earlier build is repaired, or removed where it is not needed.
 - The Z, X, C, V and B keys (previous, play, pause, stop, next) work while a song list has the focus, as it always does in the Steventechno skins. The list used to search for the letter instead.
 - AVS: Blur no longer leaves a faint diagonal seam, Interferences reacts to the beat, presets always start the same way, and several memory errors that could crash the engine are gone.
 - The media library wears older classic skins. Those have no library frame of their own (`gen.bmp`), so it is built from their playlist's frame and colors. Before, the library kept the default skin's look.

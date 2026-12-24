@@ -71,6 +71,7 @@ add_executable(winamp
     src/tag_metadata.cpp
     src/preferences.h
     src/preferences.cpp
+    src/desktop_entry.cpp
     src/app_theme.h
     src/skin_list.h
     src/modern_skin.h
@@ -327,6 +328,7 @@ add_executable(playlist_tests
     src/skin_cursors.h
     src/skin_cursors.cpp
     src/preferences.cpp
+    src/desktop_entry.cpp
     src/video.cpp
     src/tag_metadata.cpp
     src/dialogs.h
@@ -358,6 +360,7 @@ add_executable(playback_tests
     src/skin_cursors.h
     src/skin_cursors.cpp
     src/preferences.cpp
+    src/desktop_entry.cpp
     src/video.cpp
     src/tag_metadata.cpp
     src/dialogs.h
