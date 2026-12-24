@@ -1210,6 +1210,9 @@ void TestPlayback::testVideoFrameSpritesAndFallback() {
 }
 
 void TestPlayback::testSkippingDamagedSongsIsQuick() {
+#if QT_VERSION < QT_VERSION_CHECK(6, 8, 0)
+    QSKIP("Covers the media load queue, which only Qt 6.8 and newer use");
+#endif
     QTemporaryDir dir;
     WinampWindow w;
     for (int i = 0; i < 20; ++i) {
