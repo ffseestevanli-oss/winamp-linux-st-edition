@@ -400,6 +400,8 @@ private slots:
     void testEasyMoveAndCrossfadeSettings();
     void testCueTrackBounds();
     void testVideoWindowMenuState();
+    void testLibraryFrameSprites();
+    void testFileDialogRemembersFolder();
     void testVideoFrameSpritesAndFallback();
     void testVideoStaysAttachedWhenAlwaysOnTop();
 };
@@ -1093,6 +1095,47 @@ void TestPlayback::testVideoFrameSpritesAndFallback() {
     QPixmap pledit(QFINDTESTDATA("../skins/default/Pledit.bmp"));
     QVERIFY(!pledit.isNull());
     QVERIFY(!VideoBmpLayout::fits(QSize()));
+}
+
+void TestPlayback::testLibraryFrameSprites() {
+    const QString skin = QFINDTESTDATA("../skins/default/gen.bmp").isEmpty()
+        ? QFINDTESTDATA("../assets/gen.bmp") : QFINDTESTDATA("../skins/default/gen.bmp");
+    const QImage sheet(skin);
+    QVERIFY(!sheet.isNull());
+    QVERIFY(GenBmpLayout::fits(sheet.size()));
+    QVERIFY(!GenBmpLayout::fits(QSize()));
+    const auto letters = GenBmpLayout::letters(sheet);
+    QCOMPARE(letters.size(), 26);
+    QCOMPARE(letters.first(), qMakePair(1, 6));
+
+    WinampBitmaps::instance().gen = QPixmap::fromImage(sheet);
+    WinampBitmaps::instance().genex = QPixmap(QFINDTESTDATA("../assets/genex.bmp"));
+    MediaLibraryWindow library;
+    library.refreshSkin();
+    // The delimiter colour separates sprites and must never reach the screen,
+    // whatever size the frame is tiled to.
+    const QRgb delimiter = sheet.pixel(0, GenBmpLayout::glyphRow(true));
+    const QList<QSize> sizes = {QSize(275, 200), QSize(275, 300), QSize(401, 333), QSize(800, 517)};
+    for (const QSize &size : sizes) {
+        library.resize(size);
+        const QImage shot = library.grab().toImage();
+        int leaked = 0;
+        for (int y = 0; y < shot.height(); ++y)
+            for (int x = 0; x < shot.width(); ++x)
+                leaked += shot.pixel(x, y) == delimiter;
+        QCOMPARE(leaked, 0);
+    }
+}
+
+void TestPlayback::testFileDialogRemembersFolder() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    waRememberDir(kMediaDirKey, dir.path());
+    QCOMPARE(waLastDir(kMediaDirKey), dir.path());
+    waRememberDir(kMediaDirKey, QString());  // cancelled dialog
+    QCOMPARE(waLastDir(kMediaDirKey), dir.path());
+    waRememberDir(kMediaDirKey, dir.path() + "/gone");
+    QVERIFY(QDir(waLastDir(kMediaDirKey)).exists());
 }
 
 void TestPlayback::testVideoStaysAttachedWhenAlwaysOnTop() {

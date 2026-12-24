@@ -276,37 +276,48 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     rebuild();
 }
 
-void LibraryView::setColors(const QColor &background, const QColor &text) {
-    const auto mix = [&](qreal amount) {
-        return QColor::fromRgbF(background.redF() + (text.redF() - background.redF()) * amount,
-                                background.greenF() + (text.greenF() - background.greenF()) * amount,
-                                background.blueF() + (text.blueF() - background.blueF()) * amount)
-            .name();
-    };
-    m_groupList->setColors(background, text);
-    setStyleSheet(QStringLiteral(
-        "* { color: %2; font-size: 11px; }"
-        "QListView, QTreeView, QLineEdit { background: %1; border: 1px solid %3; }"
-        "QListView::item:selected, QTreeView::item:selected { background: %3; color: %2; }"
-        "QHeaderView::section { background: %4; border: none; border-right: 1px solid %3; padding: 2px 4px; }"
-        "QPushButton { background: %4; border: 1px solid %3; padding: 3px 8px; }"
-        "QPushButton:hover { background: %3; }"
-        "QPushButton:pressed { background: %1; }"
-        "QPushButton:disabled { color: %5; }"
-        "#allAlbums { text-align: left; }"
-        "#allAlbums:checked { background: %2; color: %1; }"
+void LibraryView::setColors(const LibraryColors &colors) {
+    m_groupList->setColors(colors.list, colors.listText);
+    const QColor faded((colors.window.red() + colors.windowText.red()) / 2,
+                       (colors.window.green() + colors.windowText.green()) / 2,
+                       (colors.window.blue() + colors.windowText.blue()) / 2);
+    QString style = QStringLiteral(
+        "* { color: @windowText; font-size: 11px; }"
+        "QListView, QTreeView, QLineEdit { background: @list; color: @text; border: 1px solid @line; }"
+        "QListView::item:selected, QTreeView::item:selected { background: @selection; color: @text; }"
+        "QHeaderView { background: @header; }"
+        "QHeaderView::section { background: @header; color: @headText; border: none;"
+        " border-right: 1px solid @line; padding: 2px 4px; }"
+        "QPushButton { background: @header; color: @headText; border: 1px solid @line; padding: 3px 8px; }"
+        "QPushButton:hover { background: @line; }"
+        "QPushButton:pressed { background: @list; }"
+        "QPushButton:disabled { color: @faded; }"
+        "#allAlbums { background: @list; color: @text; text-align: left; }"
+        "#allAlbums:checked { background: @text; color: @list; }"
         "QTabBar { background: transparent; }"
-        "QTabBar::tab { background: %1; border: 1px solid %3; padding: 3px 7px; margin-right: 1px; }"
-        "QTabBar::tab:selected { background: %3; }"
-        "QScrollBar { background: %1; }"
+        "QTabBar::tab { background: @window; border: 1px solid @line; padding: 3px 7px; margin-right: 1px; }"
+        "QTabBar::tab:selected { background: @line; }"
+        "QMenu { background: @window; border: 1px solid @line; }"
+        "QMenu::item:selected { background: @selection; }"
+        "QMenu::item:disabled { color: @faded; }"
+        "QScrollBar { background: @window; }"
         "QScrollBar:vertical { width: 12px; } QScrollBar:horizontal { height: 12px; }"
-        "QScrollBar::handle { background: %3; min-width: 20px; min-height: 20px; }"
+        "QScrollBar::handle { background: @header; border: 1px solid @line; }"
+        "QScrollBar::handle:vertical { min-height: 20px; }"
+        "QScrollBar::handle:horizontal { min-width: 20px; }"
         "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
-        "QScrollBar::add-page, QScrollBar::sub-page { background: %4; }"
-        "QMenu { background: %1; border: 1px solid %3; }"
-        "QMenu::item:selected { background: %3; }"
-        "QMenu::item:disabled { color: %5; }")
-        .arg(background.name(), text.name(), mix(0.32), mix(0.12), mix(0.45)));
+        "QScrollBar::add-page, QScrollBar::sub-page { background: none; }"
+        "QAbstractScrollArea::corner { background: @window; }");
+    const QPair<const char *, QColor> names[] = {
+        {"@windowText", colors.windowText}, {"@window", colors.window},
+        {"@headText", colors.headerText},   {"@header", colors.header},
+        {"@list", colors.list},             {"@text", colors.listText},
+        {"@selection", colors.selection},   {"@line", colors.line},
+        {"@faded", faded},
+    };
+    for (const auto &name : names)
+        style.replace(QLatin1String(name.first), name.second.name());
+    setStyleSheet(style);
 }
 
 void LibraryView::setAlbumCovers(bool on) {

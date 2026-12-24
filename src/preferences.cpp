@@ -16,6 +16,7 @@
 #include <QSettings>
 #include <QColorDialog>
 #include <QFileDialog>
+#include "file_dialogs.h"
 #include "constants.h"
 #include "translator.h"
 #include <QCoreApplication>
@@ -515,7 +516,7 @@ QWidget *PreferencesDialog::createBookmarksPage() {
         QPushButton *addBtn = new QPushButton("Add...", page);
         QPushButton *removeBtn = new QPushButton("Remove", page);
         connect(addBtn, &QPushButton::clicked, this, [this, bmList]() {
-            QString path = QFileDialog::getOpenFileName(this, "Add Bookmark", "",
+            QString path = waOpenFileName(this, "Add Bookmark",
                 "Audio Files (*.mp3 *.wav *.flac *.ogg *.m4a);;All Files (*)");
             if (!path.isEmpty()) {
                 QString title = QFileInfo(path).baseName();

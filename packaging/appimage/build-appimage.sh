@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Build Winamp-<version>-x86_64.AppImage on an old glibc (Ubuntu 22.04).
-# Qt 6, its plugins, GStreamer, TagLib, and projectM are bundled.
+# Build Winamp-<version>-x86_64.AppImage. Build on an old glibc (the release
+# workflow uses Ubuntu 22.04) so the result runs on newer distributions.
+# Qt 6.8+, its FFmpeg media backend, TagLib, and projectM are bundled.
+# QMAKE selects the Qt to bundle, for example ~/Qt/6.8.3/gcc_64/bin/qmake6.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -26,7 +28,27 @@ echo "Building Winamp ${VERSION} AppImage"
 echo "  source: $ROOT"
 echo "  output: $OUTPUT"
 
+export QMAKE="${QMAKE:-qmake6}"
+QT_VERSION="$("$QMAKE" -query QT_VERSION)"
+QT_PLUGINS="$("$QMAKE" -query QT_INSTALL_PLUGINS)"
+QT_PREFIX="$("$QMAKE" -query QT_INSTALL_PREFIX)"
+echo "  Qt:     $QT_VERSION ($QT_PREFIX)"
+# QAudioBufferOutput arrived in Qt 6.8. Without it the equalizer, spectrum,
+# Milkdrop, and balance are compiled out.
+if [[ "$(printf '%s\n' 6.8.0 "$QT_VERSION" | sort -V | head -n1)" != "6.8.0" ]]; then
+    echo "The AppImage needs Qt 6.8 or newer, found $QT_VERSION. Set QMAKE to a newer Qt." >&2
+    exit 1
+fi
+# QAudioBufferOutput only works with Qt's FFmpeg backend.
+for plugin in multimedia/libffmpegmediaplugin.so platformthemes/libqxdgdesktopportal.so; do
+    if [[ ! -f "$QT_PLUGINS/$plugin" ]]; then
+        echo "Qt is missing $plugin" >&2
+        exit 1
+    fi
+done
+
 cmake -S "$ROOT" -B "$BUILD_DIR/build" -G Ninja \
+    -DCMAKE_PREFIX_PATH="$QT_PREFIX" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build "$BUILD_DIR/build" --parallel "$(nproc)"
@@ -72,12 +94,9 @@ download "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuou
     "$TOOLS/linuxdeploy-x86_64.AppImage"
 download "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage" \
     "$TOOLS/linuxdeploy-plugin-qt-x86_64.AppImage"
-download "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gstreamer/432af639725bc8b99df12351e86bb2e8a6b3585f/linuxdeploy-plugin-gstreamer.sh" \
-    "$TOOLS/linuxdeploy-plugin-gstreamer.sh"
 
 export APPIMAGE_EXTRACT_AND_RUN=1
 export ARCH=x86_64
-export QMAKE="${QMAKE:-qmake6}"
 # offscreen is what headless smoke tests and QT_QPA_PLATFORM=offscreen use.
 export EXTRA_PLATFORM_PLUGINS="${EXTRA_PLATFORM_PLUGINS:-libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so}"
 export LDAI_OUTPUT="$OUTPUT"
@@ -91,8 +110,7 @@ ldconfig -p > "$BUILD_DIR/ldconfig.txt" || true
 ssl_lib="$(awk '/libssl\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.txt")"
 crypto_lib="$(awk '/libcrypto\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.txt")"
 # HarfBuzz is pulled in by Qt's text stack and is not part of the graphics
-# driver set linuxdeploy leaves on the host. FriBidi is the same story for
-# the bundled libgstlibav decoder: without it, MP3 fails on a clean host.
+# driver set linuxdeploy leaves on the host. FriBidi is the same story.
 harfbuzz_lib="$(awk '/libharfbuzz\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.txt")"
 fribidi_lib="$(awk '/libfribidi\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.txt")"
 extra_libs=()
@@ -100,6 +118,10 @@ extra_libs=()
 [[ -n "$crypto_lib" ]] && extra_libs+=(--library "$crypto_lib")
 [[ -n "$harfbuzz_lib" ]] && extra_libs+=(--library "$harfbuzz_lib")
 [[ -n "$fribidi_lib" ]] && extra_libs+=(--library "$fribidi_lib")
+
+# The portal theme gives the desktop's own file dialog (src/main.cpp selects it).
+mkdir -p "$APPDIR/usr/plugins/platformthemes"
+cp "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" "$APPDIR/usr/plugins/platformthemes/"
 
 (
     cd "$TOOLS"
@@ -109,8 +131,8 @@ extra_libs=()
         --desktop-file "$ROOT/winamp.desktop" \
         --icon-file "$ROOT/icons/hicolor/256x256/apps/winamp.png" \
         "${extra_libs[@]}" \
+        --deploy-deps-only "$APPDIR/usr/plugins/platformthemes" \
         --plugin qt \
-        --plugin gstreamer \
         --output appimage
 )
 
@@ -156,29 +178,24 @@ required_substrings = [
     "libcrypto.so",
     "libfribidi.so",
 ]
-# Image formats, multimedia backend, and a GStreamer decoder/sink.
 want_any = [
     ("imageformats", ("libqjpeg.so", "libqico.so", "libqgif.so")),
-    # Qt 6.4+ ships a multimedia plugin. Ubuntu 22.04's Qt 6.2 links
-    # GStreamer straight into libQt6Multimedia instead.
-    ("qt-multimedia", ("libQt6Multimedia.so.6", "libgstreamermediaplugin.so", "libgstmediaplugin.so", "libffmpegmediaplugin.so")),
-    ("gstreamer-lib", ("libgstreamer-1.0.so.0",)),
-    ("gstreamer-core", ("libgstcoreelements.so",)),
-    ("gstreamer-audio", ("libgstaudioconvert.so", "libgstplayback.so")),
-    ("gstreamer-sink", ("libgstalsa.so", "libgstpulseaudio.so", "libgstpipewire.so")),
-    ("tls", ("libqopensslbackend.so", "libssl.so.3")),
+    ("qt-multimedia", ("libffmpegmediaplugin.so",)),
+    ("ffmpeg", ("libavcodec.so",)),
+    ("portal file dialog", ("libqxdgdesktopportal.so",)),
+    ("tls", ("libqopensslbackend.so",)),
 ]
 found = []
 for dirpath, _, files in os.walk(appdir):
     found.extend(files)
 missing = [name for name in required_substrings if not any(name in f for f in found)]
 for label, options in want_any:
-    if not any(opt in found for opt in options):
+    if not any(opt in f for f in found for opt in options):
         missing.append(label + " (" + " or ".join(options) + ")")
 if missing:
     sys.stderr.write("AppDir is missing:\n  " + "\n  ".join(missing) + "\n")
     sys.exit(1)
-print("AppDir contains Qt platforms, multimedia, GStreamer, TagLib, projectM, and OpenSSL")
+print("AppDir contains Qt platforms, FFmpeg multimedia, TagLib, projectM, and OpenSSL")
 PY
 
 if [[ ! -f "$APPDIR/usr/share/applications/winamp.desktop" ]]; then

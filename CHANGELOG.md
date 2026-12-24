@@ -13,10 +13,18 @@ Release package text that only repeats the distro matrix is summarized, not copi
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
 - The Albums tab shows cover art, from the songs' tags or a picture such as `cover.jpg` in the album folder. **Names** switches back to a list.
+- File dialogs reopen in the last folder used, starting from Music. Media and playlists are remembered separately.
+- Alt+L shows and hides the media library, as the menu already said.
 
 ### Changed
 
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
+- The AppImage bundles Qt 6.8 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
+- The AppImage uses the desktop's own file dialog through the desktop portal.
+
+### Fixed
+
+- The media library draws its frame from the individual `gen.bmp` pieces instead of showing the raw sprite sheet, follows the selected skin, and has a working close button.
 
 ## [1.5.2] - 2026-12-22
 

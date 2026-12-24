@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QAbstractTableModel>
+#include <QColor>
 #include <QVector>
 #include <QWidget>
 #include "media_index.h"
@@ -38,6 +39,15 @@ private:
     Qt::SortOrder m_sortOrder = Qt::AscendingOrder;
 };
 
+// The skin's dialog palette, from genex.bmp.
+struct LibraryColors {
+    QColor window, windowText;
+    QColor list, listText;
+    QColor header, headerText;
+    QColor selection;
+    QColor line;
+};
+
 class LibraryView : public QWidget {
     Q_OBJECT
     friend class TestLibrary;
@@ -45,7 +55,7 @@ public:
     enum Tab { Tracks, Artists, Albums, Genres, Folders };
 
     explicit LibraryView(MediaIndex *index, QWidget *parent = nullptr);
-    void setColors(const QColor &background, const QColor &text);
+    void setColors(const LibraryColors &colors);
     // Whether the Albums tab shows covers or names.
     void setAlbumCovers(bool on);
     bool albumCovers() const { return m_albumCovers; }

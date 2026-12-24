@@ -345,6 +345,12 @@ int main(int argc, char *argv[]) {
         && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) {
         qputenv("QT_QPA_PLATFORM", "xcb");
     }
+    // The AppImage carries its own Qt, which cannot load the host's KDE or GNOME
+    // theme plugin and would drop to Qt's plain file dialog. The bundled portal
+    // theme asks the desktop for its own dialog instead, and still falls back to
+    // Qt's when no portal is running.
+    if (!tuiMode && !qEnvironmentVariableIsEmpty("APPIMAGE"))
+        qputenv("QT_QPA_PLATFORMTHEME", "xdgdesktopportal");
     if (tuiMode) {
         // The terminal is the UI in --tui mode, so keep it clean: send the
         // multimedia backend / Qt / plugin diagnostics (all stderr) to a log
