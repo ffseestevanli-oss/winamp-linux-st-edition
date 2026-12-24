@@ -8,6 +8,7 @@ namespace {
 
 enum Role { NameRole = Qt::UserRole, KeyRole, FilesRole };
 constexpr int MinimumColumns = 2;
+constexpr int SmallestTile = 80;
 constexpr int TileWidth = 110; // more columns once each can be this wide
 
 QColor mix(const QColor &a, const QColor &b, qreal amount) {
@@ -64,12 +65,13 @@ private:
     AlbumGrid *m_grid;
 };
 
-AlbumGrid::AlbumGrid(QWidget *parent)
-    : QListWidget(parent), m_covers(new CoverLoader(this)), m_rows(itemDelegate()),
+AlbumGrid::AlbumGrid(CoverLoader *covers, QWidget *parent)
+    : QListWidget(parent), m_covers(covers), m_rows(itemDelegate()),
       m_tiles(new AlbumTileDelegate(this)) {
     setUniformItemSizes(true);
     setMouseTracking(true);
     connect(m_covers, &CoverLoader::coverReady, viewport(), qOverload<>(&QWidget::update));
+    connect(m_covers, &CoverLoader::cleared, viewport(), qOverload<>(&QWidget::update));
 }
 
 void AlbumGrid::setCoverMode(bool on) {
@@ -92,6 +94,18 @@ void AlbumGrid::setCoverMode(bool on) {
         setGridSize(QSize());
 }
 
+void AlbumGrid::setLargestTile(int side) {
+    m_largestTile = side;
+    setMinimumHeight(side > 0 ? SmallestTile + 2 * frameWidth() : 0);
+    if (m_coverMode)
+        updateTiles();
+}
+
+QSize AlbumGrid::sizeHint() const {
+    const QSize size = QListWidget::sizeHint();
+    return m_largestTile > 0 ? QSize(size.width(), m_largestTile + 2 * frameWidth()) : size;
+}
+
 void AlbumGrid::setColors(const QColor &background, const QColor &text) {
     m_background = background;
     m_text = text;
@@ -106,11 +120,6 @@ void AlbumGrid::setAlbum(QListWidgetItem *item, const QString &name, const QStri
     item->setToolTip(item->text());
 }
 
-void AlbumGrid::reloadCovers() {
-    m_covers->clear();
-    viewport()->update();
-}
-
 void AlbumGrid::resizeEvent(QResizeEvent *event) {
     if (m_coverMode)
         updateTiles();
@@ -118,9 +127,14 @@ void AlbumGrid::resizeEvent(QResizeEvent *event) {
 }
 
 void AlbumGrid::updateTiles() {
-    const int width = viewport()->width() - 1;
-    const int columns = qMax(MinimumColumns, width / TileWidth);
-    const int side = qMax(24, width / columns);
+    int side;
+    if (m_largestTile > 0) {
+        side = qBound(qMin(SmallestTile, m_largestTile), viewport()->height(), m_largestTile);
+    } else {
+        const int width = viewport()->width() - 1;
+        const int columns = qMax(MinimumColumns, width / TileWidth);
+        side = qMax(24, width / columns);
+    }
     if (gridSize() != QSize(side, side))
         setGridSize(QSize(side, side));
 }

@@ -42,6 +42,7 @@ public:
 
 signals:
     void coverReady(const QString &key);
+    void cleared();
 
 private:
     struct Request {

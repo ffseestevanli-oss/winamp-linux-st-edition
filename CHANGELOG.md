@@ -15,6 +15,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - The media library lists tracks, artists, albums, genres and folders, with search. Shuffle all, or shuffle the chosen artist, album, genre or folder.
 - The library is saved in `~/.cache/winamp/library.cache` and opens at once. Rescan reads only new and changed files. Shift+click Rescan reads every file again.
 - The Albums tab shows cover art, from the songs' tags or a picture such as `cover.jpg` in the album folder. **Names** switches back to a list.
+- On the Artists tab, the chosen artist's album covers appear above the songs. Click a cover to see only that album, and the artist to see everything again.
 - File dialogs reopen in the last folder used, starting from Music. Media and playlists are remembered separately.
 - Alt+L shows and hides the media library, as the menu already said.
 - Steventechno Bento, a resizable single-window skin with library, playlist, equalizer, visualizer and cover art.
