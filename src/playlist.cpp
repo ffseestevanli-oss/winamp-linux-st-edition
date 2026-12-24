@@ -351,8 +351,15 @@ public:
         p->save();
         p->setFont(opt.font);
         const bool isPlaying = index.row() == playlist->playingTrackIndex();
-        p->setPen(isPlaying ? playing : opt.palette.color(opt.state & QStyle::State_Selected
-                                            ? QPalette::HighlightedText : QPalette::Text));
+        // The playing color can be hard to read on the selection, so use bold there.
+        const bool selected = opt.state & QStyle::State_Selected;
+        if (isPlaying && selected) {
+            QFont bold = opt.font;
+            bold.setBold(true);
+            p->setFont(bold);
+        }
+        p->setPen(selected ? opt.palette.color(QPalette::HighlightedText)
+                           : isPlaying ? playing : opt.palette.color(QPalette::Text));
         QRect line = option.rect.adjusted(8, 0, -8, 0);
         const qint64 seconds = playlist->durationAt(index.row()) / 1000;
         if (seconds > 0) {
@@ -415,11 +422,16 @@ void PlaylistWindow::applyPlaylistColors() {
             "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:none;}")
             .arg(colors.value("wasabi.list.background", Qt::black).name())
             .arg(colors.value("wasabi.list.text", Qt::lightGray).name())
-            .arg(useCustomPlaylistFont ? playlistFontFamily : QStringLiteral("Sans Serif"))
+            .arg(useCustomPlaylistFont ? playlistFontFamily
+                 : listHostSkin ? QApplication::font().family() : QStringLiteral("Sans Serif"))
             .arg(useCustomPlaylistFont ? QString("%1pt").arg(playlistFontSize)
                                        : listHostSkin ? QStringLiteral("12px") : QStringLiteral("9pt"))
             .arg(colors.value("wasabi.list.text.selected.background", Qt::darkGray).name())
-            .arg(colors.value("wasabi.list.text.selected", Qt::white).name()));
+            .arg(colors.value("wasabi.list.text.selected", Qt::white).name())
+            + (listHostSkin ? QString( // the same scroll bar as the library beside it
+                "QScrollBar:vertical {width:10px;}"
+                "QScrollBar::handle:vertical {background:%1; min-height:28px; border-radius:4px;}")
+                .arg(colors.value("wasabi.list.text.selected.background", Qt::darkGray).name()) : QString()));
     } else {
         // Default to the classic Courier New look unless the user opted into a custom font
         // (Preferences > Playlist); playlistFontFamily/playlistFontSize already default to
