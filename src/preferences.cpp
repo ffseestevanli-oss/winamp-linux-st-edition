@@ -1,5 +1,6 @@
 #include "preferences.h"
 #include "bookmark_manager.h"
+#include "desktop_entry.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -323,28 +324,21 @@ QWidget *PreferencesDialog::createFileTypesPage() {
 
         QPushButton *registerBtn = new QPushButton("Register File Types", page);
         connect(registerBtn, &QPushButton::clicked, this, [this]() {
-            // Create .desktop file for Winamp
-            QString desktopPath = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation) + "/winamp.desktop";
-            QFile file(desktopPath);
-            // An AppImage is not on the PATH, so name the file itself.
-            QString program = qEnvironmentVariable("APPIMAGE", "winamp");
-            program.replace("\\", "\\\\\\\\");
-            for (const char *special : {"\"", "`", "$"})
-                program.replace(special, QString("\\\\") + special);
-            program.replace("%", "%%");
-            if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-                QTextStream out(&file);
-                out << "[Desktop Entry]\n"
-                    << "Type=Application\n"
-                    << "Name=Winamp - Linux (Steventechno Edition)\n"
-                    << "Comment=Winamp Media Player for Linux\n"
-                    << "Exec=\"" << program << "\" %F\n"
-                    << "MimeType=audio/mpeg;audio/x-wav;audio/flac;audio/ogg;audio/aac;audio/mp4;\n"
-                    << "Categories=AudioVideo;Audio;Player;\n"
-                    << "Terminal=false\n";
-                file.close();
-                QMessageBox::information(this, "File Types", "Desktop file created at:\n" + desktopPath);
+            const DesktopEntry::Result result = DesktopEntry::registerFileTypes();
+            if (!result.ok) {
+                QMessageBox::warning(this, "File Types", "This file could not be written:\n" + result.path);
+                return;
             }
+            if (result.otherBuilds.isEmpty()) {
+                QMessageBox::information(this, "File Types", "Your music files can now open in this Winamp.");
+                return;
+            }
+            const auto answer = QMessageBox::question(this, "File Types",
+                "Your music files can now open in this Winamp.\n\n"
+                "The application menu also has an entry for another build of it. Remove that entry? "
+                "The build itself stays.\n\n" + result.otherBuilds.join('\n'));
+            if (answer == QMessageBox::Yes)
+                for (const QString &path : result.otherBuilds) QFile::remove(path);
         });
         layout->addWidget(registerBtn, 0, Qt::AlignLeft);
         layout->addStretch();

@@ -87,6 +87,7 @@
 #include <QStyle>
 
 // Qt5/Qt6 compatibility layer
+#include "desktop_entry.h"
 #include "compat.h"
 
 // D-Bus for MPRIS2 media player interface (Linux desktop integration)
@@ -378,7 +379,7 @@ int main(int argc, char *argv[]) {
     app.setApplicationName("Winamp");
     app.setApplicationVersion(QString::fromUtf8(kWinampVersion));
     app.setOrganizationName("Nullsoft");
-    app.setDesktopFileName("winamp.desktop");
+    app.setDesktopFileName("winamp");
 
     // Files opened while Winamp runs belong in that window. The terminal
     // interface is always a player of its own.
@@ -408,6 +409,7 @@ int main(int argc, char *argv[]) {
         appIcon = createFallbackAppIcon();
     }
     app.setWindowIcon(appIcon);
+    if (!tuiMode) DesktopEntry::repair();
 
     // Load bitmaps — try saved skin, then project skins/default, then resource dir
     QSettings settings(configPath(), QSettings::IniFormat);
