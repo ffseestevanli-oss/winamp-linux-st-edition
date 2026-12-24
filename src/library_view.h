@@ -6,10 +6,10 @@
 #include <QWidget>
 #include "media_index.h"
 
+class AlbumGrid;
 class QFileSystemModel;
 class QLabel;
 class QLineEdit;
-class QListWidget;
 class QPushButton;
 class QStackedWidget;
 class QTabBar;
@@ -46,6 +46,9 @@ public:
 
     explicit LibraryView(MediaIndex *index, QWidget *parent = nullptr);
     void setColors(const QColor &background, const QColor &text);
+    // Whether the Albums tab shows covers or names.
+    void setAlbumCovers(bool on);
+    bool albumCovers() const { return m_albumCovers; }
 
 signals:
     // Replaces the playlist. `start` is the first track to play.
@@ -67,6 +70,7 @@ private:
     void showSelection();  // tracks of the chosen artists, albums or genres
     void updateButtons();
     void updateStatus();
+    void updateAlbumHeader();
     QVector<Group> selectedGroups() const;
     void act(Action action);
     void shuffleAll();
@@ -78,7 +82,10 @@ private:
     QTabBar *m_tabs;
     QLineEdit *m_search;
     QStackedWidget *m_pages;
-    QListWidget *m_groupList;
+    QWidget *m_groupPane;
+    QPushButton *m_allAlbums;
+    QPushButton *m_coverToggle;
+    AlbumGrid *m_groupList;
     QTreeView *m_trackView;
     LibraryTrackModel *m_model;
     QTreeView *m_folderView;
@@ -91,5 +98,6 @@ private:
     QLabel *m_status;
     QVector<Group> m_groups;
     QVector<int> m_matches; // tracks that match the search
+    bool m_albumCovers = true;
     bool m_checkedFolders = false;
 };

@@ -51,7 +51,7 @@ flowchart TB
 | Preferences | `src/preferences.{h,cpp}` | Settings UI and plugin manager |
 | Video | `src/video.{h,cpp}` | Skinned `video.bmp` frame around `QVideoWidget`. Falls back to the default sheet, then `pledit.bmp`. Right-click menu, fullscreen, and snap |
 | Visualization | `src/milkdrop.h` | projectM GL window |
-| Media library | `src/media_library.h`, `src/library_view.*`, `src/media_index.*` | Window frame, the views and shuffle buttons, and the scanner with its saved library |
+| Media library | `src/media_library.h`, `src/library_view.*`, `src/album_grid.*`, `src/cover_art.*`, `src/media_index.*` | Window frame, the views and shuffle buttons, album covers, and the scanner with its saved library |
 | MPRIS2 | `src/mpris2_adaptors.h` | D-Bus root and player adaptors |
 | Inline AVS | `src/inline_avs.h`, `src/avs_protocol.h`, `src/avs_helper.cpp` | A separate 32-bit helper renders frames from the Qt 6.8+ audio tap. The player falls back to the spectrum when the helper is absent. |
 | Modern skins | `src/modern_skin.h`, `src/modern_layout.h`, `src/modern_player.cpp` | Reads XML fragments and sprites, expands groups into a shared list of rectangles for painting and input, and maps actions to native player controls |

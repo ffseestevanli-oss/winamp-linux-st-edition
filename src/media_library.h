@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QMenu>
 #include <QCoreApplication>
+#include <QSettings>
 #include "constants.h"
 #include "compat.h"
 #include "translator.h"
@@ -40,6 +41,8 @@ public:
     }
     
     MediaIndex *mediaIndex() const { return index; }
+    void saveSettings(QSettings &s) const { s.setValue("Library/albumCovers", view->albumCovers()); }
+    void loadSettings(QSettings &s) { view->setAlbumCovers(s.value("Library/albumCovers", true).toBool()); }
     
 signals:
     void playRequested(const QVector<LibraryTrack> &tracks, int start, bool shuffle);
