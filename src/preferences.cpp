@@ -119,6 +119,19 @@ private:
     QTimer m_timer;
 };
 
+// Puts the parts of each row that is too wide for the page below each other.
+static void stackWideRows(QWidget *page, int room) {
+    for (QWidget *child : page->findChildren<QWidget *>()) child->ensurePolished();
+    const auto rows = page->findChildren<QHBoxLayout *>();
+    for (auto it = rows.crbegin(); it != rows.crend(); ++it) { // the inner ones first
+        QHBoxLayout *row = *it;
+        if (row->minimumSize().width() <= room) continue;
+        for (int i = row->count() - 1; i >= 0; --i)
+            if (row->itemAt(i)->spacerItem()) delete row->takeAt(i);
+        row->setDirection(QBoxLayout::TopToBottom);
+    }
+}
+
 PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialState &state) : QDialog(parent), initState(state) {
         setWindowTitle("Winamp Preferences");
         const QSize usual(700, 480);
@@ -180,7 +193,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialSt
         const auto wanted = treeWidget->findItems(state.openPage, Qt::MatchExactly | Qt::MatchRecursive);
         treeWidget->setCurrentItem(wanted.isEmpty() || state.openPage.isEmpty() ? general : wanted.first());
 
-        auto *version = new QLabel(QString("Winamp %1, Steventechno Edition, build %2")
+        auto *version = new QLabel(QString(small ? "Winamp SE %1, build %2" : "Winamp %1, Steventechno Edition, build %2")
                                        .arg(QLatin1String(kWinampVersion), QLatin1String(kEditionBuild)), this);
         version->setObjectName("faded");
         auto *closeBtn = new QPushButton("Close", this);
@@ -206,6 +219,9 @@ PreferencesDialog::PreferencesDialog(QWidget *parent, const PreferencesInitialSt
         all->addLayout(bottom);
 
         waApplyTheme(this);
+        if (small)
+            for (auto *area : stackedWidget->findChildren<QScrollArea *>(QString(), Qt::FindDirectChildrenOnly))
+                stackWideRows(area->widget(), width() - 50);
     }
 
 void PreferencesDialog::changeEvent(QEvent *event) {
