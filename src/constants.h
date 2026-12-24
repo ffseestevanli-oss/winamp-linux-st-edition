@@ -223,6 +223,19 @@ static inline QString playlistSortLabel(const QString &value) {
 }
 
 // ============================================================
+// Skin files
+// ============================================================
+
+// A file of a classic skin. Skins come from Windows, so their names mix upper
+// and lower case in every way.
+static inline QString skinFile(const QString &dir, const QString &name) {
+    if (QFile::exists(dir + "/" + name)) return dir + "/" + name;
+    for (const QString &file : QDir(dir).entryList(QDir::Files))
+        if (file.compare(name, Qt::CaseInsensitive) == 0) return dir + "/" + file;
+    return QString();
+}
+
+// ============================================================
 // Skin Playlist Colors — parse PLEDIT.TXT (from Windows skins)
 // ============================================================
 struct SkinPlaylistColors {
@@ -236,40 +249,33 @@ struct SkinPlaylistColors {
 
 static inline SkinPlaylistColors parsePleditTxt(const QString &skinPath) {
     SkinPlaylistColors colors;
-    QStringList candidates = {
-        skinPath + "/PLEDIT.TXT",
-        skinPath + "/pledit.txt",
-        skinPath + "/Pledit.txt"
+    QFile file(skinFile(skinPath, "pledit.txt"));
+    if (file.fileName().isEmpty() || !file.open(QIODevice::ReadOnly | QIODevice::Text)) return colors;
+    const QPair<const char *, QColor *> names[] = {
+        {"normal", &colors.normal}, {"current", &colors.current},
+        {"normalbg", &colors.normBg}, {"selectedbg", &colors.selectBg},
+        {"mbfg", &colors.mbFg}, {"mbbg", &colors.mbBg},
     };
-    for (const QString &path : candidates) {
-        QFile file(path);
-        if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            QTextStream in(&file);
-            while (!in.atEnd()) {
-                QString line = in.readLine().trimmed();
-                auto parseColor = [](const QString &val) -> QColor {
-                    if (val.startsWith('#')) return QColor(val);
-                    QStringList p = val.split(',');
-                    if (p.size() == 3) return QColor(p[0].toInt(), p[1].toInt(), p[2].toInt());
-                    return QColor();
-                };
-                auto tryParse = [&](const QString &prefix, QColor &target) {
-                    if (line.startsWith(prefix, Qt::CaseInsensitive)) {
-                        QString val = line.mid(line.indexOf('=') + 1).trimmed();
-                        QColor c = parseColor(val);
-                        if (c.isValid()) target = c;
-                    }
-                };
-                tryParse("Normal=", colors.normal);
-                tryParse("Current=", colors.current);
-                tryParse("NormalBG=", colors.normBg);
-                tryParse("SelectedBG=", colors.selectBg);
-                tryParse("MbFG=", colors.mbFg);
-                tryParse("MbBG=", colors.mbBg);
-            }
-            file.close();
-            break;
+    QTextStream in(&file);
+    while (!in.atEnd()) {
+        const QString line = in.readLine();
+        const int equals = line.indexOf('=');
+        if (equals < 0) continue;
+        const QString name = line.left(equals).trimmed().toLower();
+        QString value = line.mid(equals + 1).trimmed();
+        QColor color;
+        const QStringList rgb = value.split(',');
+        if (rgb.size() == 3) {
+            color = QColor(rgb[0].toInt(), rgb[1].toInt(), rgb[2].toInt());
+        } else {
+            // "#RRGGBB", with or without the sign and with comments after it
+            if (value.startsWith('#')) value.remove(0, 1);
+            bool ok = false;
+            const uint number = value.left(6).toUInt(&ok, 16);
+            if (ok && value.size() >= 6) color = QColor(QRgb(0xff000000 | number));
         }
+        for (const auto &entry : names)
+            if (color.isValid() && name == QLatin1String(entry.first)) *entry.second = color;
     }
     return colors;
 }
@@ -730,12 +736,8 @@ extern QColor visColors[24];
 
 // Load viscolor.txt if present (Windows-compatible format: 24 lines of "r,g,b")
 static inline void loadVisColors(const QString &skinPath) {
-    QFile file(skinPath + "/viscolor.txt");
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        // Try case variations
-        file.setFileName(skinPath + "/VISCOLOR.TXT");
-        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return;
-    }
+    QFile file(skinFile(skinPath, "viscolor.txt"));
+    if (file.fileName().isEmpty() || !file.open(QIODevice::ReadOnly | QIODevice::Text)) return;
     
     QTextStream in(&file);
     int idx = 0;

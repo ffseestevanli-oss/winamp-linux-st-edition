@@ -1,3 +1,4 @@
+#include <QScopeGuard>
 #include <QtTest>
 #include <QObject>
 #include <QColor>
@@ -71,6 +72,7 @@ class TestPlayback : public QObject {
     Q_OBJECT
 
 private slots:
+    void testLibraryWearsOldSkins();
     void testLibraryShufflePlaysEachTrackOnce() {
         QTemporaryDir dir;
         QVector<LibraryTrack> songs;
@@ -1561,6 +1563,46 @@ void TestPlayback::testVideoStaysAttachedWhenAlwaysOnTop() {
 #endif
     QVERIFY(!window.videoWindow->alwaysOnTop());
     menu->deleteLater();
+}
+
+// Skins without gen.bmp give the library their playlist's frame and colors.
+void TestPlayback::testLibraryWearsOldSkins() {
+    QTemporaryDir skin;
+    QImage main(275, 116, QImage::Format_RGB32);
+    main.fill(Qt::darkGreen);
+    QVERIFY(main.save(skin.filePath("Main.bmp"), "BMP"));     // Windows skins mix upper and lower case
+    QImage frame(280, 186, QImage::Format_RGB32);
+    frame.fill(QColor("#a06030"));
+    QVERIFY(frame.save(skin.filePath("PlEdit.BMP"), "BMP"));
+    QFile list(skin.filePath("Pledit.Txt"));
+    QVERIFY(list.open(QIODevice::WriteOnly));
+    list.write("[Text]\r\nNormal = 00FF80\r\nNormalBG=#102030 ; blue\r\n");
+    list.close();
+    auto &bitmaps = WinampBitmaps::instance();
+    const WinampBitmaps saved = bitmaps;
+    const auto restore = qScopeGuard([&] { bitmaps = saved; });
+    const SkinPlaylistColors colors = parsePleditTxt(skin.path());
+    QCOMPARE(colors.normal, QColor("#00ff80"));
+    QCOMPARE(colors.normBg, QColor("#102030"));
+
+    QVERIFY(bitmaps.loadAll(skin.path()));
+    QVERIFY(bitmaps.ownPledit && !bitmaps.ownGen);
+    bitmaps.loadMissing(QFileInfo(QFINDTESTDATA("../skins/default/gen.bmp")).absolutePath());
+    QVERIFY(!bitmaps.gen.isNull() && !bitmaps.ownGen);
+    MediaLibraryWindow library;
+    library.resize(600, 300);
+    const QImage shot = library.grab().toImage();
+    for (const QPoint &p : {QPoint(2, 100), QPoint(598, 100), QPoint(300, 298), QPoint(60, 4)})
+        QCOMPARE(shot.pixelColor(p), QColor("#a06030"));
+
+    // With a gen.bmp of its own, that is the frame
+    QImage gen(194, 109, QImage::Format_RGB32);
+    gen.fill(QColor("#304050"));
+    QVERIFY(gen.save(skin.filePath("Gen.bmp"), "BMP"));
+    QVERIFY(bitmaps.loadAll(skin.path()));
+    QVERIFY(bitmaps.ownGen);
+    library.refreshSkin();
+    QCOMPARE(library.grab().toImage().pixelColor(2, 100), QColor("#304050"));
 }
 
 QTEST_MAIN(TestPlayback)

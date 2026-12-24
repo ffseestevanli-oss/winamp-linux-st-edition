@@ -306,13 +306,14 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
 void LibraryView::setColors(const LibraryColors &colors) {
     m_groupList->setColors(colors.list, colors.listText);
     m_albumPane->setColors(colors.list, colors.listText);
-    const QColor faded((colors.window.red() + colors.windowText.red()) / 2,
-                       (colors.window.green() + colors.windowText.green()) / 2,
-                       (colors.window.blue() + colors.windowText.blue()) / 2);
+    // Halfway between a button and its text, for buttons that are off
+    const QColor faded((colors.header.red() + colors.headerText.red()) / 2,
+                       (colors.header.green() + colors.headerText.green()) / 2,
+                       (colors.header.blue() + colors.headerText.blue()) / 2);
     QString style = QStringLiteral(
         "* { color: @windowText; font-size: 11px; }"
         "QListView, QTreeView, QLineEdit { background: @list; color: @text; border: 1px solid @line; }"
-        "QListView::item:selected, QTreeView::item:selected { background: @selection; color: @text; }"
+        "QListView::item:selected, QTreeView::item:selected { background: @selection; color: @picked; }"
         "QHeaderView { background: @header; }"
         "QHeaderView::section { background: @header; color: @headText; border: none;"
         " border-right: 1px solid @line; padding: 2px 4px; }"
@@ -339,6 +340,7 @@ void LibraryView::setColors(const LibraryColors &colors) {
         {"@list", colors.list},             {"@text", colors.listText},
         {"@selection", colors.selection},   {"@line", colors.line},
         {"@faded", faded},
+        {"@picked", colors.selectionText.isValid() ? colors.selectionText : colors.listText},
     };
     for (const auto &name : names)
         style.replace(QLatin1String(name.first), name.second.name());

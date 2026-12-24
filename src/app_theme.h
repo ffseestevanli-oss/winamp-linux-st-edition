@@ -45,7 +45,8 @@ struct AppTheme {
                       qRound(a.green() + (b.green() - a.green()) * share),
                       qRound(a.blue() + (b.blue() - a.blue()) * share));
     }
-    QColor line() const { return mix(window, text, 0.22); }
+    QColor divider;             // only if the skin names one
+    QColor line() const { return divider.isValid() ? divider : mix(window, text, 0.22); }
     QColor faded() const { return mix(window, text, 0.6); }
 
     // `wanted`, or black or white where it could not be read on `back`
@@ -67,14 +68,15 @@ struct AppTheme {
         AppTheme t;
         t.classic = true;
         QImage genex;
-        const QStringList files = QDir(dir).entryList({"genex.bmp"}, QDir::Files); // ignores case
-        if (!files.isEmpty()) genex.load(dir + "/" + files.first());
+        const QString genexFile = skinFile(dir, "genex.bmp");
+        if (!genexFile.isEmpty()) genex.load(genexFile);
         if (genex.width() > 64) {
             t.base = genex.pixelColor(48, 0);
             t.baseText = genex.pixelColor(50, 0);
             t.window = genex.pixelColor(52, 0);
             t.text = genex.pixelColor(56, 0);
             t.accent = genex.pixelColor(60, 0);
+            t.divider = genex.pixelColor(58, 0);
             t.button = genex.pixelColor(62, 0);
             t.buttonText = genex.pixelColor(64, 0);
         } else {

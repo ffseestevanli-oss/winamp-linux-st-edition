@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QSettings>
 #include <QVector>
+#include "app_theme.h"
 #include "constants.h"
 #include "compat.h"
 #include "translator.h"
@@ -69,6 +70,50 @@ struct GenBmpLayout {
     }
 };
 
+// The playlist's frame in pledit.bmp, used for the library of skins without gen.bmp.
+// Its title says "Winamp Playlist" or something of the kind and its bottom holds the
+// playlist's buttons, so only the pieces around those are taken.
+struct PlaylistFrame {
+    static constexpr int sideW = 12;
+    static QRect titleLeft(bool active) { return QRect(0, active ? 0 : 21, 25, 20); }
+    static QRect titleFill(bool active) { return QRect(127, active ? 0 : 21, 25, 20); }
+    static QRect titleRight(bool active) { return QRect(153, active ? 0 : 21, 25, 20); }
+    static QRect sideLeft() { return QRect(0, 42, sideW, 29); }
+    // The right side has the scroll bar between these two.
+    static QRect sideRightInner() { return QRect(31, 42, 5, 29); }
+    static QRect sideRightOuter() { return QRect(44, 42, 7, 29); }
+    static QRect bottomLeft() { return QRect(0, 96, sideW, 14); }
+    static QRect bottomFill() { return QRect(179, 24, 25, 14); }
+    static QRect bottomRight() { return QRect(256, 96, 20, 14); }
+    static QRect closePressed() { return QRect(52, 42, 9, 9); }
+
+    static bool fits(const QSize &sheet) { return sheet.width() >= 276 && sheet.height() >= 110; }
+
+    // The average color of the bar below the list
+    static QColor color(const QPixmap &sheet) {
+        const QRect area(179, 6, 25, 26);
+        const QImage image = sheet.copy(area).toImage();
+        qint64 r = 0, g = 0, b = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const QRgb pixel = image.pixel(x, y);
+                r += qRed(pixel);
+                g += qGreen(pixel);
+                b += qBlue(pixel);
+            }
+        }
+        const int count = image.width() * image.height();
+        return QColor(int(r / count), int(g / count), int(b / count));
+    }
+
+    // The background of the skin's small letters, taken from the space
+    static QColor plate(const QPixmap &text) {
+        const QImage image = text.toImage();
+        const QPoint space = getTextCharPos(' ') + QPoint(1, 2);
+        return image.rect().contains(space) ? image.pixelColor(space) : QColor(Qt::black);
+    }
+};
+
 class MediaLibraryWindow : public QWidget {
     Q_OBJECT
     
@@ -113,25 +158,34 @@ public:
     // Pick up gen.bmp / genex.bmp from the skin that is loaded now.
     void refreshSkin() {
         if (embedded) return;
-        const QPixmap &gen = WinampBitmaps::instance().gen;
-        hasFrame = !gen.isNull() && GenBmpLayout::fits(gen.size());
-        letters = hasFrame ? GenBmpLayout::letters(gen.toImage()) : QVector<QPair<int, int>>();
+        const WinampBitmaps &skin = WinampBitmaps::instance();
+        // Skins older than Winamp 2.9 have no gen.bmp. They get a frame made of
+        // their playlist's, not the default skin's.
+        fromPlaylist = !skin.ownGen && skin.ownPledit && PlaylistFrame::fits(skin.pledit.size());
+        hasFrame = fromPlaylist || (!skin.gen.isNull() && GenBmpLayout::fits(skin.gen.size()));
+        letters = hasFrame && !fromPlaylist ? GenBmpLayout::letters(skin.gen.toImage()) : QVector<QPair<int, int>>();
+        plate = fromPlaylist ? PlaylistFrame::plate(skin.text) : QColor();
         
-        // genex.bmp row 0 holds the dialog palette in every other pixel from x=48.
-        const QImage genex = WinampBitmaps::instance().genex.toImage();
-        const auto color = [&genex](int x, const QColor &fallback) {
-            return x < genex.width() ? genex.pixelColor(x, 0) : fallback;
-        };
+        AppTheme theme = AppTheme::fromClassicSkin();
+        if (fromPlaylist && !theme.divider.isValid()) {
+            // Without a dialog palette, carry the frame on behind the buttons and tabs.
+            theme.window = PlaylistFrame::color(skin.pledit);
+            theme.text = AppTheme::readable(theme.text, theme.window);
+            theme.button = AppTheme::mix(theme.window, theme.text, 0.12);
+            theme.buttonText = AppTheme::readable(theme.text, theme.button);
+        }
         LibraryColors colors;
-        colors.list = color(48, QColor(0, 0, 0));
-        colors.listText = color(50, QColor(0, 255, 0));
-        colors.window = bgColor = color(52, QColor(56, 55, 87));
-        colors.windowText = fgColor = color(56, QColor(255, 255, 255));
-        colors.line = color(58, QColor(117, 116, 139));
-        colors.selection = color(60, QColor(0, 0, 198));
-        colors.header = color(62, QColor(72, 72, 120));
-        colors.headerText = color(64, QColor(255, 255, 255));
+        colors.list = theme.base;
+        colors.listText = theme.baseText;
+        colors.window = bgColor = theme.window;
+        colors.windowText = fgColor = theme.text;
+        colors.line = theme.line();
+        colors.selection = theme.accent;
+        colors.selectionText = theme.accentText;
+        colors.header = theme.button;
+        colors.headerText = theme.buttonText;
         view->setColors(colors);
+        updateLayout();
         update();
     }
 
@@ -175,7 +229,7 @@ protected:
         }
         
         using L = GenBmpLayout;
-        const QPixmap &sheet = WinampBitmaps::instance().gen;
+        const QPixmap &sheet = fromPlaylist ? WinampBitmaps::instance().pledit : WinampBitmaps::instance().gen;
         const bool active = isActiveWindow();
         const int w = width();
         const int h = height();
@@ -189,6 +243,29 @@ protected:
             for (int y = from; y < to; y += src.height())
                 p.drawPixmap(x, y, sheet, src.x(), src.y(), src.width(), qMin(src.height(), to - y));
         };
+        
+        if (fromPlaylist) {
+            using F = PlaylistFrame;
+            tileX(F::titleFill(active), 25, w - 25, 0);
+            p.drawPixmap(QPoint(0, 0), sheet, F::titleLeft(active));
+            p.drawPixmap(QPoint(w - 25, 0), sheet, F::titleRight(active));
+            if (closeHeld)
+                p.drawPixmap(closeRect().topLeft(), sheet, F::closePressed());
+            const QString title = windowTitle();
+            const int textW = qMin(titleWidth(title), w - 80);
+            const QRect area((w - textW) / 2, 6, textW, 8);
+            p.fillRect(area.adjusted(-5, -1, 5, 1), plate);
+            drawTitle(p, title, area, active);
+            
+            const int bottomY = h - L::bottomH;
+            tileY(F::sideLeft(), 0, L::titleH, bottomY);
+            tileY(F::sideRightInner(), w - F::sideW, L::titleH, bottomY);
+            tileY(F::sideRightOuter(), w - F::sideRightOuter().width(), L::titleH, bottomY);
+            tileX(F::bottomFill(), F::sideW, w - 20, bottomY);
+            p.drawPixmap(QPoint(0, bottomY), sheet, F::bottomLeft());
+            p.drawPixmap(QPoint(w - 20, bottomY), sheet, F::bottomRight());
+            return;
+        }
         
         // Titlebar: corner, bar, end cap, text, end cap, bar, corner.
         const QString title = windowTitle().toUpper();
@@ -358,6 +435,7 @@ private:
     }
     
     int titleWidth(const QString &title) const {
+        if (fromPlaylist && bitmapFontCanRender(title)) return int(title.size()) * 5;
         if (!canUseGlyphs(title))
             return QFontMetrics(titleFont()).boundingRect(title).width() + 2;
         int total = 0;
@@ -376,7 +454,15 @@ private:
     void drawTitle(QPainter &p, const QString &title, const QRect &area, bool active) {
         p.save();
         p.setClipRect(area);
-        if (canUseGlyphs(title)) {
+        if (fromPlaylist && bitmapFontCanRender(title)) {
+            // The small letters of the main window's display
+            int x = area.x();
+            for (const QChar &ch : title) {
+                p.drawPixmap(QPoint(x, area.y() + 1), WinampBitmaps::instance().text,
+                             QRect(getTextCharPos(ch), QSize(5, 6)));
+                x += 5;
+            }
+        } else if (canUseGlyphs(title)) {
             int x = area.x();
             for (const QChar &ch : title) {
                 if (ch == QLatin1Char(' ')) {
@@ -391,8 +477,9 @@ private:
         } else {
             // Translated titles can need letters the sheet does not have.
             p.setFont(titleFont());
-            p.setPen(active ? fgColor : fgColor.darker(160));
-            p.drawText(area.adjusted(0, 0, 0, -4), Qt::AlignCenter, title);
+            const QColor pen = fromPlaylist ? AppTheme::readable(fgColor, plate) : fgColor;
+            p.setPen(active ? pen : pen.darker(160));
+            p.drawText(area.adjusted(0, 0, 0, fromPlaylist ? 0 : -4), Qt::AlignCenter | Qt::TextDontClip, title);
         }
         p.restore();
     }
@@ -439,7 +526,9 @@ private:
         }
         using L = GenBmpLayout;
         if (view) {
-            view->setGeometry(L::leftW, L::titleH, width() - L::leftW - L::rightW,
+            const int left = fromPlaylist ? PlaylistFrame::sideW : L::leftW;
+            const int right = fromPlaylist ? PlaylistFrame::sideW : L::rightW;
+            view->setGeometry(left, L::titleH, width() - left - right,
                                   height() - L::titleH - L::bottomH);
         }
     }
@@ -447,6 +536,8 @@ private:
     LibraryView *view = nullptr;
     MediaIndex *index = nullptr;
     bool hasFrame = false;
+    bool fromPlaylist = false;  // the frame is made of the playlist's
+    QColor plate;               // behind the title in that case
     bool closeHeld = false;
     QVector<QPair<int, int>> letters;
     QColor bgColor;

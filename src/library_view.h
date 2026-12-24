@@ -40,12 +40,12 @@ private:
     Qt::SortOrder m_sortOrder = Qt::AscendingOrder;
 };
 
-// The skin's dialog palette, from genex.bmp.
+// The skin's colors. Selected text is like other text unless it has its own color.
 struct LibraryColors {
     QColor window, windowText;
     QColor list, listText;
     QColor header, headerText;
-    QColor selection;
+    QColor selection, selectionText;
     QColor line;
 };
 

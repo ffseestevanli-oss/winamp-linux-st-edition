@@ -41,6 +41,8 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Fixed
 
+- The media library wears older classic skins. Those have no library frame of their own (`gen.bmp`), so it is built from their playlist's frame and colors. Before, the library kept the default skin's look.
+- Skin files are found whatever their upper and lower case, such as `Pledit.txt` or `Main.bmp`.
 - A classic skin's playlist colors are no longer lost when the player restarts.
 - About half of Winamp 5's AVS presets crashed the engine. Beats changed by a preset now reach its other effects.
 - On KDE, the equalizer and playlist no longer disappear while the library or another program is active.

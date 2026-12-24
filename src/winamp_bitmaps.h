@@ -11,16 +11,7 @@ public:
     bool loadAll(const QString &resourcePath) {
         basePath = resourcePath;
         
-        // Helper: try loading a pixmap with case-insensitive fallback
-        auto loadBmp = [&](const QString &name) -> QPixmap {
-            QPixmap pm(basePath + "/" + name);
-            if (!pm.isNull()) return pm;
-            // Try uppercase/lowercase variants
-            pm = QPixmap(basePath + "/" + name.toUpper());
-            if (!pm.isNull()) return pm;
-            pm = QPixmap(basePath + "/" + name.toLower());
-            return pm;
-        };
+        auto loadBmp = [&](const QString &name) { return QPixmap(skinFile(basePath, name)); };
         
         // Load all classic Winamp bitmaps
         main = loadBmp("MAIN.BMP");
@@ -40,6 +31,8 @@ public:
         video = loadBmp("video.bmp");
         gen = loadBmp("gen.bmp");
         genex = loadBmp("genex.bmp");
+        ownGen = !gen.isNull();
+        ownPledit = !pledit.isNull();
         
         // Load custom visualization colors if present (Windows viscolor.txt format)
         loadVisColors(basePath);
@@ -51,9 +44,7 @@ public:
     void loadMissing(const QString &fallbackPath) {
         auto tryLoad = [&](QPixmap &pm, const QString &name) {
             if (pm.isNull()) {
-                pm = QPixmap(fallbackPath + "/" + name);
-                if (pm.isNull()) pm = QPixmap(fallbackPath + "/" + name.toUpper());
-                if (pm.isNull()) pm = QPixmap(fallbackPath + "/" + name.toLower());
+                pm = QPixmap(skinFile(fallbackPath, name));
             }
         };
         tryLoad(main, "MAIN.BMP");
@@ -79,6 +70,9 @@ public:
     QPixmap playpaus, monoster, posbar, volume, balance, shufrep;
     QPixmap eqmain, pledit, video, gen, genex;
     QString basePath;
+    // Whether the skin has these itself, not only the default skin's in their place
+    bool ownGen = false;
+    bool ownPledit = false;
     
 private:
     WinampBitmaps() {}
