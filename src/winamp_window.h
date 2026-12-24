@@ -12,6 +12,7 @@
 #include <QRandomGenerator>
 #include <QMessageBox>
 #include <QFileDialog>
+#include "file_dialogs.h"
 #include <QInputDialog>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -393,7 +394,7 @@ public:
 
 public slots:
     void onPlayFile() {
-        QString file = QFileDialog::getOpenFileName(this, "Open File", QString(), 
+        QString file = waOpenFileName(this, "Open File",
             kAudioFileFilter);
         if (!file.isEmpty()) {
             playFile(file);
@@ -771,6 +772,8 @@ public slots:
         seekDragPos = -1;
         reflowDockedWindows();
         eqWindow->update();
+        if (mediaLibraryWindow)
+            mediaLibraryWindow->refreshSkin();
         if (videoWindow)
             videoWindow->update();
 
@@ -1818,6 +1821,8 @@ protected:
             case Qt::Key_L:
                 if (event->modifiers() & Qt::ControlModifier)
                     onPlayLocation();
+                else if ((event->modifiers() & Qt::AltModifier) && mediaLibraryWindow)
+                    mediaLibraryWindow->setVisible(!mediaLibraryWindow->isVisible());
                 else
                     openFile();
                 break;
@@ -2573,7 +2578,7 @@ protected:
     }
     
     void openFile() {
-        QString fileName = QFileDialog::getOpenFileName(this, "Open Audio File", "",
+        QString fileName = waOpenFileName(this, "Open Audio File",
             kAudioFileFilter);
         if (!fileName.isEmpty()) {
             if (isCuePath(fileName) || !matchingCueForAudio(fileName).isEmpty() || isPlaylistPath(fileName)) {

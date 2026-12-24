@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries come from the published GitHub release notes and the commits between tags.
 Release package text that only repeats the distro matrix is summarized, not copied in full.
 
+## [Unreleased]
+
+### Added
+
+- File dialogs reopen in the last folder used, starting from Music. Media and playlists are remembered separately.
+- Alt+L shows and hides the media library, as the menu already said.
+
+### Changed
+
+- The AppImage bundles Qt 6.8 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
+- The AppImage uses the desktop's own file dialog through the desktop portal.
+
+### Fixed
+
+- The media library draws its frame from the individual `gen.bmp` pieces instead of showing the raw sprite sheet, follows the selected skin, and has a working close button.
+
 ## [1.5.2] - 2026-12-22
 
 ### Added

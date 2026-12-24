@@ -71,6 +71,7 @@ add_executable(winamp
     src/playlist.cpp
     src/equalizer.h
     src/equalizer.cpp
+    src/file_dialogs.h
     src/video.h
     src/video.cpp
     src/milkdrop.h

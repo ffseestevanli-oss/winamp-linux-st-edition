@@ -1,4 +1,5 @@
 #include "playlist.h"
+#include "file_dialogs.h"
 #include <QSaveFile>
 #include "winamp_window.h"
 #include "tag_metadata.h"
@@ -744,7 +745,7 @@ void PlaylistWindow::exploreFolderOfSelected() {
 }
 
 void PlaylistWindow::generateHtmlPlaylist() {
-    QString fileName = QFileDialog::getSaveFileName(this, "Generate HTML Playlist", "",
+    QString fileName = waSaveFileName(this, "Generate HTML Playlist",
         "HTML Files (*.html);;All Files (*)");
     if (fileName.isEmpty()) return;
     QFile file(fileName);
@@ -791,7 +792,7 @@ void PlaylistWindow::updateTotalTimeDisplay() {
 }
 
 void PlaylistWindow::promptSavePlaylist() {
-    const QString name = QFileDialog::getSaveFileName(this, "Save Playlist", "",
+    const QString name = waSaveFileName(this, "Save Playlist",
         "M3U Playlist (*.m3u);;M3U8 Playlist (*.m3u8);;All Files (*)");
     if (!name.isEmpty() && !savePlaylistFile(name))
         QMessageBox::warning(this, "Save Playlist", "Could not save playlist:\n" + name);
@@ -1812,7 +1813,7 @@ void PlaylistWindow::showAddMenu(QPoint globalPos) {
     
     QAction *selected = menu.exec(globalPos);
     if (selected == addFiles) {
-        QStringList files = QFileDialog::getOpenFileNames(this, "Add Files", QString(), 
+        QStringList files = waOpenFileNames(this, "Add Files",
             kAudioFileFilter);
         for (const QString &file : files) {
             if (!file.isEmpty()) {
@@ -1820,7 +1821,7 @@ void PlaylistWindow::showAddMenu(QPoint globalPos) {
             }
         }
     } else if (selected == addDir) {
-        QString dir = QFileDialog::getExistingDirectory(this, "Add Directory");
+        QString dir = waOpenDirectory(this, "Add Directory");
         if (!dir.isEmpty()) {
             addFolderAsync(dir);
         }
@@ -1966,8 +1967,8 @@ void PlaylistWindow::showListMenu(QPoint globalPos) {
     else if (selected == newPl) {
         clearPlaylist();
     } else if (selected == openPl) {
-        QString fileName = QFileDialog::getOpenFileName(this, "Open Playlist", "",
-            "Playlist Files (*.m3u *.m3u8 *.pls);;All Files (*)");
+        QString fileName = waOpenFileName(this, "Open Playlist",
+            "Playlist Files (*.m3u *.m3u8 *.pls);;All Files (*)", kPlaylistDirKey);
         if (!fileName.isEmpty() && !loadPlaylistFile(fileName, true))
             QMessageBox::warning(this, "Open Playlist", "Cannot read playlist or no playable entries:\n" + fileName);
     } else if (selected == savePl) {

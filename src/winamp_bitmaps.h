@@ -38,6 +38,8 @@ public:
         eqmain = loadBmp("Eqmain.bmp");
         pledit = loadBmp("Pledit.bmp");
         video = loadBmp("video.bmp");
+        gen = loadBmp("gen.bmp");
+        genex = loadBmp("genex.bmp");
         
         // Load custom visualization colors if present (Windows viscolor.txt format)
         loadVisColors(basePath);
@@ -69,11 +71,13 @@ public:
         tryLoad(eqmain, "Eqmain.bmp");
         tryLoad(pledit, "Pledit.bmp");
         tryLoad(video, "video.bmp");
+        tryLoad(gen, "gen.bmp");
+        tryLoad(genex, "genex.bmp");
     }
     
     QPixmap main, cbuttons, titlebar, numbers, numbers_ex, text;
     QPixmap playpaus, monoster, posbar, volume, balance, shufrep;
-    QPixmap eqmain, pledit, video;
+    QPixmap eqmain, pledit, video, gen, genex;
     QString basePath;
     
 private:
