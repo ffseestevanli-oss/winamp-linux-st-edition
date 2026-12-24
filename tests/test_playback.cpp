@@ -299,6 +299,114 @@ private slots:
         QVERIFY(w.playlistWindow->isHidden());
     }
 
+    void testSkinColor() {
+        // Every choice gives a color that can be told from the dark skin.
+        QVector<SkinAccent::Choice> all = SkinAccent::solids() + SkinAccent::pastels() + SkinAccent::blends();
+        QCOMPARE(all.size(), 27);
+        QCOMPARE(SkinAccent::fromId("steventechno").at(0), QColor("#29a5d7"));
+        all.append(SkinAccent::Choice{"#000000", "Black"});
+        for (const auto &choice : all) {
+            const SkinAccent accent = SkinAccent::fromId(choice.id);
+            QVERIFY2(accent.isValid(), qPrintable(choice.id));
+            for (int i = 0; i <= 4; ++i) QVERIFY(qGray(accent.at(i / 4.).rgb()) > 90);
+        }
+        for (const char *bad : {"", "nonsense", "#12", "pastel-", "pastel-#ff0000"})
+            QVERIFY(!SkinAccent::fromId(bad).isValid());
+        // Grey stays grey, pure red becomes the accent, a mix becomes a mix.
+        const SkinAccent blue = SkinAccent::fromId("blue");
+        QImage art(3, 1, QImage::Format_ARGB32);
+        art.setPixel(0, 0, qRgb(80, 80, 80));
+        art.setPixel(1, 0, qRgb(255, 0, 0));
+        art.setPixel(2, 0, qRgba(255, 255, 255, 40));
+        blue.tint(art, "x");
+        QCOMPARE(art.pixel(0, 0), qRgb(80, 80, 80));
+        QCOMPARE(QColor(art.pixel(1, 0)), blue.at(0));
+        QCOMPARE(qAlpha(art.pixel(2, 0)), 40);
+        QCOMPARE(blue.parse("accent 0 0 10,20,30,40"), QColor(10, 20, 30, 40));
+
+        // The skin follows a choice at once, and one without colors ignores it.
+        ModernSkinEngine engine;
+        QVERIFY(engine.loadSkin(QFINDTESTDATA("../skins/Steventechno-Sober")));
+        QCOMPARE(engine.color("accent"), QColor("#29a5d7")); // until another is chosen
+        const QImage before = engine.getBitmap("st.play-normal").toImage();
+        QVERIFY(!before.isNull());
+        engine.applyAccent(blue);
+        const QImage after = engine.getBitmap("st.play-normal").toImage();
+        QVERIFY(before != after);
+        QCOMPARE(engine.color("accent"), blue.at(.5));
+
+        // Only a start without any settings gets the new skin.
+        QTemporaryDir dir;
+        QSettings settings(dir.filePath("winamp.conf"), QSettings::IniFormat);
+        QVERIFY(isFirstStart(settings));
+        QVERIFY(!resolveSkinForLoad(kDefaultSkin).isEmpty() || builtinSkinDir("Steventechno-Party").isEmpty());
+        settings.setValue("MainWindow/x", 5);
+        QVERIFY(!isFirstStart(settings));
+
+        SkinColorDialog dialog("blue", nullptr);
+        QSignalSpy spy(&dialog, &SkinColorDialog::colorChosen);
+        dialog.reject();
+        QCOMPARE(spy.size(), 1);
+        QCOMPARE(spy[0][0].toString(), QString("blue"));
+    }
+
+    void testShippedBentoSkin_data() {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<bool>("glass");
+        QTest::newRow("glossy retro") << "Steventechno-Glossy-Retro" << false;
+        QTest::newRow("party") << "Steventechno-Party" << true;
+        QTest::newRow("sober") << "Steventechno-Sober" << true;
+    }
+
+    void testShippedBentoSkin() {
+        QFETCH(QString, name);
+        QFETCH(bool, glass);
+        const QString path = QFINDTESTDATA("../skins/" + name);
+        QVERIFY(!path.isEmpty());
+        ModernSkinEngine skin;
+        QVERIFY(skin.loadSkin(path));
+        const auto &layout = skin.layout;
+        QVERIFY(layout.resizable && layout.hasEq && layout.hasPlaylist && layout.hasLibrary);
+        for (const auto &c : layout.controls)
+            for (const auto *key : {"image", "hoverimage", "downimage", "activeimage", "thumb", "fillimage", "notfoundimage"})
+                if (!c.get(key).isEmpty()) QVERIFY2(skin.hasBitmap(c.get(key)), qPrintable(c.get(key)));
+        for (int i = 0; i <= 10; ++i) {
+            int found = 0;
+            for (const auto &c : layout.controls)
+                found += i ? c.action == "EQ_BAND" && c.number("param") == i : c.action == "EQ_PREAMP";
+            QCOMPARE(found, 1);
+        }
+        QCOMPARE(resolveSkinForLoad("builtin:../default"), QString());
+        // Builds up to 3 saved Glossy Retro under its first name.
+        QCOMPARE(resolveSkinForLoad("builtin:Steventechno-Bento"),
+                 resolveSkinForLoad("builtin:Steventechno-Glossy-Retro"));
+
+        // See-through colors are used only while the desktop blurs.
+        QCOMPARE(layout.wantsGlass(), glass);
+        QCOMPARE(skin.color("st.window").alpha(), 255);
+        skin.glass = true;
+        QCOMPARE(skin.color("st.window").alpha() < 255, glass);
+        QCOMPARE(skin.color("st.well").alpha(), 255); // the song lists stay solid
+
+        WinampWindow w;
+        w.onSkinChanged(path);
+        if (!w.windowBlur->available()) QVERIFY(!w.modernSkin.glass);
+        QCOMPARE(w.avs->enabled(), AvsPlayer::installed()); // from the first skin on
+        const int cut = w.modernSkin.layout.cornerCut();
+        QVERIFY(cut > 0);
+        QVERIFY(!w.mask().contains(QPoint(0, 0)) && !w.mask().contains(QPoint(w.width() - 1, 0)));
+        QVERIFY(w.mask().contains(QPoint(cut + 1, 1)) && w.mask().contains(QPoint(0, w.height() - 1)));
+        w.resize(w.width() + 90, w.height() + 40);
+        w.arrangeModern();
+        QVERIFY(w.mask().contains(QPoint(w.width() - 1, w.height() - 1)));
+        // An empty path is ignored, so go back the way Preferences does.
+        const QString classic = QFINDTESTDATA("../skins/default");
+        QVERIFY(!classic.isEmpty());
+        w.onSkinChanged(classic);
+        QVERIFY(!w.isModernSkin);
+        QVERIFY(w.mask().isEmpty());
+    }
+
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     void testSingleWindowLayout() {
         QTemporaryDir dir;
@@ -373,62 +481,6 @@ private slots:
         QCOMPARE(list->parentWidget(), w.playlistWindow);
         QVERIFY(list->isVisible());
         QVERIFY(!w.mediaLibraryWindow->isEmbedded() && w.mediaLibraryWindow->isHidden());
-    }
-
-    void testShippedBentoSkin_data() {
-        QTest::addColumn<QString>("name");
-        QTest::addColumn<bool>("glass");
-        QTest::newRow("glossy retro") << "Steventechno-Glossy-Retro" << false;
-        QTest::newRow("party") << "Steventechno-Party" << true;
-    }
-
-    void testShippedBentoSkin() {
-        QFETCH(QString, name);
-        QFETCH(bool, glass);
-        const QString path = QFINDTESTDATA("../skins/" + name);
-        QVERIFY(!path.isEmpty());
-        ModernSkinEngine skin;
-        QVERIFY(skin.loadSkin(path));
-        const auto &layout = skin.layout;
-        QVERIFY(layout.resizable && layout.hasEq && layout.hasPlaylist && layout.hasLibrary);
-        for (const auto &c : layout.controls)
-            for (const auto *key : {"image", "hoverimage", "downimage", "activeimage", "thumb", "fillimage", "notfoundimage"})
-                if (!c.get(key).isEmpty()) QVERIFY2(skin.hasBitmap(c.get(key)), qPrintable(c.get(key)));
-        for (int i = 0; i <= 10; ++i) {
-            int found = 0;
-            for (const auto &c : layout.controls)
-                found += i ? c.action == "EQ_BAND" && c.number("param") == i : c.action == "EQ_PREAMP";
-            QCOMPARE(found, 1);
-        }
-        QCOMPARE(resolveSkinForLoad("builtin:../default"), QString());
-        // Builds up to 3 saved Glossy Retro under its first name.
-        QCOMPARE(resolveSkinForLoad("builtin:Steventechno-Bento"),
-                 resolveSkinForLoad("builtin:Steventechno-Glossy-Retro"));
-
-        // See-through colors are used only while the desktop blurs.
-        QCOMPARE(layout.wantsGlass(), glass);
-        QCOMPARE(skin.color("st.window").alpha(), 255);
-        skin.glass = true;
-        QCOMPARE(skin.color("st.window").alpha() < 255, glass);
-        QCOMPARE(skin.color("st.well").alpha(), 255); // the song lists stay solid
-
-        WinampWindow w;
-        w.onSkinChanged(path);
-        if (!w.windowBlur->available()) QVERIFY(!w.modernSkin.glass);
-        QCOMPARE(w.avs->enabled(), AvsPlayer::installed()); // from the first skin on
-        const int cut = w.modernSkin.layout.cornerCut();
-        QVERIFY(cut > 0);
-        QVERIFY(!w.mask().contains(QPoint(0, 0)) && !w.mask().contains(QPoint(w.width() - 1, 0)));
-        QVERIFY(w.mask().contains(QPoint(cut + 1, 1)) && w.mask().contains(QPoint(0, w.height() - 1)));
-        w.resize(w.width() + 90, w.height() + 40);
-        w.arrangeModern();
-        QVERIFY(w.mask().contains(QPoint(w.width() - 1, w.height() - 1)));
-        // An empty path is ignored, so go back the way Preferences does.
-        const QString classic = QFINDTESTDATA("../skins/default");
-        QVERIFY(!classic.isEmpty());
-        w.onSkinChanged(classic);
-        QVERIFY(!w.isModernSkin);
-        QVERIFY(w.mask().isEmpty());
     }
 
     void testPanelsDockAgainAfterASingleWindowSkin() {

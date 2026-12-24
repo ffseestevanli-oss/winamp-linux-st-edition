@@ -202,8 +202,7 @@ public:
             setMinimumSize(0, 0);
             setParent(host, Qt::Widget);
             unsetCursor();
-            view->setColors(colors);
-            view->setStyleSheet(view->styleSheet() + extraStyle);
+            restyle(colors, extraStyle);
         } else {
             setParent(floatingParent, Qt::Tool | Qt::FramelessWindowHint);
             setMinimumSize(floatingMinimum);
@@ -211,6 +210,10 @@ public:
             refreshSkin();
         }
         updateLayout();
+    }
+    void restyle(const LibraryColors &colors, const QString &extraStyle) {
+        view->setColors(colors);
+        view->setStyleSheet(view->styleSheet() + extraStyle);
     }
     bool isEmbedded() const { return embedded; }
     

@@ -1,5 +1,6 @@
 #include "winamp_window.h"
 #include "cover_art.h"
+#include <QActionGroup>
 #include <QBitmap>
 
 namespace {
@@ -107,6 +108,109 @@ void WinampWindow::showModernTab(const QString &tab) {
     }
 }
 
+// Colors and style sheet for the library and the AVS buttons inside a skin.
+QString WinampWindow::panelStyle(LibraryColors &look) const {
+    const auto &layout = modernSkin.layout;
+    const auto &colors = layout.listColors;
+    const auto part = [&](const char *id, QColor fallback) {
+        return colors.value(QStringLiteral("wasabi.list.") + id, fallback);
+    };
+    look.window = look.list = part("background", Qt::black);
+    look.windowText = look.listText = part("text", Qt::lightGray);
+    look.header = part("column.background", Qt::black);
+    look.headerText = look.windowText;
+    look.selection = look.line = part("text.selected.background", Qt::darkGray);
+    QString style = QString(
+        "* {font-size:12px;} QPushButton, QLineEdit, QTabBar::tab {border-radius:3px;}"
+        "QListView, QTreeView {border:none; outline:0;}"
+        "QHeaderView::section {border-color:%1;}"
+        "QListView::item:selected, QTreeView::item:selected, QTabBar::tab:selected,"
+        "QPushButton:hover, QMenu::item:selected {background:%2; color:%3;}"
+        "QTabBar::tab, QTabBar QToolButton {background:%4; border:1px solid %2;}"
+        "QScrollBar:vertical {width:10px;} QScrollBar:horizontal {height:10px;}"
+        "QScrollBar::handle {background:%2; border-radius:4px; margin:1px;}")
+        .arg(look.window.name(), look.selection.name(),
+             part("text.selected", Qt::white).name(), look.header.name());
+    const auto button = [&](const char *id) {
+        return modernSkin.color(QStringLiteral("library.button.") + id, QColor()).name();
+    };
+    if (layout.colors.contains("library.button.top"))
+        style += QString(
+            "QPushButton, QTabBar::tab, QTabBar QToolButton {border:1px solid %5;"
+            "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %2,stop:0.5 %3,stop:1 %4);}"
+            "QPushButton:hover, QTabBar::tab:selected, #allGroups:checked {color:%6;"
+            "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %5,stop:0.5 %4,stop:1 %5);}")
+            .arg(button("top"), button("middle"), button("bottom"), button("glow"), button("edge"),
+                 part("text.selected", Qt::white).name());
+    else if (layout.colors.contains("library.button.flat"))
+        style += QString(
+            "QPushButton, QTabBar::tab, QTabBar QToolButton {border:none; padding:4px 6px; background:%1;}"
+            "QPushButton:hover, QTabBar::tab:hover {background:%2;}"
+            "QTabBar::tab:selected, #allGroups:checked, QPushButton:pressed {background:%3; color:%4;}"
+            "QPushButton:disabled {background:%5;}")
+            .arg(button("flat"), button("hover"), button("active"), part("text.selected", Qt::white).name(),
+                 button("disabled"));
+    return style;
+}
+
+// The accent of skins that have one: see SkinAccent::fromId for the ids.
+void WinampWindow::setSkinColor(const QString &id) {
+    const SkinAccent accent = SkinAccent::fromId(id);
+    skinColorId = accent.isValid() ? id : QString();
+    if (!isModernSkin || modernSkin.layout.defaultAccent().isEmpty()) return;
+    modernSkin.applyAccent(accent);
+    LibraryColors look;
+    const QString style = panelStyle(look);
+    if (mediaLibraryWindow->isEmbedded()) mediaLibraryWindow->restyle(look, style);
+    if (avsBar) avsBar->setStyleSheet(avsBarStyle(look, style));
+    if (playlistWindow->trackList()->parentWidget() == this) playlistWindow->embedList(this, &modernSkin);
+    update();
+}
+
+QString WinampWindow::avsBarStyle(const LibraryColors &look, const QString &style) {
+    return style + QString("QPushButton, QLabel {color:%1;}").arg(look.windowText.name());
+}
+
+// Adds "Color" to the Skins menu if the current skin can change its color.
+void WinampWindow::addSkinColorMenu(QMenu *skins) {
+    const QString standard = isModernSkin ? modernSkin.layout.defaultAccent() : QString();
+    if (standard.isEmpty()) return;
+    const QString current = skinColorId.isEmpty() ? standard : skinColorId;
+    QMenu *menu = skins->addMenu("Color");
+    menu->setStyleSheet("QMenu::icon {left:9px;}");
+    auto *group = new QActionGroup(menu);
+    const auto add = [&](QMenu *to, const SkinAccent::Choice &choice) {
+        QAction *act = to->addAction(QIcon(SkinAccent::fromId(choice.id).sample(16, devicePixelRatioF(), choice.id == current)), choice.name);
+        act->setIconVisibleInMenu(true);
+        act->setCheckable(true);
+        act->setChecked(choice.id == current);
+        group->addAction(act);
+        connect(act, &QAction::triggered, this, [this, id = choice.id] { setSkinColor(id); });
+    };
+    for (const auto &choice : SkinAccent::solids()) {
+        add(menu, choice);
+        if (choice.id == standard) menu->addSeparator();
+    }
+    menu->addSeparator();
+    QMenu *soft = menu->addMenu("Pastel");
+    soft->setStyleSheet(menu->styleSheet());
+    for (const auto &choice : SkinAccent::pastels()) add(soft, choice);
+    for (const auto &choice : SkinAccent::blends()) add(menu, choice);
+    menu->addSeparator();
+    const bool own = current.startsWith('#');
+    add(menu, {own ? current : standard, "Custom..."});
+    QAction *custom = menu->actions().constLast();
+    if (!own) custom->setIcon(QIcon());
+    custom->setChecked(own);
+    custom->disconnect(this);
+    connect(custom, &QAction::triggered, this, [this, current] {
+        auto *dialog = new SkinColorDialog(current, this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        connect(dialog, &SkinColorDialog::colorChosen, this, &WinampWindow::setSkinColor);
+        dialog->open();
+    });
+}
+
 // Rebuild a resizable layout and move the real list and library widgets into
 // their panes. Fixed layouts keep painting their own small playlist.
 void WinampWindow::arrangeModern() {
@@ -131,51 +235,13 @@ void WinampWindow::arrangeModern() {
     const bool addLibrary = layout.hasLibrary && !mediaLibraryWindow->isEmbedded();
     const bool addAvs = layout.hasAvs && AvsPlayer::installed() && !avsPane;
     if (addLibrary || addAvs) {
-        const auto &colors = layout.listColors;
-        const auto part = [&](const char *id, QColor fallback) {
-            return colors.value(QStringLiteral("wasabi.list.") + id, fallback);
-        };
         LibraryColors look;
-        look.window = look.list = part("background", Qt::black);
-        look.windowText = look.listText = part("text", Qt::lightGray);
-        look.header = part("column.background", Qt::black);
-        look.headerText = look.windowText;
-        look.selection = look.line = part("text.selected.background", Qt::darkGray);
-        QString style = QString(
-            "* {font-size:12px;} QPushButton, QLineEdit, QTabBar::tab {border-radius:3px;}"
-            "QListView, QTreeView {border:none; outline:0;}"
-            "QHeaderView::section {border-color:%1;}"
-            "QListView::item:selected, QTreeView::item:selected, QTabBar::tab:selected,"
-            "QPushButton:hover, QMenu::item:selected {background:%2; color:%3;}"
-            "QTabBar::tab, QTabBar QToolButton {background:%4; border:1px solid %2;}"
-            "QScrollBar:vertical {width:10px;} QScrollBar:horizontal {height:10px;}"
-            "QScrollBar::handle {background:%2; border-radius:4px; margin:1px;}")
-            .arg(look.window.name(), look.selection.name(),
-                 part("text.selected", Qt::white).name(), look.header.name());
-        const auto button = [&](const char *id) {
-            return modernSkin.color(QStringLiteral("library.button.") + id, QColor()).name();
-        };
-        if (layout.colors.contains("library.button.top"))
-            style += QString(
-                "QPushButton, QTabBar::tab, QTabBar QToolButton {border:1px solid %5;"
-                "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %2,stop:0.5 %3,stop:1 %4);}"
-                "QPushButton:hover, QTabBar::tab:selected, #allGroups:checked {color:%6;"
-                "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %5,stop:0.5 %4,stop:1 %5);}")
-                .arg(button("top"), button("middle"), button("bottom"), button("glow"), button("edge"),
-                     part("text.selected", Qt::white).name());
-        else if (layout.colors.contains("library.button.flat"))
-            style += QString(
-                "QPushButton, QTabBar::tab, QTabBar QToolButton {border:none; padding:4px 6px; background:%1;}"
-                "QPushButton:hover, QTabBar::tab:hover {background:%2;}"
-                "QTabBar::tab:selected, #allGroups:checked, QPushButton:pressed {background:%3; color:%4;}"
-                "QPushButton:disabled {background:%5;}")
-                .arg(button("flat"), button("hover"), button("active"), part("text.selected", Qt::white).name(),
-                     button("disabled"));
+        const QString style = panelStyle(look);
         if (addLibrary) mediaLibraryWindow->embed(this, look, style);
         if (addAvs) {
             avsPane = new AvsDisplay(avs, this);
             avsBar = new AvsBar(avs, this);
-            avsBar->setStyleSheet(style + QString("QPushButton, QLabel {color:%1;}").arg(look.windowText.name()));
+            avsBar->setStyleSheet(avsBarStyle(look, style));
             connect(avsBar, &AvsBar::toggled, this, [this] {
                 avsInPane = !avsInPane;
                 updateAvs();

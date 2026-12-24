@@ -1,6 +1,7 @@
 // constants.h — Shared constants, helpers, and types for Winamp Linux
 #pragma once
 
+#include <QSettings>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -654,6 +655,12 @@ static inline QStringList builtinSkinRoots() {
         out << (root + "/skins");
     return out;
 }
+
+// The skin a new user starts with. Without a saved skin, settings that already
+// exist mean the classic default, so nobody's look changes with an update.
+inline constexpr const char *kDefaultSkin = "builtin:Steventechno-Sober";
+
+static inline bool isFirstStart(const QSettings &settings) { return settings.allKeys().isEmpty(); }
 
 static inline QString builtinSkinDir(const QString &name) {
     if (name.isEmpty() || name.contains('/') || name.startsWith('.'))

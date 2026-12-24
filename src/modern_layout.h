@@ -358,6 +358,12 @@ public:
     int cornerCut() const {
         return current < 0 ? 0 : qBound(0, layouts[current].root.number("cornercut", 0), 64);
     }
+    // The accent a skin starts with, or empty if it has no use for one.
+    QString defaultAccent() const {
+        for (const auto &l : layouts)
+            if (!l.root.get("accent").isEmpty()) return l.root.get("accent");
+        return QString();
+    }
     // The skin has see-through colors for when the desktop blurs behind it.
     bool wantsGlass() const {
         return current >= 0 && resizable && layouts[current].root.number("glass", 0) != 0;
