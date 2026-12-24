@@ -5,7 +5,9 @@
 #include <QPainter>
 #include <QMouseEvent>
 #include <QMenu>
+#include <QCoreApplication>
 #include <QImage>
+#include <QSettings>
 #include <QVector>
 #include "constants.h"
 #include "compat.h"
@@ -93,6 +95,10 @@ public:
         resizeEdge = NoEdge;
     }
     
+    MediaIndex *mediaIndex() const { return index; }
+    void saveSettings(QSettings &s) const { s.setValue("Library/albumCovers", view->albumCovers()); }
+    void loadSettings(QSettings &s) { view->setAlbumCovers(s.value("Library/albumCovers", true).toBool()); }
+    
     // Pick up gen.bmp / genex.bmp from the skin that is loaded now.
     void refreshSkin() {
         if (embedded) return;
@@ -105,18 +111,22 @@ public:
         const auto color = [&genex](int x, const QColor &fallback) {
             return x < genex.width() ? genex.pixelColor(x, 0) : fallback;
         };
-        bgColor = color(52, QColor(56, 55, 87));
-        fgColor = color(56, QColor(255, 255, 255));
-        view->setColors(bgColor, fgColor);
+        LibraryColors colors;
+        colors.list = color(48, QColor(0, 0, 0));
+        colors.listText = color(50, QColor(0, 255, 0));
+        colors.window = bgColor = color(52, QColor(56, 55, 87));
+        colors.windowText = fgColor = color(56, QColor(255, 255, 255));
+        colors.line = color(58, QColor(117, 116, 139));
+        colors.selection = color(60, QColor(0, 0, 198));
+        colors.header = color(62, QColor(72, 72, 120));
+        colors.headerText = color(64, QColor(255, 255, 255));
+        view->setColors(colors);
         update();
     }
 
-    MediaIndex *mediaIndex() const { return index; }
-
     // Show the library inside another window, without its own frame and in that
     // window's colors. A null host makes it a separate, hidden window again.
-    void embed(QWidget *host, const QColor &background = {}, const QColor &text = {},
-               const QString &extraStyle = {}) {
+    void embed(QWidget *host, const LibraryColors &colors = {}, const QString &extraStyle = {}) {
         if (bool(host) == embedded) return;
         embedded = bool(host);
         if (host) {
@@ -126,7 +136,7 @@ public:
             setMinimumSize(0, 0);
             setParent(host, Qt::Widget);
             unsetCursor();
-            view->setColors(background, text);
+            view->setColors(colors);
             view->setStyleSheet(view->styleSheet() + extraStyle);
         } else {
             setParent(floatingParent, Qt::Window | Qt::FramelessWindowHint);

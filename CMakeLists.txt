@@ -80,6 +80,10 @@ add_executable(winamp
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/cover_art.h
+    src/cover_art.cpp
+    src/album_grid.h
+    src/album_grid.cpp
     src/mpris2_adaptors.h
     src/python_plugin.h
     src/python_plugin.cpp
@@ -249,6 +253,10 @@ add_executable(playlist_tests
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/cover_art.h
+    src/cover_art.cpp
+    src/album_grid.h
+    src/album_grid.cpp
     src/cue_sheet.cpp
     src/disc.cpp
     src/equalizer.cpp
@@ -290,6 +298,10 @@ add_executable(playback_tests
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/cover_art.h
+    src/cover_art.cpp
+    src/album_grid.h
+    src/album_grid.cpp
     src/mpris2_adaptors.h
     src/milkdrop.h
     src/cue_sheet.cpp
@@ -341,6 +353,10 @@ add_executable(library_tests
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/cover_art.h
+    src/cover_art.cpp
+    src/album_grid.h
+    src/album_grid.cpp
     src/tag_metadata.cpp
 )
 target_link_libraries(library_tests PRIVATE

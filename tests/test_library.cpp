@@ -1,9 +1,15 @@
 #include <QtTest>
+#include <QBuffer>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
 #include <QTabBar>
 #include <QTemporaryDir>
+#include <attachedpictureframe.h>
+#include <id3v2tag.h>
+#include <mpegfile.h>
+#include "../src/album_grid.h"
+#include "../src/cover_art.h"
 #include "../src/library_view.h"
 #include "../src/media_index.h"
 #include "../src/tag_metadata.h"
@@ -23,11 +29,16 @@ private slots:
     void testAlbumKeys();
     void testGroupsAndShuffle();
     void testFolderCollect();
+    void testCoverSources();
+    void testCoverLoader();
+    void testAlbumCoverGrid();
 
 private:
     QString addSong(const QString &name, const QString &artist, const QString &album,
                     const QString &genre, int track = 0);
     void scan(MediaIndex &index);
+    void addPicture(const QString &name, const QColor &color, const QSize &size = {40, 40});
+    void embedPicture(const QString &path, const QColor &color);
     QString cache() const { return m_dir->filePath("library.cache"); }
     QString music() const { return m_dir->filePath("Music"); }
 
@@ -246,6 +257,120 @@ void TestLibrary::testFolderCollect() {
         found = tracks.size();
     });
     QTRY_COMPARE(found, 1);
+}
+
+void TestLibrary::addPicture(const QString &name, const QColor &color, const QSize &size) {
+    QImage image(size, QImage::Format_RGB32);
+    image.fill(color);
+    const QString path = music() + '/' + name;
+    QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+    QVERIFY(image.save(path));
+}
+
+void TestLibrary::embedPicture(const QString &path, const QColor &color) {
+    QImage image(600, 600, QImage::Format_RGB32);
+    image.fill(color);
+    QByteArray png;
+    QBuffer buffer(&png);
+    QVERIFY(buffer.open(QIODevice::WriteOnly));
+    QVERIFY(image.save(&buffer, "PNG"));
+    TagLib::MPEG::File file(QFile::encodeName(path).constData());
+    auto *frame = new TagLib::ID3v2::AttachedPictureFrame;
+    frame->setMimeType("image/png");
+    frame->setType(TagLib::ID3v2::AttachedPictureFrame::FrontCover);
+    frame->setPicture(TagLib::ByteVector(png.constData(), png.size()));
+    file.ID3v2Tag(true)->addFrame(frame);
+    QVERIFY(file.save());
+}
+
+void TestLibrary::testCoverSources() {
+    const QString plain = addSong("plain/1.mp3", "Ann", "None", "Rock");
+    QVERIFY(CoverArt::load({plain}, 64).isNull());
+
+    const QString disc = addSong("set/CD 1/1.mp3", "Ann", "Set", "Rock");
+    addPicture("set/back.png", Qt::black);
+    QVERIFY(CoverArt::folderPicture(disc).isEmpty());
+    addPicture("set/Folder.png", Qt::green);
+    addPicture("set/Cover.PNG", Qt::blue, {100, 50});
+    QCOMPARE(QFileInfo(CoverArt::folderPicture(disc)).fileName(), QString("Cover.PNG"));
+    const QImage wide = CoverArt::load({disc}, 64);
+    QCOMPARE(wide.size(), QSize(50, 50));
+    QCOMPARE(wide.pixelColor(25, 25), QColor(Qt::blue));
+
+    // The picture in the song wins over the one in its folder, and is reduced.
+    embedPicture(disc, Qt::red);
+    const QImage embedded = CoverArt::load({plain, disc}, 64);
+    QCOMPARE(embedded.size(), QSize(64, 64));
+    QCOMPARE(embedded.pixelColor(32, 32), QColor(Qt::red));
+
+    // A damaged picture falls through to the next source.
+    QFile broken(music() + "/plain/cover.jpg");
+    QVERIFY(broken.open(QIODevice::WriteOnly));
+    broken.write("not a picture");
+    broken.close();
+    QCOMPARE(CoverArt::load({plain, disc}, 64).pixelColor(32, 32), QColor(Qt::red));
+}
+
+void TestLibrary::testCoverLoader() {
+    const QString song = addSong("a/1.mp3", "Ann", "First", "Rock");
+    const QString none = addSong("b/1.mp3", "Bob", "Second", "Rock");
+    addPicture("a/cover.png", Qt::red);
+    CoverLoader loader;
+    QSignalSpy ready(&loader, &CoverLoader::coverReady);
+    QVERIFY(loader.cover("a", {song}).isNull());
+    QVERIFY(loader.cover("b", {none}).isNull());
+    QTRY_COMPARE(ready.count(), 1);
+    QCOMPARE(loader.cover("a", {song}).toImage().pixelColor(5, 5), QColor(Qt::red));
+
+    addPicture("a/cover.png", Qt::blue);
+    loader.clear();
+    QVERIFY(loader.cover("a", {song}).isNull());
+    QTRY_COMPARE(ready.count(), 2);
+    QCOMPARE(loader.cover("a", {song}).toImage().pixelColor(5, 5), QColor(Qt::blue));
+}
+
+void TestLibrary::testAlbumCoverGrid() {
+    for (const QString &album : {"A", "B", "C", "D"})
+        addSong(album + "/1.mp3", "Ann", album, "Rock");
+    addPicture("A/cover.png", Qt::red);
+    MediaIndex index(cache());
+    LibraryView view(&index);
+    view.resize(572, 352);
+    scan(index);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    view.m_tabs->setCurrentIndex(LibraryView::Albums);
+    AlbumGrid *grid = view.m_groupList;
+    QVERIFY(grid->coverMode());
+    QCOMPARE(view.m_allAlbums->text(), QString("All (4 albums)"));
+    QVERIFY(view.m_allAlbums->isChecked());
+
+    // Two tiles in a row, the third below the first.
+    const auto rect = [grid](int row) { return grid->visualItemRect(grid->item(row)); };
+    QTRY_COMPARE(rect(0).top(), rect(1).top());
+    QCOMPARE(rect(2).left(), rect(0).left());
+    QVERIFY(rect(2).top() > rect(0).top());
+    QTRY_COMPARE(grid->viewport()->grab().toImage().pixelColor(rect(0).center()), QColor(Qt::red));
+
+    QTest::mouseClick(grid->viewport(), Qt::LeftButton, {}, rect(1).center());
+    QCOMPARE(view.m_model->rowCount(), 1);
+    QCOMPARE(view.m_model->tracks()[0].album, QString("B"));
+    QCOMPARE(view.m_shuffle->text(), QString("Shuffle album"));
+    QVERIFY(!view.m_allAlbums->isChecked());
+    view.m_allAlbums->click();
+    QCOMPARE(view.m_model->rowCount(), 4);
+    QVERIFY(view.m_allAlbums->isChecked());
+    view.m_allAlbums->click();
+    QVERIFY(view.m_allAlbums->isChecked());
+
+    view.m_coverToggle->click();
+    QVERIFY(!view.albumCovers());
+    QVERIFY(!grid->coverMode());
+    QVERIFY(rect(1).top() > rect(0).top());
+    view.setAlbumCovers(true);
+    view.m_tabs->setCurrentIndex(LibraryView::Artists);
+    QVERIFY(!grid->coverMode());
+    QVERIFY(!view.m_allAlbums->isVisible());
 }
 
 QTEST_MAIN(TestLibrary)

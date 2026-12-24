@@ -1,5 +1,6 @@
 // library_view.cpp — what the media library window shows inside its frame
 #include "library_view.h"
+#include "album_grid.h"
 #include "constants.h"
 #include "tag_metadata.h"
 
@@ -11,7 +12,6 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
 #include <QLocale>
 #include <QMenu>
 #include <QPushButton>
@@ -137,9 +137,24 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_search->setPlaceholderText("Search");
     m_search->setClearButtonEnabled(true);
 
-    m_groupList = new QListWidget;
+    m_groupPane = new QWidget;
+    m_allAlbums = new QPushButton(m_groupPane);
+    m_allAlbums->setObjectName("allAlbums");
+    m_allAlbums->setCheckable(true);
+    m_allAlbums->setToolTip("Show the songs of every album");
+    m_coverToggle = new QPushButton(m_groupPane);
+    m_coverToggle->setToolTip("Switch between album covers and names");
+    m_groupList = new AlbumGrid;
     m_groupList->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    m_groupList->setUniformItemSizes(true);
+    auto *albumHeader = new QHBoxLayout;
+    albumHeader->setSpacing(2);
+    albumHeader->addWidget(m_allAlbums, 1);
+    albumHeader->addWidget(m_coverToggle);
+    auto *groupLayout = new QVBoxLayout(m_groupPane);
+    groupLayout->setContentsMargins(0, 0, 0, 0);
+    groupLayout->setSpacing(2);
+    groupLayout->addLayout(albumHeader);
+    groupLayout->addWidget(m_groupList, 1);
     m_model = new LibraryTrackModel(this);
     m_trackView = new QTreeView;
     m_trackView->setModel(m_model);
@@ -158,10 +173,10 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_trackView->setColumnWidth(LibraryTrackModel::Length, 52);
 
     auto *splitter = new QSplitter;
-    splitter->addWidget(m_groupList);
+    splitter->addWidget(m_groupPane);
     splitter->addWidget(m_trackView);
     splitter->setStretchFactor(0, 1);
-    splitter->setStretchFactor(1, 3);
+    splitter->setStretchFactor(1, 2);
     splitter->setChildrenCollapsible(false);
 
     m_folderModel = new QFileSystemModel(this);
@@ -218,6 +233,11 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     connect(m_tabs, &QTabBar::currentChanged, this, [this] { rebuild(); });
     connect(m_search, &QLineEdit::textChanged, this, [this] { rebuild(); });
     connect(m_groupList, &QListWidget::itemSelectionChanged, this, [this] { showSelection(); });
+    connect(m_allAlbums, &QPushButton::clicked, this, [this] {
+        m_groupList->clearSelection();
+        updateAlbumHeader(); // a second click must not switch it off
+    });
+    connect(m_coverToggle, &QPushButton::clicked, this, [this] { setAlbumCovers(!m_albumCovers); });
     connect(m_groupList, &QListWidget::itemDoubleClicked, this, [this] { act(Play); });
     connect(m_trackView, &QTreeView::doubleClicked, this, [this](const QModelIndex &row) {
         emit playRequested(m_model->tracks(), row.row(), false);
@@ -241,6 +261,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     connect(m_enqueue, &QPushButton::clicked, this, [this] { act(Enqueue); });
     connect(folders, &QPushButton::clicked, this, &LibraryView::chooseFolders);
     connect(m_rescan, &QPushButton::clicked, this, [this] {
+        m_groupList->reloadCovers();
         m_index->rescan(QGuiApplication::keyboardModifiers() & Qt::ShiftModifier);
         updateStatus();
     });
@@ -255,34 +276,67 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     rebuild();
 }
 
-void LibraryView::setColors(const QColor &background, const QColor &text) {
-    const auto mix = [&](qreal amount) {
-        return QColor::fromRgbF(background.redF() + (text.redF() - background.redF()) * amount,
-                                background.greenF() + (text.greenF() - background.greenF()) * amount,
-                                background.blueF() + (text.blueF() - background.blueF()) * amount)
-            .name();
-    };
-    setStyleSheet(QStringLiteral(
-        "* { color: %2; font-size: 11px; }"
-        "QListView, QTreeView, QLineEdit { background: %1; border: 1px solid %3; }"
-        "QListView::item:selected, QTreeView::item:selected { background: %3; color: %2; }"
-        "QHeaderView::section { background: %4; border: none; border-right: 1px solid %3; padding: 2px 4px; }"
-        "QPushButton { background: %4; border: 1px solid %3; padding: 3px 8px; }"
-        "QPushButton:hover { background: %3; }"
-        "QPushButton:pressed { background: %1; }"
-        "QPushButton:disabled { color: %5; }"
+void LibraryView::setColors(const LibraryColors &colors) {
+    m_groupList->setColors(colors.list, colors.listText);
+    const QColor faded((colors.window.red() + colors.windowText.red()) / 2,
+                       (colors.window.green() + colors.windowText.green()) / 2,
+                       (colors.window.blue() + colors.windowText.blue()) / 2);
+    QString style = QStringLiteral(
+        "* { color: @windowText; font-size: 11px; }"
+        "QListView, QTreeView, QLineEdit { background: @list; color: @text; border: 1px solid @line; }"
+        "QListView::item:selected, QTreeView::item:selected { background: @selection; color: @text; }"
+        "QHeaderView { background: @header; }"
+        "QHeaderView::section { background: @header; color: @headText; border: none;"
+        " border-right: 1px solid @line; padding: 2px 4px; }"
+        "QPushButton { background: @header; color: @headText; border: 1px solid @line; padding: 3px 8px; }"
+        "QPushButton:hover { background: @line; }"
+        "QPushButton:pressed { background: @list; }"
+        "QPushButton:disabled { color: @faded; }"
+        "#allAlbums { background: @list; color: @text; text-align: left; }"
+        "#allAlbums:checked { background: @text; color: @list; }"
         "QTabBar { background: transparent; }"
-        "QTabBar::tab { background: %1; border: 1px solid %3; padding: 3px 7px; margin-right: 1px; }"
-        "QTabBar::tab:selected { background: %3; }"
-        "QScrollBar { background: %1; }"
+        "QTabBar::tab { background: @window; border: 1px solid @line; padding: 3px 7px; margin-right: 1px; }"
+        "QTabBar::tab:selected { background: @line; }"
+        "QMenu { background: @window; border: 1px solid @line; }"
+        "QMenu::item:selected { background: @selection; }"
+        "QMenu::item:disabled { color: @faded; }"
+        "QScrollBar { background: @window; }"
         "QScrollBar:vertical { width: 12px; } QScrollBar:horizontal { height: 12px; }"
-        "QScrollBar::handle { background: %3; min-width: 20px; min-height: 20px; }"
+        "QScrollBar::handle { background: @header; border: 1px solid @line; }"
+        "QScrollBar::handle:vertical { min-height: 20px; }"
+        "QScrollBar::handle:horizontal { min-width: 20px; }"
         "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
-        "QScrollBar::add-page, QScrollBar::sub-page { background: %4; }"
-        "QMenu { background: %1; border: 1px solid %3; }"
-        "QMenu::item:selected { background: %3; }"
-        "QMenu::item:disabled { color: %5; }")
-        .arg(background.name(), text.name(), mix(0.32), mix(0.12), mix(0.45)));
+        "QScrollBar::add-page, QScrollBar::sub-page { background: none; }"
+        "QAbstractScrollArea::corner { background: @window; }");
+    const QPair<const char *, QColor> names[] = {
+        {"@windowText", colors.windowText}, {"@window", colors.window},
+        {"@headText", colors.headerText},   {"@header", colors.header},
+        {"@list", colors.list},             {"@text", colors.listText},
+        {"@selection", colors.selection},   {"@line", colors.line},
+        {"@faded", faded},
+    };
+    for (const auto &name : names)
+        style.replace(QLatin1String(name.first), name.second.name());
+    setStyleSheet(style);
+}
+
+void LibraryView::setAlbumCovers(bool on) {
+    m_albumCovers = on;
+    updateAlbumHeader();
+}
+
+void LibraryView::updateAlbumHeader() {
+    const bool albums = tab() == Albums;
+    m_allAlbums->setVisible(albums);
+    m_coverToggle->setVisible(albums);
+    m_groupList->setCoverMode(albums && m_albumCovers);
+    m_coverToggle->setText(m_albumCovers ? "Names" : "Covers");
+    if (!albums)
+        return;
+    const int count = m_groups.size();
+    m_allAlbums->setText(count == 1 ? QStringLiteral("All (1 album)")
+                                    : QStringLiteral("All (%1 albums)").arg(QLocale().toString(count)));
+    m_allAlbums->setChecked(m_groupList->selectionModel()->selectedIndexes().isEmpty());
 }
 
 void LibraryView::showEvent(QShowEvent *event) {
@@ -321,7 +375,7 @@ void LibraryView::rebuild() {
     }
 
     m_pages->setCurrentIndex(current == Folders ? 1 : 0);
-    m_groupList->setVisible(current != Tracks && current != Folders);
+    m_groupPane->setVisible(current != Tracks && current != Folders);
     m_search->setEnabled(current != Folders);
     // The list on the left already says this, so leave the room to the titles.
     m_trackView->setColumnHidden(LibraryTrackModel::Artist, current == Artists);
@@ -374,6 +428,21 @@ void LibraryView::rebuild() {
             if (group.name.isEmpty())
                 group.name = unknown;
             m_groupList->addItem(QStringLiteral("%1 (%2)").arg(group.name).arg(group.tracks.size()));
+            if (current != Albums)
+                continue;
+            const LibraryTrack &first = all.at(group.tracks.first());
+            QStringList files;
+            for (int i : std::as_const(group.tracks)) {
+                files << all.at(i).path;
+                if (files.size() == 3)
+                    break;
+            }
+            // Songs without an album tag don't share a cover.
+            if (first.albumKey().isEmpty())
+                files.clear();
+            AlbumGrid::setAlbum(m_groupList->item(m_groupList->count() - 1), group.name,
+                                first.path + QLatin1Char('|') + QString::number(first.modifiedMs),
+                                files);
         }
     }
     showSelection();
@@ -403,6 +472,7 @@ void LibraryView::showSelection() {
     for (int row : std::as_const(rows))
         tracks.append(m_index->tracks().at(row));
     m_model->setTracks(tracks);
+    updateAlbumHeader();
     updateButtons();
 }
 

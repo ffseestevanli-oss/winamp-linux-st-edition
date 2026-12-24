@@ -1,4 +1,5 @@
 #include "winamp_window.h"
+#include "cover_art.h"
 #include <QBitmap>
 
 namespace {
@@ -118,20 +119,24 @@ void WinampWindow::arrangeModern() {
         const auto part = [&](const char *id, QColor fallback) {
             return colors.value(QStringLiteral("wasabi.list.") + id, fallback);
         };
+        LibraryColors look;
+        look.window = look.list = part("background", Qt::black);
+        look.windowText = look.listText = part("text", Qt::lightGray);
+        look.header = part("column.background", Qt::black);
+        look.headerText = look.windowText;
+        look.selection = look.line = part("text.selected.background", Qt::darkGray);
         const QString style = QString(
             "* {font-size:12px;} QPushButton, QLineEdit, QTabBar::tab {border-radius:3px;}"
             "QListView, QTreeView {border:none; outline:0;}"
-            "QHeaderView {background:%1;} QHeaderView::section {background:%1; border-color:%2;}"
-            "QListView::item:selected, QTreeView::item:selected {background:%3; color:%4;}"
-            "QAbstractScrollArea::corner {background:%2;}"
-            "QPushButton, QTabBar::tab, QTabBar QToolButton {background:%1; border:1px solid %3;}"
+            "QHeaderView::section {border-color:%1;}"
+            "QListView::item:selected, QTreeView::item:selected, QTabBar::tab:selected,"
+            "QPushButton:hover, QMenu::item:selected {background:%2; color:%3;}"
+            "QTabBar::tab, QTabBar QToolButton {background:%4; border:1px solid %2;}"
             "QScrollBar:vertical {width:10px;} QScrollBar:horizontal {height:10px;}"
-            "QScrollBar::handle {background:%3; border-radius:4px; margin:1px;}"
-            "QTabBar::tab:selected, QPushButton:hover, QMenu::item:selected {background:%3; color:%4;}"
-            "QScrollBar::add-page, QScrollBar::sub-page {background:none;}")
-            .arg(part("column.background", Qt::black).name(), part("background", Qt::black).name(),
-                 part("text.selected.background", Qt::darkGray).name(), part("text.selected", Qt::white).name());
-        mediaLibraryWindow->embed(this, part("background", Qt::black), part("text", Qt::lightGray), style);
+            "QScrollBar::handle {background:%2; border-radius:4px; margin:1px;}")
+            .arg(look.window.name(), look.selection.name(),
+                 part("text.selected", Qt::white).name(), look.header.name());
+        mediaLibraryWindow->embed(this, look, style);
     }
     QRect list, library;
     for (const auto &c : layout.controls) {
@@ -191,12 +196,8 @@ void WinampWindow::refreshNowPlaying() {
     nowFile = currentFile;
     nowTags = TagMetadata::readTags(currentFile);
     nowArt = nowArtScaled = QPixmap();
-    nowArt.loadFromData(TagMetadata::coverArt(currentFile));
-    if (!nowArt.isNull() || currentFile.isEmpty() || isRemoteMediaLocation(currentFile)) return;
-    const QDir folder = QFileInfo(currentFile).absoluteDir();
-    const auto images = folder.entryInfoList({"cover.*", "folder.*", "front.*", "albumart.*"}, QDir::Files);
-    for (const auto &image : images)
-        if (nowArt.isNull() && image.size() < 20 * 1024 * 1024) nowArt.load(image.filePath());
+    if (!currentFile.isEmpty() && !isRemoteMediaLocation(currentFile))
+        nowArt = QPixmap::fromImage(CoverArt::load({currentFile}, 600));
 }
 
 QString WinampWindow::modernText(const SkinControl &c) {

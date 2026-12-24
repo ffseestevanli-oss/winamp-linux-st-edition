@@ -19,7 +19,6 @@
 #include <mp4tag.h>
 #include <xiphcomment.h>
 #include <id3v2frame.h>
-#include <attachedpictureframe.h>
 #include <wavfile.h>
 #include <aifffile.h>
 #include <audioproperties.h>
@@ -307,38 +306,6 @@ QStringList audioSuffixes() {
 
 bool isKnownAudioFile(const QString &filePath) {
     return suffixIn(filePath, audioSuffixes());
-}
-
-QByteArray coverArt(const QString &filePath) {
-    if (!canTagFile(filePath) || isVideoContainer(filePath) || !isKnownAudioFile(filePath))
-        return QByteArray();
-    const QByteArray pathUtf8 = QFile::encodeName(filePath);
-    TagLib::FileRef ref(TagLib::FileName(pathUtf8.constData()), false);
-    if (ref.isNull())
-        return QByteArray();
-    auto bytes = [](const TagLib::ByteVector &data) { return QByteArray(data.data(), int(data.size())); };
-    auto firstPicture = [&](const TagLib::List<TagLib::FLAC::Picture *> &pictures) {
-        return pictures.isEmpty() ? QByteArray() : bytes(pictures.front()->data());
-    };
-    if (auto *mpeg = dynamic_cast<TagLib::MPEG::File *>(ref.file())) {
-        if (!mpeg->ID3v2Tag())
-            return QByteArray();
-        const auto frames = mpeg->ID3v2Tag()->frameList("APIC");
-        for (auto *frame : frames)
-            if (auto *picture = dynamic_cast<TagLib::ID3v2::AttachedPictureFrame *>(frame))
-                return bytes(picture->picture());
-    } else if (auto *flac = dynamic_cast<TagLib::FLAC::File *>(ref.file())) {
-        return firstPicture(flac->pictureList());
-    } else if (auto *mp4 = dynamic_cast<TagLib::MP4::File *>(ref.file())) {
-        if (mp4->tag() && mp4->tag()->contains("covr")) {
-            const auto covers = mp4->tag()->item("covr").toCoverArtList();
-            if (!covers.isEmpty())
-                return bytes(covers.front().data());
-        }
-    } else if (auto *xiph = dynamic_cast<TagLib::Ogg::XiphComment *>(ref.tag())) {
-        return firstPicture(xiph->pictureList());
-    }
-    return QByteArray();
 }
 
 MediaTags readTags(const QString &filePath) {

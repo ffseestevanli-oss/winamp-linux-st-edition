@@ -3384,6 +3384,8 @@ public:
         s.endGroup();
 
         eqWindow->saveSettings(s);
+        if (mediaLibraryWindow)
+            mediaLibraryWindow->saveSettings(s);
         playlistWindow->saveSettings(s);
         if (videoWindow)
             videoWindow->saveSettings(s);
@@ -3469,6 +3471,8 @@ public:
 #endif
 
         eqWindow->loadSettings(s);
+        if (mediaLibraryWindow)
+            mediaLibraryWindow->loadSettings(s);
         playlistWindow->loadSettings(s);
         if (videoWindow)
             videoWindow->loadSettings(s);
