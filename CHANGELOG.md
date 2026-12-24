@@ -29,6 +29,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Changed
 
+- The window title and the taskbar show the song, as in "Artist - Title - Winamp SE".
 - Adding a folder to the playlist reads tags on several threads and no longer freezes the window. Sorting by title no longer opens every file repeatedly.
 - The AppImage bundles Qt 6.9 with its FFmpeg backend, so the equalizer, spectrum, Milkdrop, and balance work in it.
 - The AppImage uses the desktop's own file dialog through the desktop portal.

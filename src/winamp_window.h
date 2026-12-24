@@ -84,7 +84,7 @@ public:
 #endif
                  {
         setFixedSize(275, 116);
-        setWindowTitle(QString::fromUtf8(kWinampWindowTitle));
+        setWindowTitle(QString::fromUtf8(kWinampShortTitle));
         setWindowFlags(Qt::FramelessWindowHint);
         setWindowIcon(QApplication::windowIcon().isNull() ? createFallbackAppIcon() : QApplication::windowIcon());
         // A skin may let the blurred desktop shine through. Everything else
@@ -152,6 +152,10 @@ public:
         dbus.registerService("org.mpris.MediaPlayer2.winamp");
 #endif
         
+        titleTimer.setSingleShot(true);
+        titleTimer.setInterval(150);
+        connect(&titleTimer, &QTimer::timeout, this, &WinampWindow::updateWindowTitle);
+
         // Update timer (50ms = 20fps like original)
         timer = new QTimer(this);
         connect(timer, &QTimer::timeout, this, &WinampWindow::updateDisplay);
@@ -1840,15 +1844,15 @@ protected:
                 eggStat = 1;
                 setWindowTitle("Winamp - \"It really whips the llama's ass!\"");
                 QTimer::singleShot(3000, this, [this]() { 
-                    setWindowTitle(QString::fromUtf8(kWinampWindowTitle)); 
                     eggStat = 0;
+                    updateWindowTitle();
                 });
             } else if (QString(eggStr).endsWith(egg2)) {
                 eggStat = 2;
                 setWindowTitle("Winamp - by Justin Frankel & the Nullsoft crew");
                 QTimer::singleShot(3000, this, [this]() { 
-                    setWindowTitle(QString::fromUtf8(kWinampWindowTitle)); 
                     eggStat = 0;
+                    updateWindowTitle();
                 });
             }
         }
@@ -2748,6 +2752,7 @@ protected:
         if (!p)
             return;
         connect(p, &QMediaPlayer::playbackStateChanged, this, [this, p]() {
+            titleTimer.start();
             // The idle gapless player can stop while the active one is playing.
             if (p != player || p->playbackState() == QMediaPlayer::PlayingState) return;
             if (crossfadeActive && p->playbackState() == QMediaPlayer::PausedState && nextPlayer)
@@ -3872,6 +3877,7 @@ private:
     // Easter egg state
     char eggStr[9];
     int eggStat;
+    QTimer titleTimer; // waits a moment, so the title does not blink between songs
     
     // System tray icon (matches Windows SYSTRAY.cpp)
     QSystemTrayIcon *trayIcon = nullptr;
@@ -4149,7 +4155,17 @@ private:
         }
     }
 
+    // "Artist - Title - Winamp SE" while a song is playing or paused.
+    void updateWindowTitle() {
+        if (eggStat) return;
+        const QString name = QString::fromUtf8(kWinampShortTitle);
+        const QString song = player && player->playbackState() != QMediaPlayer::StoppedState
+            ? tuiDisplayTitle().simplified() : QString();
+        setWindowTitle(song.isEmpty() ? name : song + " - " + name);
+    }
+
     void updateTrayTooltip() {
+        titleTimer.start();
         if (!trayIcon) return;
         QString tip = "Winamp";
         if (!metaTitle.isEmpty()) {

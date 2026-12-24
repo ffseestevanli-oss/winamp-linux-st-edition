@@ -728,7 +728,7 @@ void WinampWindow::paintModern(QPainter &p) {
                 p.setFont(font);
                 p.setPen(skinColor(c.get("colorband1")));
                 p.drawText(r.adjusted(8, 8, -8, -8), Qt::AlignCenter | Qt::TextWrapAnywhere,
-                           title.isEmpty() ? windowTitle() : title);
+                           title.isEmpty() ? QString::fromUtf8(kWinampWindowTitle) : title);
                 p.restore();
                 continue;
             }
