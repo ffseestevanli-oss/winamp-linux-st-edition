@@ -56,6 +56,8 @@ add_executable(winamp
     src/modern_player.cpp
     src/skin_color.h
     src/skin_color.cpp
+    src/welcome.h
+    src/welcome.cpp
     src/winamp_bitmaps.h
     src/compat.h
     src/eq_dsp.h
@@ -360,6 +362,8 @@ add_executable(playback_tests
     src/modern_player.cpp
     src/skin_color.h
     src/skin_color.cpp
+    src/welcome.h
+    src/welcome.cpp
     src/media_library.h
     src/media_index.h
     src/media_index.cpp

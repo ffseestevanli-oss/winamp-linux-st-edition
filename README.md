@@ -101,6 +101,10 @@ For Winamp 5 skins, place a `.wal` archive or a folder containing `skin.xml` in 
 
 The XML renderer supports main layouts, groups, bitmap controls, text, spectrum bars and common playback and EQ actions. MAKI scripts do not run. Scripted animations, custom fonts and some controls may differ from Windows. Skins with built-in EQ and playlist panels hide their standalone counterparts. Use **Alt+G** and **Alt+E** to toggle the panels. Scroll the embedded playlist with the mouse wheel. Diablo II: Resurrected uses its own standalone playlist frame. The player remembers its size separately from the classic playlist. Switching back restores the classic windows.
 
+### First start
+
+A new user first sees a short setup: pick a skin and its color, then the library folders. Close it early and Winamp opens in Steventechno Sober. `winamp --welcome` shows the setup again and keeps your skin unless you choose another.
+
 ### Bento
 
 Three skins ship with the player. The first two are in the "DD Party" style with rainbow edges and magenta accents. **Steventechno Glossy Retro** has solid panels and glossy title buttons. **Steventechno Party** has one frosted glass panel on top and flat, colorful buttons. **Steventechno Sober** is the same layout in greys with one color, which you choose under **Skins > Color**: Steventechno Blue, 12 more colors, their pastel versions, rainbow, pastel rainbow or a custom one. Each is one resizable window with the library, playlist, equalizer, visualizer and cover art. New users start with Sober. Pick one under **Skins** in the right-click menu, or in Preferences (`Alt+S`). Drag the gap between the library and the playlist to resize them. `Alt+L` shows the library, `Alt+G` the equalizer and `Alt+E` hides or shows the playlist. `tools/make_bento_skin.py` redraws their artwork.

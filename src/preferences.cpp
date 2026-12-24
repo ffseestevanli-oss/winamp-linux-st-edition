@@ -480,47 +480,14 @@ void PreferencesDialog::chooseSkin(const QString &path) {
         });
     }
 
-static QPixmap loadIgnoringCase(const QStringList &dirs, const QString &name) {
-        for (const QString &path : dirs) {
-            const QDir dir(path);
-            for (const QString &file : dir.entryList(QDir::Files))
-                if (file.compare(name, Qt::CaseInsensitive) == 0) return QPixmap(dir.absoluteFilePath(file));
-        }
-        return QPixmap();
-    }
-
-// The main window of a classic skin, put together from its bitmaps. Those it
-// lacks come from the default skin, as in the player.
-static QPixmap classicPreview(const QString &skin) {
-        const QStringList dirs = QStringList(skin) + winampSkinAndResourcePaths(QCoreApplication::applicationDirPath());
-        QPixmap window = loadIgnoringCase(dirs, "main.bmp");
-        if (window.isNull()) return window;
-        QPainter p(&window);
-        p.drawPixmap(QPoint(0, 0), loadIgnoringCase(dirs, "titlebar.bmp"), QRect(27, 0, 275, 14));
-        const QPixmap seek = loadIgnoringCase(dirs, "posbar.bmp");
-        p.drawPixmap(QPoint(16, 72), seek, QRect(0, 0, 248, 10));
-        p.drawPixmap(QPoint(16, 72), seek, QRect(248, 0, 29, 10));
-        p.drawPixmap(QPoint(107, 57), loadIgnoringCase(dirs, "volume.bmp"), QRect(0, 270, 68, 13));
-        p.drawPixmap(QPoint(177, 57), loadIgnoringCase(dirs, "balance.bmp"), QRect(9, 0, 38, 13));
-        const QPixmap buttons = loadIgnoringCase(dirs, "cbuttons.bmp");
-        p.drawPixmap(QPoint(16, 88), buttons, QRect(0, 0, 114, 18));
-        p.drawPixmap(QPoint(136, 89), buttons, QRect(114, 0, 22, 16));
-        const QPixmap toggles = loadIgnoringCase(dirs, "shufrep.bmp");
-        p.drawPixmap(QPoint(164, 89), toggles, QRect(28, 0, 47, 15));
-        p.drawPixmap(QPoint(210, 89), toggles, QRect(0, 0, 28, 15));
-        p.drawPixmap(QPoint(219, 58), toggles, QRect(0, 61, 23, 12));
-        p.drawPixmap(QPoint(242, 58), toggles, QRect(23, 61, 23, 12));
-        return window;
-    }
-
 void PreferencesDialog::showSkinPreview(QListWidgetItem *item) {
         const QString path = item->data(Qt::UserRole).toString();
         if (path.isEmpty()) return;
         const QDir dir(resolveSkinForLoad(path));
         const bool modern = isModernSkinDir(dir.absolutePath());
-        QPixmap picture = modern ? loadIgnoringCase({dir.absolutePath()}, "screenshot.png")
-                                 : classicPreview(dir.absolutePath());
-        if (modern && picture.isNull()) picture = loadIgnoringCase({dir.absolutePath()}, "screenshot.jpg");
+        QPixmap picture = modern ? skinImage({dir.absolutePath()}, "screenshot.png")
+                                 : classicSkinPicture(dir.absolutePath());
+        if (modern && picture.isNull()) picture = skinImage({dir.absolutePath()}, "screenshot.jpg");
         if (picture.isNull()) {
             skinPreview->setPixmap(QPixmap());
             skinPreview->setText("No preview");

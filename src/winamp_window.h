@@ -846,6 +846,10 @@ public slots:
 
     void setActiveSkinPath(const QString &path) { activeSkinPath = path; }
 
+    // The setup for new users, before the player is shown. Closed early, it
+    // leaves the skin as it is.
+    void runWelcome();
+
 public:
     void refreshModernLayout();
     void setSkinColor(const QString &id);

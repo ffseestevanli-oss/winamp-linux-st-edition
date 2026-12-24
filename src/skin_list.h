@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QPainter>
+#include <QPixmap>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QVector>
@@ -78,6 +80,40 @@ static inline int activeSkinIndex(const QVector<SkinEntry> &skins, QString saved
         if (standard < 0 && !skins[i].modern) standard = i;
     }
     return standard;
+}
+
+// A picture from the first of these folders that has it, in upper or lower case
+static inline QPixmap skinImage(const QStringList &dirs, const QString &name) {
+    for (const QString &path : dirs) {
+        const QDir dir(path);
+        for (const QString &file : dir.entryList(QDir::Files))
+            if (file.compare(name, Qt::CaseInsensitive) == 0) return QPixmap(dir.absoluteFilePath(file));
+    }
+    return QPixmap();
+}
+
+// The main window of a classic skin, put together from its bitmaps. Those it
+// lacks come from the default skin, as in the player.
+static inline QPixmap classicSkinPicture(const QString &skin) {
+    const QStringList dirs = QStringList(skin) + winampSkinAndResourcePaths(QCoreApplication::applicationDirPath());
+    QPixmap window = skinImage(dirs, "main.bmp");
+    if (window.isNull()) return window;
+    QPainter p(&window);
+    p.drawPixmap(QPoint(0, 0), skinImage(dirs, "titlebar.bmp"), QRect(27, 0, 275, 14));
+    const QPixmap seek = skinImage(dirs, "posbar.bmp");
+    p.drawPixmap(QPoint(16, 72), seek, QRect(0, 0, 248, 10));
+    p.drawPixmap(QPoint(16, 72), seek, QRect(248, 0, 29, 10));
+    p.drawPixmap(QPoint(107, 57), skinImage(dirs, "volume.bmp"), QRect(0, 270, 68, 13));
+    p.drawPixmap(QPoint(177, 57), skinImage(dirs, "balance.bmp"), QRect(9, 0, 38, 13));
+    const QPixmap buttons = skinImage(dirs, "cbuttons.bmp");
+    p.drawPixmap(QPoint(16, 88), buttons, QRect(0, 0, 114, 18));
+    p.drawPixmap(QPoint(136, 89), buttons, QRect(114, 0, 22, 16));
+    const QPixmap toggles = skinImage(dirs, "shufrep.bmp");
+    p.drawPixmap(QPoint(164, 89), toggles, QRect(28, 0, 47, 15));
+    p.drawPixmap(QPoint(210, 89), toggles, QRect(0, 0, 28, 15));
+    p.drawPixmap(QPoint(219, 58), toggles, QRect(0, 61, 23, 12));
+    p.drawPixmap(QPoint(242, 58), toggles, QRect(23, 61, 23, 12));
+    return window;
 }
 
 // Adds a .wsz, .wal or .zip to the user's skins. A .zip may hold several skin

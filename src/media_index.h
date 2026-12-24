@@ -84,6 +84,7 @@ signals:
     void scanProgress(int done, int total);
     void scanFinished();
     void tracksChanged();
+    void foldersChanged();
 
 private:
     void setTracks(const QVector<LibraryTrack> &tracks);

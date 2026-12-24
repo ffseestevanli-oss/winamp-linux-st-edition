@@ -12,6 +12,7 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 
 ### Added
 
+- A welcome setup on the first start: choose a skin and, for Steventechno Sober, its color, then the library folders. Your music is read while you finish it. `winamp --welcome` shows it again.
 - A **Skins** submenu in the right-click menu, with every installed skin. **Install skin...** adds a `.wsz`, `.wal` or a `.zip` that may hold several skins. `Alt+S` opens the Skins page of Preferences, which shows a preview of each skin.
 - Classic skins show their own mouse cursors, still or animated: one each for the title bars, buttons, sliders, song title, playlist scrollbar and playlist corner. An area without its own cursor uses the skin's normal one.
 - The logo at the left end of the classic title bar opens the menu, as in Winamp.

@@ -1,5 +1,6 @@
 #include "winamp_window.h"
 #include "cover_art.h"
+#include "welcome.h"
 #include <QActionGroup>
 #include <QBitmap>
 
@@ -169,6 +170,16 @@ void WinampWindow::setSkinColor(const QString &id) {
 
 QString WinampWindow::avsBarStyle(const LibraryColors &look, const QString &style) {
     return style + QString("QPushButton, QLabel {color:%1;}").arg(look.windowText.name());
+}
+
+void WinampWindow::runWelcome() {
+    WelcomeWindow welcome(mediaLibraryWindow->mediaIndex(), activeSkinPath, skinColorId);
+    welcome.exec();
+    if (welcome.lookChosen()) {
+        if (welcome.skin() != activeSkinPath) onSkinChanged(welcome.skin());
+        setSkinColor(welcome.color());
+    }
+    saveAllSettings();
 }
 
 // Adds "Color" to the Skins menu if the current skin can change its color.

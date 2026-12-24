@@ -289,6 +289,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
         updateStatus();
     });
 
+    connect(m_index, &MediaIndex::foldersChanged, this, &LibraryView::setFolderRoot);
     connect(m_index, &MediaIndex::tracksChanged, this, [this] { rebuild(); });
     connect(m_index, &MediaIndex::scanProgress, this, [this](int done, int total) {
         // Keep the buttons still while the count grows.
@@ -387,7 +388,7 @@ void LibraryView::showEvent(QShowEvent *event) {
     // The saved library is on screen at once. Look for changes behind it.
     if (!m_checkedFolders) {
         m_checkedFolders = true;
-        m_index->rescan();
+        if (!m_index->isScanning()) m_index->rescan(); // the welcome setup may have started it
         updateStatus();
     }
 }
@@ -692,7 +693,6 @@ void LibraryView::chooseFolders() {
         folders.removeAll(removals.value(chosen));
     }
     m_index->setFolders(folders);
-    setFolderRoot();
     updateStatus();
 }
 
