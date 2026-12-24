@@ -110,6 +110,11 @@ void WinampWindow::showModernTab(const QString &tab) {
 void WinampWindow::arrangeModern() {
     auto &layout = modernSkin.layout;
     if (!layout.resizable) return;
+    const bool glass = frostedGlass && layout.wantsGlass() && windowBlur && windowBlur->available();
+    if (glass != modernSkin.glass) {
+        modernSkin.glass = glass;
+        update();
+    }
     modernSkin.arrange(size());
     modernHovered = -1;
     // A skin can cut the two top corners off its window.
@@ -168,6 +173,12 @@ void WinampWindow::arrangeModern() {
     };
     if (layout.hasPlaylist) place(playlistWindow->trackList(), list);
     if (layout.hasLibrary) place(mediaLibraryWindow, library);
+    if (windowBlur) {
+        // The lists are solid, so nothing behind them needs blurring.
+        QRegion frost;
+        if (glass) frost = (mask().isEmpty() ? QRegion(rect()) : mask()).subtracted(list).subtracted(library);
+        windowBlur->setRegion(frost);
+    }
     update();
 }
 
@@ -177,6 +188,8 @@ void WinampWindow::releasePanels() {
     if (mediaLibraryWindow && mediaLibraryWindow->isEmbedded())
         mediaLibraryWindow->embed(nullptr);
     if (modernSkin.layout.resizable) savedSplits = modernSkin.layout.splits;
+    modernSkin.glass = false;
+    if (windowBlur) windowBlur->setRegion({});
     unsetCursor();
 }
 
@@ -502,7 +515,9 @@ void WinampWindow::paintGrid(QPainter &p, const QRect &r, const SkinControl &c) 
 
 void WinampWindow::paintModern(QPainter &p) {
     const auto &layout = modernSkin.layout;
-    p.fillRect(rect(), Qt::black);
+    p.setCompositionMode(QPainter::CompositionMode_Source);
+    p.fillRect(rect(), modernSkin.glass ? Qt::transparent : Qt::black);
+    p.setCompositionMode(QPainter::CompositionMode_SourceOver);
     p.drawPixmap(rect(), modernSkin.getBitmap(layout.background));
     const bool showAvs = inlineAvs.enabled() && !inlineAvs.frame().isNull() &&
                          player->playbackState() != QMediaPlayer::StoppedState;
@@ -517,7 +532,14 @@ void WinampWindow::paintModern(QPainter &p) {
             p.setClipRect(c.clip);
         }
         if (c.tag == "rect") {
-            p.fillRect(r, modernSkin.color(c.get("color"), Qt::transparent));
+            const QColor color = modernSkin.color(c.get("color"), Qt::transparent);
+            if (c.get("filled") == "0") {
+                p.setPen(color);
+                p.setBrush(Qt::NoBrush);
+                p.drawRect(r.adjusted(0, 0, -1, -1));
+            } else {
+                p.fillRect(r, color);
+            }
         } else if (c.tag == "gradient") {
             QLinearGradient g(r.topLeft(), c.vertical() ? r.bottomLeft() : r.topRight());
             const auto stops = c.get("points").split(';');

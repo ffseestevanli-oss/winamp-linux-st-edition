@@ -97,6 +97,44 @@ add_executable(winamp
     src/disc.cpp
 )
 
+# Blur behind the window. X11 needs only xcb. Wayland needs wayland-client and,
+# with Qt older than 6.9, Qt's private headers (off by default, because such a
+# build runs only with the exact Qt version it was made with).
+option(WINAMP_QT_PRIVATE "Use Qt's private headers for Wayland blur on Qt older than 6.9" OFF)
+add_library(window_blur STATIC src/window_blur.h src/window_blur.cpp)
+target_link_libraries(window_blur PUBLIC ${QT_PACKAGE}::Widgets)
+pkg_check_modules(XCB_BLUR IMPORTED_TARGET xcb)
+if(XCB_BLUR_FOUND)
+    target_link_libraries(window_blur PRIVATE PkgConfig::XCB_BLUR)
+    target_compile_definitions(window_blur PRIVATE HAVE_XCB)
+endif()
+pkg_check_modules(WAYLAND IMPORTED_TARGET wayland-client)
+find_program(WAYLAND_SCANNER wayland-scanner)
+if(WAYLAND_FOUND AND WAYLAND_SCANNER)
+    enable_language(C)
+    foreach(protocol ext-background-effect-v1 kde-blur)
+        set(xml ${CMAKE_SOURCE_DIR}/protocols/${protocol}.xml)
+        set(out ${CMAKE_BINARY_DIR}/protocols/${protocol})
+        add_custom_command(OUTPUT ${out}-client-protocol.h ${out}-protocol.c
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/protocols
+            COMMAND ${WAYLAND_SCANNER} client-header ${xml} ${out}-client-protocol.h
+            COMMAND ${WAYLAND_SCANNER} private-code ${xml} ${out}-protocol.c
+            DEPENDS ${xml} VERBATIM)
+        target_sources(window_blur PRIVATE ${out}-client-protocol.h ${out}-protocol.c)
+        set_source_files_properties(${out}-client-protocol.h ${out}-protocol.c PROPERTIES SKIP_AUTOGEN ON)
+    endforeach()
+    target_include_directories(window_blur PRIVATE ${CMAKE_BINARY_DIR}/protocols)
+    target_link_libraries(window_blur PRIVATE PkgConfig::WAYLAND)
+    target_compile_definitions(window_blur PRIVATE HAVE_WAYLAND_BLUR)
+    if(WINAMP_QT_PRIVATE)
+        target_link_libraries(window_blur PRIVATE Qt6::GuiPrivate)
+        target_compile_definitions(window_blur PRIVATE HAVE_QT_PRIVATE)
+    endif()
+    message(STATUS "wayland-client and wayland-scanner found - Wayland blur enabled")
+else()
+    message(STATUS "wayland-client or wayland-scanner not found - Wayland blur disabled")
+endif()
+
 # Compiler warnings
 target_compile_options(winamp PRIVATE
     -Wall -Wextra -Wpedantic
@@ -118,6 +156,7 @@ endif()
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 target_link_libraries(winamp
+    window_blur
     ${QT_PACKAGE}::Core
     ${QT_PACKAGE}::Gui
     ${QT_PACKAGE}::Widgets
@@ -309,6 +348,7 @@ add_executable(playback_tests
     src/disc.cpp
 )
 target_link_libraries(playback_tests PRIVATE
+    window_blur
     ${QT_PACKAGE}::Core
     ${QT_PACKAGE}::Gui
     ${QT_PACKAGE}::Widgets

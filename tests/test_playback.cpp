@@ -288,8 +288,17 @@ private slots:
         QVERIFY(!w.mediaLibraryWindow->isEmbedded() && w.mediaLibraryWindow->isHidden());
     }
 
+    void testShippedBentoSkin_data() {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<bool>("glass");
+        QTest::newRow("glossy retro") << "Steventechno-Glossy-Retro" << false;
+        QTest::newRow("party") << "Steventechno-Party" << true;
+    }
+
     void testShippedBentoSkin() {
-        const QString path = QFINDTESTDATA("../skins/Steventechno-Bento");
+        QFETCH(QString, name);
+        QFETCH(bool, glass);
+        const QString path = QFINDTESTDATA("../skins/" + name);
         QVERIFY(!path.isEmpty());
         ModernSkinEngine skin;
         QVERIFY(skin.loadSkin(path));
@@ -305,9 +314,20 @@ private slots:
             QCOMPARE(found, 1);
         }
         QCOMPARE(resolveSkinForLoad("builtin:../default"), QString());
+        // Builds up to 3 saved Glossy Retro under its first name.
+        QCOMPARE(resolveSkinForLoad("builtin:Steventechno-Bento"),
+                 resolveSkinForLoad("builtin:Steventechno-Glossy-Retro"));
+
+        // See-through colors are used only while the desktop blurs.
+        QCOMPARE(layout.wantsGlass(), glass);
+        QCOMPARE(skin.color("st.window").alpha(), 255);
+        skin.glass = true;
+        QCOMPARE(skin.color("st.window").alpha() < 255, glass);
+        QCOMPARE(skin.color("st.well").alpha(), 255); // the song lists stay solid
 
         WinampWindow w;
         w.onSkinChanged(path);
+        if (!w.windowBlur->available()) QVERIFY(!w.modernSkin.glass);
         const int cut = w.modernSkin.layout.cornerCut();
         QVERIFY(cut > 0);
         QVERIFY(!w.mask().contains(QPoint(0, 0)) && !w.mask().contains(QPoint(w.width() - 1, 0)));

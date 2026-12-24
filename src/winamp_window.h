@@ -38,6 +38,7 @@
 #include "dialogs.h"
 #include "preferences.h"
 #include "modern_skin.h"
+#include "window_blur.h"
 #include "inline_avs.h"
 #include "playlist.h"
 #include "cue_sheet.h"
@@ -86,7 +87,13 @@ public:
         setWindowTitle(QString::fromUtf8(kWinampWindowTitle));
         setWindowFlags(Qt::FramelessWindowHint);
         setWindowIcon(QApplication::windowIcon().isNull() ? createFallbackAppIcon() : QApplication::windowIcon());
-        setAttribute(Qt::WA_TranslucentBackground, false);
+        // A skin may let the blurred desktop shine through. Everything else
+        // still paints the whole window.
+        setAttribute(Qt::WA_TranslucentBackground, true);
+        windowBlur = new WindowBlur(this);
+        connect(windowBlur, &WindowBlur::availableChanged, this, [this] {
+            if (isModernSkin) arrangeModern();
+        });
         setMouseTracking(true);
         setFocusPolicy(Qt::StrongFocus);
         setAcceptDrops(true);  // Accept drag-drop on main window too
@@ -1387,6 +1394,7 @@ protected:
         }
 
         auto &bmp = WinampBitmaps::instance();
+        p.fillRect(rect(), Qt::black);
 
         // ---- Double-size: scale everything 2x ----
         if (doubleSize) {
@@ -2056,6 +2064,18 @@ protected:
         QAction *easyMoveAct = optMenu->addAction("EasyMove\tCtrl+E");
         easyMoveAct->setCheckable(true);
         easyMoveAct->setChecked(easyMove);
+        
+        if (isModernSkin && modernSkin.layout.wantsGlass()) {
+            QAction *frostAct = optMenu->addAction("Frosted glass");
+            frostAct->setCheckable(true);
+            frostAct->setChecked(frostedGlass && windowBlur->available());
+            frostAct->setEnabled(windowBlur->available());
+            if (!windowBlur->available()) frostAct->setText("Frosted glass (needs the desktop's blur effect)");
+            connect(frostAct, &QAction::toggled, this, [this](bool on) {
+                frostedGlass = on;
+                arrangeModern();
+            });
+        }
         
         optMenu->addSeparator();
         QAction *prefsAct = optMenu->addAction("Preferences...\tCtrl+P");
@@ -3329,6 +3349,7 @@ public:
         s.setValue("x", x());
         s.setValue("y", y());
         if (modernSize.isValid()) s.setValue("modernSize", modernSize);
+        s.setValue("frostedGlass", frostedGlass);
         const auto &layout = modernSkin.layout;
         const QString tab = layout.activeTab.isEmpty() ? savedTab : layout.activeTab;
         if (!tab.isEmpty()) s.setValue("modernTab", tab);
@@ -3410,6 +3431,7 @@ public:
             if (QGuiApplication::screenAt(p)) move(p);  // skip off-screen (e.g. saved under Wayland)
         }
         modernSize = s.value("modernSize").toSize();
+        frostedGlass = s.value("frostedGlass", true).toBool();
         savedTab = s.value("modernTab").toString();
         s.beginGroup("modernSplit");
         for (const QString &key : s.childKeys()) savedSplits.insert(key, s.value(key).toInt());
@@ -3870,6 +3892,8 @@ private:
     int inlineFirst = 0, inlinePlaying = -1;
     int modernHovered = -1;  // hovered button index for modern skin
     int modernPressed = -1;  // pressed button index
+    WindowBlur *windowBlur = nullptr;
+    bool frostedGlass = true; // let the blurred desktop show where a skin allows it
     QSize modernSize;        // last size of a resizable modern layout
     QString savedTab;
     QMap<QString, int> savedSplits;
