@@ -11,7 +11,7 @@
 #include <QFile>
 #include <QDir>
 
-EqualizerWindow::EqualizerWindow(WinampWindow *parent) : QWidget(nullptr), mainWindow(parent) {
+EqualizerWindow::EqualizerWindow(WinampWindow *parent) : QWidget(parent), mainWindow(parent) {
     setFixedSize(275, 116);
     setWindowTitle(TR("win.equalizer.title", "Winamp Equalizer"));
     waSetPanelFlags(this);

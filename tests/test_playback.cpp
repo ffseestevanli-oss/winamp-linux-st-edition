@@ -826,6 +826,29 @@ private slots:
         QFile f(config);
         QVERIFY(f.open(QIODevice::WriteOnly) && f.write(before) == before.size());
     }
+    // The window manager keeps windows that belong to the player above it, and
+    // brings them to the front with it.
+    void testPanelsBelongToThePlayer() {
+        const QString classic = QFINDTESTDATA("../skins/default");
+        const QString party = QFINDTESTDATA("../skins/Steventechno-Party");
+        WinampWindow w;
+        w.onSkinChanged(classic);
+        w.eqBtnOn = w.plBtnOn = true;
+        w.showPlayer();
+        if (!w.mediaLibraryWindow->isVisible()) w.toggleLibrary();
+        for (int round = 0; round < 2; ++round) {
+            for (QWidget *panel : {static_cast<QWidget *>(w.eqWindow), static_cast<QWidget *>(w.playlistWindow),
+                                   static_cast<QWidget *>(w.mediaLibraryWindow)}) {
+                QVERIFY(panel->isVisible() && panel->isWindow());
+                QCOMPARE(panel->windowHandle()->transientParent(), w.windowHandle());
+            }
+            w.onSkinChanged(party);
+            w.onSkinChanged(classic);
+        }
+        // The playlist's own close button counts like the PL button.
+        QTest::mouseClick(w.playlistWindow, Qt::LeftButton, {}, QPoint(w.playlistWindow->width() - 7, 7));
+        QVERIFY(!w.playlistWindow->isVisible() && !w.plBtnOn);
+    }
     void testLibraryReopensIfItWasOpen() {
         const QString config = configPath();
         const QByteArray before = [&] { QFile f(config); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }();

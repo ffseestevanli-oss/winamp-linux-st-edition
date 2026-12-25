@@ -28,7 +28,8 @@ This is now Winamp - Linux (Steventechno Edition). It is based on Winamp for Lin
 - Steventechno Party and Sober rearrange themselves in a window narrower than 900 pixels, such as on an upright phone. The playlist gets a tab, and buttons, lists and menus are bigger. Preferences and the other windows fit such a screen too.
 - Frosted glass: skins can show the desktop blurred behind the window where the desktop offers it (KDE Plasma, GNOME 51, Hyprland, niri and COSMIC). **Options → Frosted glass** turns it off.
 - Super+drag moves every attached panel together, whichever one you grab. Drag a panel by its titlebar to take it out.
-- The library opens attached to the other panels and is raised with them, without a taskbar entry of its own.
+- All windows of a classic skin come to the front together, whichever one you click.
+- The library opens attached to the other panels, without a taskbar entry of its own.
 - The player snaps to the edges of the screen. In classic skins the outer edge of all attached panels counts, and every other panel snaps too. Skins that can be resized, such as Steventechno Party, are dragged by the desktop itself, so its own edge snapping, tiling and maximizing work as with other windows.
 - Resizing the library or playlist snaps its edges into line with the other panels.
 - The library and video windows snap like the equalizer and playlist, and every panel snaps to every other one, not only to the main window. The arrangement and the library's size are kept for the next start, and the library reopens if it was open.

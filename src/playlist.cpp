@@ -64,7 +64,7 @@ QString PlaylistWindow::trackDisplayName(int index, const QString &filePath) {
     return QString("%1. %2").arg(index + 1).arg(title);
 }
 
-PlaylistWindow::PlaylistWindow(WinampWindow *parent) : QWidget(nullptr), mainWindow(parent) {
+PlaylistWindow::PlaylistWindow(WinampWindow *parent) : QWidget(parent), mainWindow(parent) {
     setMinimumSize(275, 116);
     resize(275, 232);
     setWindowTitle(TR("win.playlist.title", "Winamp Playlist Editor"));
@@ -1654,6 +1654,7 @@ void PlaylistWindow::mousePressEvent(QMouseEvent *event) {
         // Close button: (w-11, 3) 9x9
         if (x >= width() - 11 && x < width() - 2 && y >= 3 && y < 12) {
             hide();
+            if (mainWindow) mainWindow->notePlaylistClosed();
             event->accept();
             return;
         }
