@@ -55,6 +55,20 @@ Drop files, load a `.wsz`, and hit play. Qt 6 (Qt 5 still builds) talks to GStre
 - **Desktop.** Tray, bookmarks, recent files, English / German / Spanish packs. Video files open in a skinned video window with a right-click menu (fullscreen, size, aspect, always on top).
 - **Windows.** Every panel snaps to the others and attached panels move together, also with Super+drag, on X11 and XWayland. Native Wayland does not let the app place them.
 
+### 📚 Media library in the classic skin
+
+<p align="center">
+  <img src="docs/images/steventechno-classic-library.png" alt="Classic Winamp player, equalizer and playlist with the media library attached, showing album covers and the songs of the chosen album" width="100%"><br>
+  <sub>The new media library, attached to the classic player on KDE Plasma</sub>
+</p>
+
+The library now has a proper classic frame and takes its colors from the skin. In version 1.5.2 the window showed the skin's raw picture sheet around a plain folder list:
+
+<p align="center">
+  <img src="docs/images/library-before.png" alt="The media library in version 1.5.2, with letters, numbers and blue lines from the skin's picture sheet around a folder list" width="275"><br>
+  <sub>Before, in version 1.5.2</sub>
+</p>
+
 ## 📻 Download & install
 
 [v1.5.2](https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2). Each distro package uses that system’s Qt. The AppImage is one file. Builds after 1.5.2 bundle Qt 6.9 with the PCM tap; the 1.5.2 one is Qt 6.2 without it.
