@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 220" role="img" aria-label="Winamp for Linux">
-  <title>Winamp for Linux</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 220" role="img" aria-label="Winamp for Linux, Steventechno Edition">
+  <title>Winamp for Linux, Steventechno Edition</title>
   <defs>
     <linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#5c6168"/>
@@ -79,5 +79,5 @@
   <text x="34" y="192" fill="#39ff14" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="12">128 kbps</text>
   <text x="150" y="192" fill="#39ff14" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="12">44 kHz</text>
   <text x="260" y="192" fill="#7dff57" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="12">stereo</text>
-  <text x="1048" y="192" fill="#9aa0a8" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="12" text-anchor="end">v1.5.2</text>
+  <text x="1048" y="192" fill="#9aa0a8" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="12" text-anchor="end">STEVENTECHNO EDITION</text>
 </svg>
