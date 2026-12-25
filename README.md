@@ -48,6 +48,20 @@ The first release will add:
 
 The frosted glass needs a desktop that can blur behind windows, such as KDE Plasma. Elsewhere the skins draw solid panels.
 
+### 📚 Media library in the classic skin
+
+<p align="center">
+  <img src="docs/images/steventechno-classic-library.png" alt="Classic Winamp player, equalizer and playlist with the media library attached, showing album covers and the songs of the chosen album" width="100%"><br>
+  <sub>The new media library, attached to the classic player on KDE Plasma</sub>
+</p>
+
+The library now has a proper classic frame and takes its colors from the skin. In version 1.5.2 the window showed the skin's raw picture sheet around a plain folder list:
+
+<p align="center">
+  <img src="docs/images/library-before.png" alt="The media library in version 1.5.2, with letters, numbers and blue lines from the skin's picture sheet around a folder list" width="275"><br>
+  <sub>Before, in version 1.5.2</sub>
+</p>
+
 ## ⚡ Now playing
 
 Version **1.5.2** fixes the EQ panel indicator and classic slider direction. See [the changelog](CHANGELOG.md#152---2026-12-22) for details.
