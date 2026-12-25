@@ -91,6 +91,30 @@ private slots:
         QCOMPARE(snapOffset({QRect(8, 125, 260, 90)}, fixed, 25), QPoint(7, -9));
     }
 
+    void snapsToTheScreen() {
+        const QVector<QRect> screen{QRect(0, 0, 1600, 956)};
+        QCOMPARE(snapOffset({QRect(12, 400, 275, 116)}, {}, 25, screen), QPoint(-12, 0));
+        QCOMPARE(snapOffset({QRect(1330, 850, 275, 116)}, {}, 25, screen), QPoint(-5, -10));
+        // The outer edge of a group counts, not the edges inside it.
+        QCOMPARE(snapOffset({QRect(20, 400, 275, 116), QRect(-255, 400, 275, 116)}, {}, 25, screen), QPoint());
+        QCOMPARE(snapOffset({QRect(600, 600, 275, 116), QRect(600, 716, 275, 232)}, {}, 25, screen), QPoint(0, 8));
+        QCOMPARE(snapOffset({QRect(600, 400, 275, 116)}, {}, 25, screen), QPoint());
+    }
+
+    void draggedGroupSnapsToTheScreen() {
+        const QRect area = QGuiApplication::primaryScreen()->availableGeometry();
+        Player p;
+        p.show();
+        QVERIFY(p.dock->beginDrag(&p.main, QPoint(60, 60)));
+        p.dock->dragTo(QPoint(60, 60) - QPoint(50, 50) + area.topLeft() + QPoint(15, 12));
+        QCOMPARE(p.main.pos(), area.topLeft());
+        QCOMPARE(p.library.pos(), area.topLeft() + QPoint(0, 232));
+        g_snapWindowsEnabled = false;
+        p.dock->dragTo(QPoint(10, 10) + area.topLeft() + QPoint(15, 12));
+        QCOMPARE(p.main.pos(), area.topLeft() + QPoint(15, 12));
+        p.dock->endDrag();
+    }
+
     void resizedEdgesLineUp() {
         const QVector<QRect> fixed{QRect(0, 0, 275, 232)};
         const QSize least(200, 100);

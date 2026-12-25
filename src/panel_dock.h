@@ -18,8 +18,10 @@ bool touching(const QRect &a, const QRect &b);
 // Indexes of every rectangle connected to `start`, directly or through others.
 QVector<int> connected(const QVector<QRect> &rects, int start);
 // How far to shift `moving` so that it sits flush against, or lines up with,
-// `fixed`. Null when nothing is within `distance`.
-QPoint snapOffset(const QVector<QRect> &moving, const QVector<QRect> &fixed, int distance);
+// `fixed`, or so that the outer edges of `moving` meet those of a screen. Null
+// when nothing is within `distance`.
+QPoint snapOffset(const QVector<QRect> &moving, const QVector<QRect> &fixed, int distance,
+                  const QVector<QRect> &screens = {});
 // `rect` with the edges being resized brought into line with the nearest edge of
 // `fixed` within `distance`. Never smaller than `minimum`.
 QRect snapEdges(const QRect &rect, Qt::Edges edges, const QVector<QRect> &fixed, int distance,
@@ -46,6 +48,9 @@ public:
     bool beginDrag(QWidget *panel, const QPoint &globalPos);
     void dragTo(const QPoint &globalPos);
     void endDrag();
+    // Has the window manager carry out the drag, with its own snapping, tiling and
+    // maximizing at the screen edges. For a main window that can be resized.
+    bool handToManager();
 
     // Moves one panel, or the main window with everything attached to it.
     void place(QWidget *panel, const QPoint &pos);
@@ -93,7 +98,7 @@ private:
     QVector<int> attachedTo(int index) const;
     void rememberOffsets(const QVector<int> &closing);
     void moveTo(int index, const QPoint &pos);
-    void snapGroup(const QVector<int> &group, const QPoint &leaderPos);
+    void snapGroup(const QVector<int> &group, const QPoint &leaderPos, bool toScreen = true);
     void panelShown(int index);
     void panelHidden(int index);
     void panelMoved(int index);
@@ -117,4 +122,6 @@ private:
     QHash<int, QPoint> groupOffsets;  // from the leader
     QHash<int, QPoint> groupStart;    // positions before the move
     QPoint grab;
+    QPoint pressed;     // where the drag began
+    bool canHandOver = false;
 };

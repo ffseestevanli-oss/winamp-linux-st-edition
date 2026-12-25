@@ -244,7 +244,7 @@ QWidget *PreferencesDialog::createGeneralPage() {
         notifyCheck->setChecked(initState.showNotifications);
         QCheckBox *tooltipCheck = new QCheckBox("Show tooltips", page);
         tooltipCheck->setChecked(initState.showTooltips);
-        QCheckBox *snapCheck = new QCheckBox("Snap windows together", page);
+        QCheckBox *snapCheck = new QCheckBox("Snap windows together and to the screen edges", page);
         snapCheck->setChecked(initState.snapWindows);
 
         QHBoxLayout *snapDistLayout = new QHBoxLayout();

@@ -86,6 +86,8 @@ The public API is in [PLUGIN_DEVELOPMENT.md](../PLUGIN_DEVELOPMENT.md).
 
 - Dragging the main window moves everything attached to it. Dragging another panel by its titlebar takes that panel out.
 - A move the player did not make, such as Super+drag, moves everything attached to that panel. Most window managers report the move as it happens. Openbox reports it at the end, so the other panels follow on release.
+- Dragged panels also snap to the edges of the screen without taskbars, by the outer edge of everything that moves. With more than one screen Qt's available area includes the taskbars, so the dock reads `_NET_WORKAREA` as well.
+- A main window that can be resized is handed to the window manager (`handToManager`) once the pointer has moved. Its edge snapping, tiling and maximizing then work as with any window, and attached panels follow as with Super+drag.
 - While the library or playlist is resized, the moving edges line up with the edges of attached and nearby panels. A resize by the window manager (Super+right-drag on KDE) lines up when it is let go.
 - Resizing a panel (shade, double size) keeps the panels on its right and bottom edges flush.
 - KWin keeps a window on the screen when the window itself asks to move. For positions past the screen edge the dock sends `_NET_MOVERESIZE_WINDOW` instead, so the group keeps its shape.

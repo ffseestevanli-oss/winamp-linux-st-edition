@@ -6,11 +6,13 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <QSettings>
+#include <QStyleHints>
 #include <QTimer>
 #include <QWidget>
 #include <QWindow>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #if defined(HAVE_XCB) && QT_VERSION >= QT_VERSION_CHECK(6, 2, 0)
 #include <xcb/xcb.h>
 #define WA_DOCK_XCB 1
@@ -26,24 +28,27 @@ constexpr int kReportMs = 1000;
 constexpr int kTileMs = 500;
 constexpr int kResizeReports = 3;
 
+#if defined(WA_DOCK_XCB)
+xcb_atom_t internAtom(xcb_connection_t *conn, const char *name) {
+    auto *reply = xcb_intern_atom_reply(conn, xcb_intern_atom(conn, 0, uint16_t(std::strlen(name)), name), nullptr);
+    const xcb_atom_t value = reply ? reply->atom : xcb_atom_t(XCB_ATOM_NONE);
+    std::free(reply);
+    return value;
+}
+#endif
+
 // KWin keeps a window on the screen when the window itself asks to move, which
 // would pull an attached panel over its neighbours at the screen edge. A move
 // request marked as coming from the user is followed exactly.
-bool askManagerToMove(QWidget *widget, const QPoint &pos) {
+bool askManagerToMove(QWidget *widget, const QPoint &pos, bool onScreenToo = false) {
 #if defined(WA_DOCK_XCB)
     auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
     const QScreen *screen = widget->screen();
     if (!x11 || !x11->connection() || !screen || !widget->isVisible() || !widget->windowHandle()
-        || screen->availableVirtualGeometry().contains(QRect(pos, widget->size())))
+        || (!onScreenToo && screen->availableVirtualGeometry().contains(QRect(pos, widget->size()))))
         return false;
     xcb_connection_t *conn = x11->connection();
-    static const xcb_atom_t atom = [conn] {
-        const char name[] = "_NET_MOVERESIZE_WINDOW";
-        auto *reply = xcb_intern_atom_reply(conn, xcb_intern_atom(conn, 0, sizeof(name) - 1, name), nullptr);
-        const xcb_atom_t value = reply ? reply->atom : xcb_atom_t(XCB_ATOM_NONE);
-        std::free(reply);
-        return value;
-    }();
+    static const xcb_atom_t atom = internAtom(conn, "_NET_MOVERESIZE_WINDOW");
     if (atom == XCB_ATOM_NONE)
         return false;
     // Qt scales positions from the screen's own corner.
@@ -65,8 +70,50 @@ bool askManagerToMove(QWidget *widget, const QPoint &pos) {
 #else
     Q_UNUSED(widget);
     Q_UNUSED(pos);
+    Q_UNUSED(onScreenToo);
     return false;
 #endif
+}
+
+// The part of a screen inside the desktop's work area. Qt leaves out taskbars
+// when there is more than one screen, so that its available area is all of it.
+QRect withoutTaskbars(const QScreen *screen) {
+    const QRect whole = screen->geometry();
+#if defined(WA_DOCK_XCB)
+    auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+    if (!x11 || !x11->connection())
+        return whole;
+    xcb_connection_t *conn = x11->connection();
+    static const xcb_atom_t atom = internAtom(conn, "_NET_WORKAREA");
+    const xcb_window_t root = xcb_setup_roots_iterator(xcb_get_setup(conn)).data->root;
+    auto *reply = xcb_get_property_reply(conn, xcb_get_property(conn, 0, root, atom, XCB_ATOM_CARDINAL, 0, 4), nullptr);
+    QRect area;
+    if (reply && reply->format == 32 && xcb_get_property_value_length(reply) >= 16) {
+        const auto *v = static_cast<const uint32_t *>(xcb_get_property_value(reply));
+        const qreal scale = screen->devicePixelRatio();
+        const QPoint origin = whole.topLeft();
+        area = QRect(QPoint(origin.x() + std::lround((int32_t(v[0]) - origin.x()) / scale),
+                            origin.y() + std::lround((int32_t(v[1]) - origin.y()) / scale)),
+                     QSize(std::lround(v[2] / scale), std::lround(v[3] / scale)));
+    }
+    std::free(reply);
+    if (area.intersects(whole))
+        return area & whole;
+#endif
+    return whole;
+}
+
+// What to snap to on the screen that `rect` is mostly on.
+QVector<QRect> screenAreas(const QRect &rect, const QWidget *widget) {
+    const QScreen *screen = QGuiApplication::screenAt(rect.center());
+    if (!screen)
+        screen = widget->screen();
+    if (!screen)
+        return {};
+    QVector<QRect> areas{screen->availableGeometry()};
+    if (QGuiApplication::screens().size() > 1)
+        areas.append(withoutTaskbars(screen));
+    return areas;
 }
 }
 
@@ -93,7 +140,8 @@ QVector<int> connected(const QVector<QRect> &rects, int start) {
     return found;
 }
 
-QPoint snapOffset(const QVector<QRect> &moving, const QVector<QRect> &fixed, int distance) {
+QPoint snapOffset(const QVector<QRect> &moving, const QVector<QRect> &fixed, int distance,
+                  const QVector<QRect> &screens) {
     int bestX = distance + 1;
     int bestY = distance + 1;
     const auto consider = [](int &best, int offset) {
@@ -126,6 +174,15 @@ QPoint snapOffset(const QVector<QRect> &moving, const QVector<QRect> &fixed, int
                 consider(bestY, endY(f) - endY(m));
             }
         }
+    }
+    QRect whole;
+    for (const QRect &m : moving)
+        whole |= m;
+    for (const QRect &s : screens) {
+        consider(bestX, s.x() - whole.x());
+        consider(bestX, endX(s) - endX(whole));
+        consider(bestY, s.y() - whole.y());
+        consider(bestY, endY(s) - endY(whole));
     }
     return QPoint(std::abs(bestX) <= distance ? bestX : 0, std::abs(bestY) <= distance ? bestY : 0);
 }
@@ -316,6 +373,7 @@ QRect PanelDock::snappedSize(int index, const QRect &wanted, Qt::Edges edges) co
         if (i != index && after[i] == all[i] && (attached.contains(i) || reach.intersects(all[i])))
             fixed.append(all[i]);
     }
+    fixed += screenAreas(wanted, panels[index].widget);
     return PanelLayout::snapEdges(wanted, edges, fixed, g_snapDistance, panels[index].widget->minimumSize());
 }
 
@@ -373,7 +431,7 @@ void PanelDock::startGroup(int index, const QVector<int> &members) {
     }
 }
 
-void PanelDock::snapGroup(const QVector<int> &members, const QPoint &leaderPos) {
+void PanelDock::snapGroup(const QVector<int> &members, const QPoint &leaderPos, bool toScreen) {
     QPoint pos = leaderPos;
     if (g_snapWindowsEnabled) {
         QVector<QRect> moving;
@@ -384,7 +442,14 @@ void PanelDock::snapGroup(const QVector<int> &members, const QPoint &leaderPos) 
             else if (active(i))
                 fixed.append(panels[i].rect);
         }
-        pos += PanelLayout::snapOffset(moving, fixed, g_snapDistance);
+        QVector<QRect> screens;
+        if (toScreen) {
+            QRect whole;
+            for (const QRect &rect : moving)
+                whole |= rect;
+            screens = screenAreas(whole, panels[0].widget);
+        }
+        pos += PanelLayout::snapOffset(moving, fixed, g_snapDistance, screens);
     }
     for (int i : members)
         moveTo(i, pos + groupOffsets[i]);
@@ -399,12 +464,39 @@ bool PanelDock::beginDrag(QWidget *widget, const QPoint &globalPos) {
     endOutsideMove();
     startGroup(index, index == 0 ? attachedTo(0) : QVector<int>{index});
     grab = globalPos - panels[index].rect.topLeft();
+    pressed = globalPos;
+    const QWidget *main = panels[0].widget;
+    canHandOver = index == 0 && main->minimumSize() != main->maximumSize();
     return true;
 }
 
 void PanelDock::dragTo(const QPoint &globalPos) {
-    if (leader >= 0 && !outsideMove)
-        snapGroup(group, globalPos - grab);
+    if (leader < 0 || outsideMove)
+        return;
+    if (canHandOver) {
+        // Not before the pointer moves, so that clicks and double clicks still work.
+        if ((globalPos - pressed).manhattanLength() < QGuiApplication::styleHints()->startDragDistance())
+            return;
+        canHandOver = false;
+        // The manager keeps the window as far from the pointer as it finds it, so
+        // first catch up. Not with move(): Qt would then report the pointer wrongly.
+        if (!panels[0].widget->isMaximized())
+            askManagerToMove(panels[0].widget, globalPos - grab, true);
+        if (handToManager())
+            return;
+    }
+    snapGroup(group, globalPos - grab);
+}
+
+bool PanelDock::handToManager() {
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+    QWindow *window = panels[0].widget->windowHandle();
+    if (window && window->startSystemMove()) {
+        leader = -1;
+        return true;
+    }
+#endif
+    return false;
 }
 
 void PanelDock::endDrag() {
@@ -567,8 +659,9 @@ void PanelDock::endOutsideMove() {
         return;
     const int moved = leader;
     dropGroup();
+    // The window manager has already snapped a window that moves alone.
     if (active(moved))
-        snapGroup(group, panels[moved].rect.topLeft());
+        snapGroup(group, panels[moved].rect.topLeft(), group.size() > 1);
 }
 
 // Super+right-drag on KDE. A single report is a tiling or a maximize, which
