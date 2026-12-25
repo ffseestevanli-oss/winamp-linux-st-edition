@@ -84,8 +84,8 @@ The release package is `sudo pacman -U winamp-<version>-arch.pkg.tar.zst`. The P
 ## Qt 6
 
 ```bash
-git clone https://github.com/lord3nd3r/winamp-linux.git
-cd winamp-linux
+git clone https://github.com/ffseestevanli-oss/winamp-linux-st-edition.git
+cd winamp-linux-st-edition
 cmake -S . -B build-qt6 -G Ninja -DCMAKE_BUILD_TYPE=Debug
 ninja -C build-qt6
 ./build-qt6/winamp

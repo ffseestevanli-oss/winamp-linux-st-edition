@@ -3,8 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2"><img src="https://img.shields.io/github/v/release/lord3nd3r/winamp-linux?style=flat-square&color=39ff14&labelColor=14171b&label=release" alt="Release"></a>
-  <a href="https://github.com/lord3nd3r/winamp-linux/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/lord3nd3r/winamp-linux/ci.yml?style=flat-square&label=CI&labelColor=14171b" alt="CI"></a>
+  <a href="https://github.com/ffseestevanli-oss/winamp-linux-st-edition/releases/latest"><img src="https://img.shields.io/github/v/release/ffseestevanli-oss/winamp-linux-st-edition?style=flat-square&color=39ff14&labelColor=14171b&label=release" alt="Release"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-GPL--2.0-39ff14?style=flat-square&labelColor=14171b" alt="GPL-2.0"></a>
   <img src="https://img.shields.io/badge/platform-Linux-39ff14?style=flat-square&labelColor=14171b&logo=linux&logoColor=39ff14" alt="Linux">
 </p>
@@ -13,13 +12,12 @@
 
 <p align="center">
   <strong>Winamp - Linux (Steventechno Edition)</strong><br>
-  Built by Steventechno with <a href="https://claude.com/claude-code">Claude</a>, on top of <a href="https://github.com/lord3nd3r/winamp-linux">Winamp for Linux</a> by lord3nd3r.<br>
-  The badges and downloads below are for the original port.
+  Built by Steventechno with <a href="https://claude.com/claude-code">Claude</a>, on top of <a href="https://github.com/lord3nd3r/winamp-linux">Winamp for Linux</a> by lord3nd3r.
 </p>
 
 <p align="center">
   A native Linux player with classic Winamp skins, experimental Winamp 5 layouts, a 10-band EQ and a playlist editor.<br>
-  <a href="https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2">Latest binaries (v1.5.2)</a>
+  <a href="https://github.com/ffseestevanli-oss/winamp-linux-st-edition/releases/latest">Latest release (build 21)</a>
   ·
   <a href="#-download--install">Download</a>
   ·
@@ -35,9 +33,21 @@
 
 ## ⚡ Now playing
 
-Version **1.5.2** fixes the EQ panel indicator and classic slider direction. See [the changelog](CHANGELOG.md#152---2026-12-22) for details.
+**Build 21** is the first release of the Steventechno Edition, based on version 1.5.2 of the original port. See [the changelog](CHANGELOG.md) for everything that is new.
 
 Drop files, load a `.wsz`, and hit play. Qt 6 (Qt 5 still builds) talks to GStreamer or FFmpeg. The next song is preloaded so the gap stays short. On Qt 6.8+ the spectrum, EQ, Milkdrop, and balance ride a PCM tap. The AppImage bundles a Qt that has it. Older Qt still plays; those four stay dark and the balance readout says ` (NO TAP)`.
+
+## 🎉 What this edition adds
+
+- **Three new skins.** Steventechno Party has a frosted glass panel and colorful buttons, as in the picture above. Steventechno Sober, which new users start with, is the same layout in greys with a color you choose. Steventechno Glossy Retro has solid panels and glossy title buttons. Each holds the library, playlist, equalizer and visualizer in one window.
+- **A faster media library.** Browse by track, artist, album, genre or folder, with search and album covers. It opens at once, and a rescan reads only new and changed files.
+- **Shuffle buttons.** Shuffle everything, or only the chosen artist, album, genre or folder.
+- **AVS.** Winamp's Advanced Visualization Studio, with 34 of its own presets and 100 new ones.
+- **Winamp's Bento and Big Bento skins,** loaded from your own copy of Winamp.
+- **A working EQ, balance and visualizer in the AppImage,** which bundles a newer Qt.
+- **A layout for narrow screens** in Party and Sober, and less power use on every device.
+
+The frosted glass needs a desktop that can blur behind windows, such as KDE Plasma. Elsewhere the skins draw solid panels.
 
 ## 🎧 Features
 
@@ -71,7 +81,20 @@ The library now has a proper classic frame and takes its colors from the skin. I
 
 ## 📻 Download & install
 
-[v1.5.2](https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2). Each distro package uses that system’s Qt. The AppImage is one file. Builds after 1.5.2 bundle Qt 6.9 with the PCM tap; the 1.5.2 one is Qt 6.2 without it.
+The Steventechno Edition is one AppImage file for 64-bit PCs (x86_64) with Ubuntu 24.04 or another distribution of that age or newer (glibc 2.39):
+
+**[Download build 21](https://github.com/ffseestevanli-oss/winamp-linux-st-edition/releases/download/build-21/Winamp-Steventechno-Edition-build21-x86_64.AppImage)**
+
+```sh
+chmod +x Winamp-Steventechno-Edition-build21-x86_64.AppImage
+./Winamp-Steventechno-Edition-build21-x86_64.AppImage
+```
+
+It brings its own Qt 6.9 and codecs. If FUSE is missing, start it with `APPIMAGE_EXTRACT_AND_RUN=1` in front. For other systems, [build it from source](docs/BUILDING.md).
+
+### The original port
+
+These packages are [version 1.5.2](https://github.com/lord3nd3r/winamp-linux/releases/tag/v1.5.2) by lord3nd3r, without the changes of this edition. Each distro package uses that system’s Qt.
 
 | Distro | Package | Install |
 |--------|---------|---------|
