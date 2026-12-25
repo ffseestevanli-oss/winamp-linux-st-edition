@@ -37,7 +37,7 @@
 - **[Better support for KDE Plasma](#-kde-plasma)**, from frosted glass to your color scheme.
 - **[A rebuilt media library](#-media-library)** with album covers, search and shuffle buttons.
 - **[AVS](#-avs)**, Winamp's classic visualizer, with 134 presets.
-- **An AppImage where everything works**, including the equalizer, balance, spectrum and Milkdrop.
+- **A working equalizer, balance, spectrum and Milkdrop in the AppImage**, which brings its own newer Qt.
 - **Less power use.** The player rests while nothing plays, and its visualizers pause while you can't see them.
 
 [The changelog](CHANGELOG.md) has the full list.
