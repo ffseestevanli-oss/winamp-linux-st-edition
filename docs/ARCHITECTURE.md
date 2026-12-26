@@ -92,7 +92,7 @@ The public API is in [PLUGIN_DEVELOPMENT.md](../PLUGIN_DEVELOPMENT.md).
 - Resizing a panel (shade, double size) keeps the panels on its right and bottom edges flush.
 - KWin keeps a window on the screen when the window itself asks to move. For positions past the screen edge the dock sends `_NET_MOVERESIZE_WINDOW` instead, so the group keeps its shape.
 
-The equalizer, playlist, library and video windows are children of the main window, which makes them transient for it. KWin keeps such windows directly above the player and raises them all together. Openbox brings them along only when the main window is raised.
+The equalizer, playlist, library and video windows are children of the main window, which makes them transient for it. KWin keeps such windows directly above the player and raises them all together. Openbox brings them along only when the main window is raised. The dock also sets `_NET_WM_STATE_SKIP_TASKBAR` on them, so that only the player has a taskbar entry.
 
 Native Wayland (`QT_QPA_PLATFORM=wayland`) does not dock panels, because `move()` is ignored there. Panels that a skin shows inside the main window are left alone. Offsets from the main window are stored in the `Panels` group of `winamp.conf`. A panel that is not attached has its place on the screen there, under a `Loose` key.
 

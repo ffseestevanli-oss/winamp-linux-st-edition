@@ -37,6 +37,22 @@ xcb_atom_t internAtom(xcb_connection_t *conn, const char *name) {
 }
 #endif
 
+// KDE lists every window that does not ask to be left out, also those that belong
+// to another one. Called before each show, because hiding a window clears its state.
+void skipTaskbar(QWidget *widget) {
+#if defined(WA_DOCK_XCB)
+    auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+    if (!x11 || !x11->connection() || !widget->windowHandle())
+        return;
+    xcb_connection_t *conn = x11->connection();
+    static const xcb_atom_t state = internAtom(conn, "_NET_WM_STATE");
+    static const xcb_atom_t skip = internAtom(conn, "_NET_WM_STATE_SKIP_TASKBAR");
+    xcb_change_property(conn, XCB_PROP_MODE_APPEND, xcb_window_t(widget->winId()), state, XCB_ATOM_ATOM, 32, 1, &skip);
+#else
+    Q_UNUSED(widget);
+#endif
+}
+
 // KWin keeps a window on the screen when the window itself asks to move, which
 // would pull an attached panel over its neighbours at the screen edge. A move
 // request marked as coming from the user is followed exactly.
@@ -527,6 +543,8 @@ bool PanelDock::eventFilter(QObject *watched, QEvent *event) {
         panelResized(index);
         break;
     case QEvent::Show:
+        if (index > 0 && panels[index].widget->isWindow())
+            skipTaskbar(panels[index].widget);
         panelShown(index);
         break;
     case QEvent::Hide:
