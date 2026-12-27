@@ -104,6 +104,7 @@ class TestRipper : public QObject {
     Q_OBJECT
 private slots:
     void init();
+    void testPrivateAddressIsRefused();
     void testNames();
     void testFrames();
     void testSongs();
@@ -142,6 +143,24 @@ private:
 void TestRipper::init() {
     m_dir.reset(new QTemporaryDir);
     qputenv("HOME", m_dir->path().toUtf8());
+    qputenv("WINAMP_RADIO_SERVER", "http://127.0.0.1"); // lets the pretend stations be on this machine
+}
+
+void TestRipper::testPrivateAddressIsRefused() {
+    qunsetenv("WINAMP_RADIO_SERVER");
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    bool asked = false;
+    connect(&server, &QTcpServer::newConnection, this, [&] {
+        QTcpSocket *socket = server.nextPendingConnection();
+        connect(socket, &QIODevice::readyRead, this, [&asked] { asked = true; });
+    });
+    StationStream stream;
+    QSignalSpy failed(&stream, &StationStream::failed);
+    stream.open(QUrl(QStringLiteral("http://127.0.0.1:%1/").arg(server.serverPort())));
+    QTRY_COMPARE(failed.count(), 1);
+    QTest::qWait(50);
+    QVERIFY(!asked);
 }
 
 void TestRipper::testNames() {

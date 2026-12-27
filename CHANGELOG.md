@@ -10,6 +10,7 @@ Release package text that only repeats the distro matrix is summarized, not copi
 
 ### Added
 
+- **Stream Ripper** on the Internet Radio page records a station. It saves the MP3 or AAC data exactly as the station sends it, so your equalizer and volume do not change the file. You get one file per song, tagged with the title, artist and genre from the station, or one long file with a song list (`.cue`). Recordings go to `Music/StreamRipper/<station>/<date>_<time>/`, or to a folder that you choose. A recording can stop by itself, continues after a lost connection, and leaves out songs that were cut off unless you keep them.
 - Steventechno Retro Sober: the glossy buttons and Bento layout of Retro Party in greys, with the same choice of colors as Steventechno Sober.
 - The library of classic skins has its pane on the left again: Local Media, Playlists, Devices and Internet Radio. Drag its edge to change the width. The **Library** button under it has the music folders and Rescan.
 - Internet Radio: the most played stations, 32 genres and a search. The stations come from the free [Radio Browser](https://www.radio-browser.info) directory, which also lists SHOUTcast and Icecast stations. Party and Sober have it as the library's **Radio** tab. Stations keep their names in the playlist and in saved playlists.

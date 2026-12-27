@@ -1,6 +1,7 @@
 // stream_ripper.cpp — saves an internet radio station as it is sent, without re-encoding
 #include "stream_ripper.h"
 #include "constants.h"
+#include "stream_address.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -70,6 +71,13 @@ void StationStream::connectTo(const QUrl &url) {
     }
     m_socket = new QSslSocket(this);
     const auto ask = [this] {
+        // The player refuses these addresses too. A pretend directory may have pretend stations.
+        // The address is unknown behind a proxy.
+        const QHostAddress address = m_socket->peerAddress();
+        if (!address.isNull() && isDisallowedStreamAddress(address) && qEnvironmentVariableIsEmpty("WINAMP_RADIO_SERVER")) {
+            ended("The station's address is inside your own network");
+            return;
+        }
         QByteArray path = m_url.path(QUrl::FullyEncoded).toLatin1();
         if (path.isEmpty()) path = "/";
         if (m_url.hasQuery()) path += '?' + m_url.query(QUrl::FullyEncoded).toLatin1();

@@ -396,9 +396,10 @@ void RipperPanel::refresh() {
     } else {
         const QString name = m_ripper->station().name;
         m_name->setText(state == R::Done ? "Saved " + name : name);
-        int whole = 0, cut = 0, failed = 0;
+        int whole = 0, cut = 0, leftOut = 0, failed = 0;
         for (const R::File &file : m_ripper->files()) {
             if (file.state == R::File::Failed) ++failed;
+            else if (file.state == R::File::LeftOut) ++leftOut;
             else if (file.cut) ++cut;
             else ++whole;
         }
@@ -416,6 +417,7 @@ void RipperPanel::refresh() {
             if (m_ripper->perSong()) {
                 line = songsText(whole, "whole song");
                 if (cut > 0) line += QStringLiteral(" and %1 cut off").arg(cut);
+                if (leftOut > 0) line += QStringLiteral(", left out %1 cut off").arg(leftOut);
                 line += ". ";
             }
             line += clockText(m_ripper->seconds()) + ", "
@@ -455,9 +457,10 @@ void RipperPanel::fillFiles() {
     const QFontMetrics text(m_files->font());
     m_files->setColumnWidth(1, text.horizontalAdvance(QStringLiteral("000:00")) + 10);
     m_files->setColumnWidth(2, text.horizontalAdvance(QStringLiteral("Left out, cut off")) + 22);
-    // Five rows, and the list scrolls from there.
+    // At most five rows, and the list scrolls from there.
     const int row = count > 0 ? m_files->sizeHintForRow(0) : text.height() + 4;
-    m_files->setFixedHeight(row * 5 + 4);
+    m_files->setMinimumHeight(row * 3 + 4); // in a low window
+    m_files->setMaximumHeight(row * 5 + 4);
     for (int i = 0; i < files.size(); ++i) {
         // The newest song is on top while it records.
         const R::File &file = files[m_ripper->isLive() ? files.size() - 1 - i : i];

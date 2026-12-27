@@ -97,6 +97,7 @@ add_executable(winamp
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
     src/stream_ripper.h
     src/stream_ripper.cpp
@@ -344,6 +345,7 @@ add_executable(playlist_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
     src/stream_ripper.h
     src/stream_ripper.cpp
@@ -417,6 +419,7 @@ add_executable(playback_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
     src/stream_ripper.h
     src/stream_ripper.cpp
@@ -496,6 +499,7 @@ add_executable(library_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
     src/stream_ripper.h
     src/stream_ripper.cpp
@@ -568,6 +572,7 @@ add_executable(device_page_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
     src/stream_ripper.h
     src/stream_ripper.cpp
