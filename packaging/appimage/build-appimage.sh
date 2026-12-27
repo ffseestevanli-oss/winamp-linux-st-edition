@@ -130,11 +130,15 @@ crypto_lib="$(awk '/libcrypto\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.t
 # driver set linuxdeploy leaves on the host. FriBidi is the same story.
 harfbuzz_lib="$(awk '/libharfbuzz\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.txt")"
 fribidi_lib="$(awk '/libfribidi\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.txt")"
+# libmtp brings libgcrypt, which needs a libgpg-error at least as new as the one
+# it was built with. linuxdeploy leaves that on the host, where it can be older.
+gpg_error_lib="$(awk '/libgpg-error\.so\./ { print $NF; exit }' "$BUILD_DIR/ldconfig.txt")"
 extra_libs=()
 [[ -n "$ssl_lib" ]] && extra_libs+=(--library "$ssl_lib")
 [[ -n "$crypto_lib" ]] && extra_libs+=(--library "$crypto_lib")
 [[ -n "$harfbuzz_lib" ]] && extra_libs+=(--library "$harfbuzz_lib")
 [[ -n "$fribidi_lib" ]] && extra_libs+=(--library "$fribidi_lib")
+[[ -n "$gpg_error_lib" ]] && extra_libs+=(--library "$gpg_error_lib")
 
 # The portal theme gives the desktop's own file dialog (src/main.cpp selects it).
 mkdir -p "$APPDIR/usr/plugins/platformthemes"
@@ -204,6 +208,7 @@ required_substrings = [
     "libqwayland-egl.so",
     "libtag.so",
     "libmtp.so",
+    "libgpg-error.so",
     "libprojectM.so",
     "libssl.so",
     "libcrypto.so",
