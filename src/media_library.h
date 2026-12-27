@@ -136,6 +136,7 @@ public:
         connect(view, &LibraryView::enqueueRequested, this, &MediaLibraryWindow::enqueueRequested);
         connect(view, &LibraryView::stationsRequested, this, &MediaLibraryWindow::stationsRequested);
         connect(view, &LibraryView::playlistRequested, this, &MediaLibraryWindow::playlistRequested);
+        connect(view, &LibraryView::listenRequested, this, &MediaLibraryWindow::listenRequested);
         
         setMouseTracking(true);  // resize cursors on hover
         refreshSkin();
@@ -241,6 +242,7 @@ signals:
     void enqueueRequested(const QVector<LibraryTrack> &tracks);
     void stationsRequested(const QVector<LibraryTrack> &stations, bool play);
     void playlistRequested(const QString &file, bool play);
+    void listenRequested(const LibraryTrack &station);
     
 protected:
     void paintEvent(QPaintEvent*) override {

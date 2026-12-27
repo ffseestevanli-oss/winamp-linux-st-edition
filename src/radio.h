@@ -19,6 +19,7 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QSplitter;
 class QTreeWidget;
+class RipperPanel;
 class QUrlQuery;
 
 struct RadioStation {
@@ -70,16 +71,23 @@ public:
     // The chosen stations, best one first
     QVector<RadioStation> chosen() const;
     void countPlay(const RadioStation &station) { m_directory->countPlay(station); }
-    QString status() const { return m_status; }
+    QString status() const { return m_notice.isEmpty() ? m_status : m_notice; }
+    void setNotice(const QString &text);
     // For a phone: genres above the stations, and big rows
     void setCompact(bool on);
     QTreeWidget *stationList() const { return m_list; }
+    // Records the chosen station. Hidden until its button is clicked.
+    RipperPanel *ripper() const { return m_ripper; }
 
 signals:
     void changed();        // the choice or the status
     void playRequested();  // a station was double-clicked
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
+    void fitRipper();
     void load();
     void setStatus(const QString &text);
 
@@ -87,10 +95,13 @@ private:
     QSplitter *m_split;
     QListWidget *m_genres;
     QTreeWidget *m_list;
+    RipperPanel *m_ripper;
+    bool m_compact = false;
     QVector<RadioStation> m_stations;
     QTimer m_typing;
     QString m_text;
     QString m_status;
+    QString m_notice;
     bool m_opened = false;
     bool m_failed = false;
 };

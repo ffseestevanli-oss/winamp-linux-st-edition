@@ -97,7 +97,12 @@ add_executable(winamp
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
+    src/stream_ripper.h
+    src/stream_ripper.cpp
+    src/ripper_panel.h
+    src/ripper_panel.cpp
     src/phone.h
     src/phone.cpp
     src/phone_sync.h
@@ -340,7 +345,12 @@ add_executable(playlist_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
+    src/stream_ripper.h
+    src/stream_ripper.cpp
+    src/ripper_panel.h
+    src/ripper_panel.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -409,7 +419,12 @@ add_executable(playback_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
+    src/stream_ripper.h
+    src/stream_ripper.cpp
+    src/ripper_panel.h
+    src/ripper_panel.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -484,7 +499,12 @@ add_executable(library_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
+    src/stream_ripper.h
+    src/stream_ripper.cpp
+    src/ripper_panel.h
+    src/ripper_panel.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -500,6 +520,26 @@ target_link_libraries(library_tests PRIVATE
     PkgConfig::TAGLIB
 )
 add_test(NAME library_test COMMAND library_tests)
+
+add_executable(ripper_tests
+    tests/test_stream_ripper.cpp
+    src/stream_ripper.h
+    src/stream_ripper.cpp
+    src/ripper_panel.h
+    src/ripper_panel.cpp
+    src/skin_button.h
+    src/cue_sheet.cpp
+    src/tag_metadata.cpp
+)
+target_link_libraries(ripper_tests PRIVATE
+    ${QT_PACKAGE}::Core
+    ${QT_PACKAGE}::Gui
+    ${QT_PACKAGE}::Widgets
+    ${QT_PACKAGE}::Network
+    ${QT_PACKAGE}::Test
+    PkgConfig::TAGLIB
+)
+add_test(NAME ripper_test COMMAND ripper_tests)
 
 add_executable(phone_tests
     tests/test_phone.cpp
@@ -532,7 +572,12 @@ add_executable(device_page_tests
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
+    src/stream_address.h
     src/radio.cpp
+    src/stream_ripper.h
+    src/stream_ripper.cpp
+    src/ripper_panel.h
+    src/ripper_panel.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h

@@ -6,6 +6,7 @@
 #include "file_dialogs.h"
 #include "finger_scroll.h"
 #include "radio.h"
+#include "ripper_panel.h"
 #include "tag_metadata.h"
 
 #include <QContextMenuEvent>
@@ -333,6 +334,9 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_shuffle = new SkinButton(this);
     m_play = new SkinButton("Play", this);
     m_enqueue = new SkinButton("Enqueue", this);
+    m_rip = new QPushButton("Stream Ripper", this);
+    m_rip->setObjectName("ripButton");
+    m_rip->setToolTip("Record a station");
     m_playAll = new SkinButton("Play all", this);
     m_playAll->setToolTip("Play every song in the list, whatever is selected");
     m_folders = new SkinButton("Folders...", this);
@@ -359,6 +363,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     bottom->addWidget(m_shuffleAll);
     bottom->addWidget(m_shuffle);
     bottom->addStretch(1);
+    bottom->addWidget(m_rip);
     bottom->addWidget(m_play);
     bottom->addWidget(m_enqueue);
     bottom->addWidget(m_playAll);
@@ -402,6 +407,37 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     connect(m_playlistView, &QListWidget::itemSelectionChanged, this, [this] { updateButtons(); });
     connect(m_playlistView, &QListWidget::itemDoubleClicked, this, [this] { act(Play); });
     connect(m_radio, &RadioView::playRequested, this, [this] { act(Play); });
+    RipperPanel *ripper = m_radio->ripper();
+    connect(m_rip, &QPushButton::clicked, ripper, [ripper] { ripper->setVisible(ripper->isHidden()); });
+    connect(ripper, &RipperPanel::changed, this, &LibraryView::updateRipButton);
+    connect(ripper, &RipperPanel::listenRequested, this, [this](const QString &url, const QString &name) {
+        LibraryTrack station;
+        station.path = url;
+        station.title = name;
+        emit listenRequested(station);
+    });
+    connect(ripper, &RipperPanel::playRequested, this, [this](const QStringList &files) {
+        QVector<LibraryTrack> tracks;
+        for (const QString &file : files) {
+            const MediaFacts facts = TagMetadata::readFacts(file);
+            LibraryTrack track;
+            track.path = file;
+            track.title = facts.tags.title;
+            track.artist = facts.tags.artist;
+            track.lengthMs = facts.lengthMs;
+            tracks.append(track);
+        }
+        emit playRequested(tracks, 0, false);
+    });
+    // New recordings show up in the library when they are in one of its folders.
+    connect(ripper->ripper(), &StreamRipper::finished, this, [this, ripper] {
+        const QString folder = ripper->ripper()->folder();
+        for (const QString &root : m_index->folders()) {
+            if (folder.isEmpty() || !folder.startsWith(QDir(root).absolutePath() + '/')) continue;
+            if (!m_index->isScanning()) m_index->rescan();
+            break;
+        }
+    });
     connect(m_radio, &RadioView::changed, this, [this] {
         if (tab() != Radio) return;
         updateButtons();
@@ -619,6 +655,7 @@ void LibraryView::setColors(const LibraryColors &colors) {
     for (QPushButton *button : {m_coverToggle, m_shuffleAll, m_shuffle, m_play, m_playAll, m_enqueue,
                                 m_rescan, m_folders, m_more, m_libraryButton})
         static_cast<SkinButton *>(button)->setLook(colors.button);
+    m_radio->ripper()->setButtonLook(colors.button);
     m_groupList->setColors(colors.list, colors.listText);
     m_albumPane->setColors(colors.list, colors.listText);
     // Halfway between a button and its text, for buttons that are off
@@ -653,24 +690,37 @@ void LibraryView::setColors(const LibraryColors &colors) {
         "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
         "QScrollBar::add-page, QScrollBar::sub-page { background: none; }"
         "QAbstractScrollArea::corner { background: @window; }");
+    style += RipperPanel::styleSheet();
+    // Classic skins have no button in these colors, so it is the same in all of them.
+    if (colors.button.isValid())
+        style += QStringLiteral("#ripButton { background: #06303c; color: #ff8a78; border: 1px solid #2f7f92; font-weight: bold; }"
+                                "#ripButton:hover { background: #0a4454; } #ripButton:pressed { background: #03181e; }");
     const QPair<const char *, QColor> names[] = {
         {"@windowText", colors.windowText}, {"@window", colors.window},
         {"@headText", colors.headerText},   {"@header", colors.header},
         {"@list", colors.list},             {"@text", colors.listText},
         {"@selection", colors.selection},   {"@line", colors.line},
         {"@faded", faded},
+        {"@faint", QColor((colors.list.red() + colors.listText.red()) / 2,
+                          (colors.list.green() + colors.listText.green()) / 2,
+                          (colors.list.blue() + colors.listText.blue()) / 2)},
         {"@picked", colors.selectionText.isValid() ? colors.selectionText : colors.listText},
     };
     for (const auto &name : names)
         style.replace(QLatin1String(name.first), name.second.name());
     setStyleSheet(style);
     m_colors = colors;
+    updateRipButton();
     emit colorsChanged(colors);
 }
 
 void LibraryView::setAlbumCovers(bool on) {
     m_albumCovers = on;
     updateGroupHeader();
+}
+
+void LibraryView::setRadioNotice(const QString &text) {
+    m_radio->setNotice(text);
 }
 
 void LibraryView::setPaneCoverSize(int side) {
@@ -908,6 +958,7 @@ void LibraryView::updatePanes() {
     m_search->setVisible(lists);
     m_play->setVisible(lists);
     m_enqueue->setVisible(lists);
+    m_rip->setVisible(current == Radio);
     m_shuffle->setVisible(!m_compact && !own && !(m_showTree && empty));
     m_rescan->setVisible(!m_compact && !m_showTree && !own);
     m_folders->setVisible(!own && (empty || (!m_compact && !m_showTree)));
@@ -932,6 +983,7 @@ void LibraryView::setCompact(bool on) {
     m_top->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     updateSearchWidth();
     m_radio->setCompact(on);
+    updateRipButton();
     updateTabs();
     m_tabs->setExpanding(on);
     m_tabs->setTabText(Tracks, on ? "Songs" : "All tracks");
@@ -1006,6 +1058,15 @@ void LibraryView::updateButtons() {
     m_play->setEnabled(canPlay);
     m_enqueue->setEnabled(canPlay);
     m_playAll->setEnabled(canPlay);
+}
+
+void LibraryView::updateRipButton() {
+    const RipperPanel *panel = m_radio->ripper();
+    const StreamRipper *ripper = panel->ripper();
+    m_rip->setIcon(panel->lamp(10));
+    m_rip->setIconSize({10, 10});
+    m_rip->setText(ripper->isLive() ? "REC " + RipperPanel::clockText(ripper->seconds())
+                   : m_compact ? QStringLiteral("Rip") : QStringLiteral("Stream Ripper"));
 }
 
 void LibraryView::showStatus(const QString &text) {

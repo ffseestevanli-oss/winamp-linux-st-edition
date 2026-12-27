@@ -116,6 +116,7 @@ Other desktops work too. GNOME 51 or newer, Hyprland, niri 26.04 and COSMIC can 
 - **Fast.** The library is saved, so it opens at once. **Rescan** reads only new and changed files.
 - **Android phone preview.** Compares the music on a phone with your folders and shows what a sync would change. It does not change the phone yet.
 - **Internet Radio.** The most played stations, by genre or by name, from the free [Radio Browser](https://www.radio-browser.info) directory. It also lists SHOUTcast stations. Winamp contacts it only when you open that page.
+- **Stream Ripper.** Records a station from the Internet Radio page: its own MP3 or AAC data, one tagged file per song or one long file with a song list.
 - **Fixed in classic skins.** The window has a proper frame and takes its colors from the skin. Before, it showed the skin's raw picture sheet around a plain folder list:
 
 <p align="center">
