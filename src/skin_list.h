@@ -36,7 +36,8 @@ static inline QString defaultClassicSkinDir() {
     return QString();
 }
 
-// Modern skins first, each kind sorted by name. "Winamp Default" leads the classic ones.
+// Modern skins first, each kind sorted by name. The four Steventechno skins lead
+// the modern ones in an order of their own, and Winamp Classic the classic ones.
 static inline QVector<SkinEntry> availableSkins() {
     QVector<SkinEntry> modern, classic;
     QSet<QString> seen;
@@ -64,16 +65,24 @@ static inline QVector<SkinEntry> availableSkins() {
     const auto byName = [](const SkinEntry &a, const SkinEntry &b) {
         return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
     };
-    std::sort(modern.begin(), modern.end(), byName);
+    const auto rank = [](const SkinEntry &skin) {
+        static const QStringList ours = {"builtin:Steventechno-Party", "builtin:Steventechno-Sober",
+                                         "builtin:Steventechno-Retro-Party", "builtin:Steventechno-Retro-Sober"};
+        const int place = ours.indexOf(skin.path);
+        return place < 0 ? int(ours.size()) : place;
+    };
+    std::sort(modern.begin(), modern.end(), [&](const SkinEntry &a, const SkinEntry &b) {
+        return rank(a) != rank(b) ? rank(a) < rank(b) : byName(a, b);
+    });
     std::sort(classic.begin(), classic.end(), byName);
     const QString standard = defaultClassicSkinDir();
-    if (!standard.isEmpty()) classic.prepend({"Winamp Default", standard, false});
+    if (!standard.isEmpty()) classic.prepend({"Winamp Classic", standard, false});
     return modern + classic;
 }
 
 // Index of the skin in use. An unknown or missing one means the default skin is showing.
 static inline int activeSkinIndex(const QVector<SkinEntry> &skins, QString saved) {
-    if (saved == "builtin:Steventechno-Bento") saved = "builtin:Steventechno-Glossy-Retro";
+    saved = currentSkinPath(saved);
     int standard = -1;
     for (int i = 0; i < skins.size(); ++i) {
         if (skins[i].path == saved) return i;

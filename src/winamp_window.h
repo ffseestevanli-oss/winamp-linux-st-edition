@@ -4315,7 +4315,7 @@ private:
     bool frostedGlass = true; // let the blurred desktop show where a skin allows it
     QSize modernSize;        // last size of a resizable modern layout
     QString savedTab;
-    bool tallPlaylist = false;   // in Bento and Glossy Retro
+    bool tallPlaylist = false;   // in Bento and the two Retro skins
     QMap<QString, int> savedSplits;
     Qt::Edges resizeEdges;
     QPoint resizeFrom;

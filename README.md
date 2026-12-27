@@ -56,20 +56,25 @@ It brings its own Qt 6.9 and codecs. If FUSE is missing, start it with `APPIMAGE
 ## 🧙 First start
 
 <p align="center">
-  <img src="docs/images/steventechno-welcome.png" alt="The welcome setup with Steventechno Sober in purple selected, its color choices, and Steventechno Party, Steventechno Retro and Winamp Classic below" width="640">
+  <img src="docs/images/steventechno-welcome.png" alt="The welcome setup with Steventechno Sober in purple selected, its color choices, and Steventechno Party, Steventechno Retro Party, Steventechno Retro Sober and Winamp Classic below" width="640">
 </p>
 
 A short setup greets new users. Choose a skin and, for Sober, its color. Then add your music folders, and the library reads them while you finish. If you close it early, Winamp opens in Steventechno Sober. `winamp --welcome` shows the setup again and keeps your skin unless you choose another.
 
 ## 🎨 Skins
 
-| Steventechno Sober | Steventechno Glossy Retro |
+| Steventechno Party | Steventechno Sober |
 | :---: | :---: |
-| <img src="skins/Steventechno-Sober/screenshot.png" alt="Steventechno Sober: dark grey with blue accents"> | <img src="skins/Steventechno-Glossy-Retro/screenshot.png" alt="Steventechno Glossy Retro: solid dark panels with glossy magenta buttons, laid out like Bento"> |
+| <img src="skins/Steventechno-Party/screenshot.png" alt="Steventechno Party: dark glass with rainbow edges and flat colorful buttons"> | <img src="skins/Steventechno-Sober/screenshot.png" alt="Steventechno Sober: dark grey with blue accents"> |
+| **Steventechno Retro Party** | **Steventechno Retro Sober** |
+| <img src="skins/Steventechno-Retro-Party/screenshot.png" alt="Steventechno Retro Party: glossy magenta and rainbow buttons, laid out like Bento"> | <img src="skins/Steventechno-Retro-Sober/screenshot.png" alt="Steventechno Retro Sober: glossy grey buttons with blue accents, laid out like Bento"> |
 
-- **Steventechno Party** has a frosted glass panel, rainbow edges and flat, colorful buttons. It is the skin in the picture at the top.
-- **Steventechno Sober** is the same layout in calm greys with one color. **Skins > Color** offers Steventechno Blue, 12 more colors, their pastel versions, two rainbows and a color of your own. New users start with it.
-- **Steventechno Glossy Retro** has solid panels and glossy buttons, in the layout of Winamp's Bento: player, song details and playlist in a strip on top, the library below. The small button in the song details switches to the equalizer or the spectrum, the arrow in the playlist makes it as tall as the window, and the one at the bottom hides everything but the strip.
+- **Steventechno Party** has a frosted glass panel, rainbow edges and flat, colorful buttons.
+- **Steventechno Sober** is the same layout in calm greys with one color. New users start with it.
+- **Steventechno Retro Party** has solid panels and glossy buttons, in the layout of Winamp's Bento: player, song details and playlist in a strip on top, the library below. The small button in the song details switches to the equalizer or the spectrum, the arrow in the playlist makes it as tall as the window, and the one at the bottom hides everything but the strip.
+- **Steventechno Retro Sober** is Retro Party in greys with one color.
+
+For the two Sober skins, **Skins > Color** offers Steventechno Blue, 12 more colors, their pastel versions, two rainbows and a color of your own.
 
 Each one is a single window that you can resize. Party and Sober also have a layout for windows narrower than 900 pixels, where the playlist is a tab. Right-click the player to change skins under **Skins**, or press `Alt+S` for previews.
 

@@ -391,9 +391,15 @@ private slots:
         swatch("Pastel green")->click();
         QCOMPARE(welcome.color(), QString("pastel-green"));
         QVERIFY(swatch("Pastel green")->isChecked() && !swatch("Green")->isChecked());
-        // Only Sober has colors to choose.
-        for (auto *skin : welcome.findChildren<QRadioButton *>())
-            if (skin->text().contains("Party")) skin->setChecked(true);
+        // Only the Sober skins have colors to choose.
+        const auto choose = [&](const QString &name) {
+            for (auto *skin : welcome.findChildren<QRadioButton *>())
+                if (skin->text() == name) skin->setChecked(true);
+        };
+        choose("Steventechno Retro Sober");
+        QCOMPARE(welcome.skin(), QString("builtin:Steventechno-Retro-Sober"));
+        QVERIFY(swatch("Green")->isVisible());
+        choose("Steventechno Party");
         QCOMPARE(welcome.skin(), QString("builtin:Steventechno-Party"));
         QVERIFY(!swatch("Green")->isVisible());
         QVERIFY(!welcome.lookChosen());
@@ -470,16 +476,24 @@ private slots:
     void testShippedBentoSkin_data() {
         QTest::addColumn<QString>("name");
         QTest::addColumn<bool>("glass");
-        QTest::newRow("glossy retro") << "Steventechno-Glossy-Retro" << false;
+        QTest::newRow("retro party") << "Steventechno-Retro-Party" << false;
+        QTest::newRow("retro sober") << "Steventechno-Retro-Sober" << false;
         QTest::newRow("party") << "Steventechno-Party" << true;
         QTest::newRow("sober") << "Steventechno-Sober" << true;
     }
 
-    // Glossy Retro has Bento's strip: every button works in each arrangement,
+    // The Retro skins have Bento's strip: every button works in each arrangement,
     // and nothing lies on top of something else.
+    void testBentoStrip_data() {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("party") << "Steventechno-Retro-Party";
+        QTest::newRow("sober") << "Steventechno-Retro-Sober";
+    }
+
     void testBentoStrip() {
+        QFETCH(QString, name);
         WinampWindow w;
-        w.onSkinChanged(QFINDTESTDATA("../skins/Steventechno-Glossy-Retro"));
+        w.onSkinChanged(QFINDTESTDATA("../skins/" + name));
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         auto &layout = w.modernSkin.layout;
@@ -669,9 +683,17 @@ private slots:
             QCOMPARE(found, 1);
         }
         QCOMPARE(resolveSkinForLoad("builtin:../default"), QString());
-        // Builds up to 3 saved Glossy Retro under its first name.
-        QCOMPARE(resolveSkinForLoad("builtin:Steventechno-Bento"),
-                 resolveSkinForLoad("builtin:Steventechno-Glossy-Retro"));
+        // Older builds saved Retro Party under its earlier names.
+        for (const QString &old : {"builtin:Steventechno-Bento", "builtin:Steventechno-Glossy-Retro"})
+            QCOMPARE(resolveSkinForLoad(old), resolveSkinForLoad("builtin:Steventechno-Retro-Party"));
+        QVector<SkinEntry> skins = availableSkins();
+        if (skins.size() > 4 && skins[0].path.startsWith("builtin:")) {
+            QCOMPARE(skins[0].name, QString("Steventechno Party"));
+            QCOMPARE(skins[1].name, QString("Steventechno Sober"));
+            QCOMPARE(skins[2].name, QString("Steventechno Retro Party"));
+            QCOMPARE(skins[3].name, QString("Steventechno Retro Sober"));
+            QCOMPARE(activeSkinIndex(skins, "builtin:Steventechno-Glossy-Retro"), 2);
+        }
 
         // See-through colors are used only while the desktop blurs.
         QCOMPARE(layout.wantsGlass(), glass);

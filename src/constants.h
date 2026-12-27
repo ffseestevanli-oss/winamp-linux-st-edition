@@ -25,7 +25,7 @@
 // CMake project(VERSION) and WINAMP_VERSION_FULL must match this label.
 inline constexpr const char *kWinampVersion = "1.5.2";
 // Goes up by one with every AppImage that is handed out.
-inline constexpr const char *kEditionBuild = "23";
+inline constexpr const char *kEditionBuild = "24";
 inline constexpr const char *kWinampWindowTitle = "Winamp - Linux (Steventechno Edition)";
 // The short name after the song in the title bar and the taskbar.
 inline constexpr const char *kWinampShortTitle = "Winamp SE";
@@ -672,17 +672,23 @@ static inline QString builtinSkinDir(const QString &name) {
     return QString();
 }
 
+// Steventechno Retro Party was called Steventechno Bento up to build 3, and
+// then Steventechno Glossy Retro. Settings can still have those names.
+static inline QString currentSkinPath(const QString &savedPath) {
+    if (savedPath == QLatin1String("builtin:Steventechno-Bento")
+            || savedPath == QLatin1String("builtin:Steventechno-Glossy-Retro"))
+        return QStringLiteral("builtin:Steventechno-Retro-Party");
+    return savedPath;
+}
+
 // Directory whose bitmaps should be loaded for a saved skin selection.
 // Archives are extracted again. A missing file or directory yields empty,
 // and the caller falls back to the built-in default skin.
 static inline QString resolveSkinForLoad(const QString &savedPath) {
     if (savedPath.isEmpty())
         return QString();
-    // Steventechno Glossy Retro was called Steventechno Bento up to build 3.
-    if (savedPath == QLatin1String("builtin:Steventechno-Bento"))
-        return builtinSkinDir(QStringLiteral("Steventechno-Glossy-Retro"));
     if (savedPath.startsWith(QLatin1String("builtin:")))
-        return builtinSkinDir(savedPath.mid(8));
+        return builtinSkinDir(currentSkinPath(savedPath).mid(8));
     if (isSkinArchivePath(savedPath)) {
         if (!QFile::exists(savedPath))
             return QString();

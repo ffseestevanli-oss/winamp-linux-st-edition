@@ -1,187 +1,195 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- Steventechno Glossy Retro: a single-window skin that follows the layout of
+<!-- Steventechno Retro Sober: a single-window skin that follows the layout of
      Winamp's Bento part by part: player, song details and playlist in a strip on top, pages below.
      All artwork is original and comes from tools/make_bento_skin.py. -->
 <WinampAbstractionLayer version="1.34">
   <skininfo>
     <version>1.0</version>
-    <name>Steventechno Glossy Retro</name>
+    <name>Steventechno Retro Sober</name>
     <author>Steventechno Edition</author>
-    <comment>DD Party rainbow colors with glossy buttons, in the layout of Bento</comment>
+    <comment>Greys and glossy buttons with one color of your choice, in the layout of Bento</comment>
   </skininfo>
 
   <elements>
-    <bitmap id="st.bolt-down" file="images/bolt-down.png"/>
-    <bitmap id="st.bolt-hover" file="images/bolt-hover.png"/>
-    <bitmap id="st.bolt-normal" file="images/bolt-normal.png"/>
+    <bitmap id="st.bolt-down" file="images/bolt-down.png" accent="0.27"/>
+    <bitmap id="st.bolt-hover" file="images/bolt-hover.png" accent="0.27"/>
+    <bitmap id="st.bolt-normal" file="images/bolt-normal.png" accent="0.27"/>
     <bitmap id="st.close-down" file="images/close-down.png"/>
     <bitmap id="st.close-hover" file="images/close-hover.png"/>
     <bitmap id="st.close-normal" file="images/close-normal.png"/>
-    <bitmap id="st.collapse-down" file="images/collapse-down.png"/>
-    <bitmap id="st.collapse-hover" file="images/collapse-hover.png"/>
-    <bitmap id="st.collapse-normal" file="images/collapse-normal.png"/>
-    <bitmap id="st.corner-left" file="images/corner-left.png"/>
-    <bitmap id="st.corner-right" file="images/corner-right.png"/>
-    <bitmap id="st.eject-down" file="images/eject-down.png"/>
-    <bitmap id="st.eject-hover" file="images/eject-hover.png"/>
-    <bitmap id="st.eject-normal" file="images/eject-normal.png"/>
-    <bitmap id="st.eq-auto-active" file="images/eq-auto-active.png"/>
-    <bitmap id="st.eq-auto-down" file="images/eq-auto-down.png"/>
-    <bitmap id="st.eq-auto-hover" file="images/eq-auto-hover.png"/>
-    <bitmap id="st.eq-auto-normal" file="images/eq-auto-normal.png"/>
-    <bitmap id="st.eq-fill-0" file="images/eq-fill-0.png"/>
-    <bitmap id="st.eq-fill-1" file="images/eq-fill-1.png"/>
-    <bitmap id="st.eq-fill-10" file="images/eq-fill-10.png"/>
-    <bitmap id="st.eq-fill-2" file="images/eq-fill-2.png"/>
-    <bitmap id="st.eq-fill-3" file="images/eq-fill-3.png"/>
-    <bitmap id="st.eq-fill-4" file="images/eq-fill-4.png"/>
-    <bitmap id="st.eq-fill-5" file="images/eq-fill-5.png"/>
-    <bitmap id="st.eq-fill-6" file="images/eq-fill-6.png"/>
-    <bitmap id="st.eq-fill-7" file="images/eq-fill-7.png"/>
-    <bitmap id="st.eq-fill-8" file="images/eq-fill-8.png"/>
-    <bitmap id="st.eq-fill-9" file="images/eq-fill-9.png"/>
-    <bitmap id="st.eq-on-active" file="images/eq-on-active.png"/>
-    <bitmap id="st.eq-on-down" file="images/eq-on-down.png"/>
-    <bitmap id="st.eq-on-hover" file="images/eq-on-hover.png"/>
-    <bitmap id="st.eq-on-normal" file="images/eq-on-normal.png"/>
-    <bitmap id="st.eq-presets-down" file="images/eq-presets-down.png"/>
-    <bitmap id="st.eq-presets-hover" file="images/eq-presets-hover.png"/>
-    <bitmap id="st.eq-presets-normal" file="images/eq-presets-normal.png"/>
-    <bitmap id="st.eq-reset-down" file="images/eq-reset-down.png"/>
-    <bitmap id="st.eq-reset-hover" file="images/eq-reset-hover.png"/>
-    <bitmap id="st.eq-reset-normal" file="images/eq-reset-normal.png"/>
-    <bitmap id="st.eq-thumb-down" file="images/eq-thumb-down.png"/>
-    <bitmap id="st.eq-thumb-hover" file="images/eq-thumb-hover.png"/>
-    <bitmap id="st.eq-thumb-normal" file="images/eq-thumb-normal.png"/>
-    <bitmap id="st.maximize-down" file="images/maximize-down.png"/>
-    <bitmap id="st.maximize-hover" file="images/maximize-hover.png"/>
-    <bitmap id="st.maximize-normal" file="images/maximize-normal.png"/>
-    <bitmap id="st.menu-down" file="images/menu-down.png"/>
-    <bitmap id="st.menu-file-down" file="images/menu-file-down.png"/>
-    <bitmap id="st.menu-file-hover" file="images/menu-file-hover.png"/>
-    <bitmap id="st.menu-file-normal" file="images/menu-file-normal.png"/>
-    <bitmap id="st.menu-help-down" file="images/menu-help-down.png"/>
-    <bitmap id="st.menu-help-hover" file="images/menu-help-hover.png"/>
-    <bitmap id="st.menu-help-normal" file="images/menu-help-normal.png"/>
-    <bitmap id="st.menu-hover" file="images/menu-hover.png"/>
-    <bitmap id="st.menu-normal" file="images/menu-normal.png"/>
-    <bitmap id="st.menu-options-down" file="images/menu-options-down.png"/>
-    <bitmap id="st.menu-options-hover" file="images/menu-options-hover.png"/>
-    <bitmap id="st.menu-options-normal" file="images/menu-options-normal.png"/>
-    <bitmap id="st.menu-play-down" file="images/menu-play-down.png"/>
-    <bitmap id="st.menu-play-hover" file="images/menu-play-hover.png"/>
-    <bitmap id="st.menu-play-normal" file="images/menu-play-normal.png"/>
-    <bitmap id="st.menu-view-down" file="images/menu-view-down.png"/>
-    <bitmap id="st.menu-view-hover" file="images/menu-view-hover.png"/>
-    <bitmap id="st.menu-view-normal" file="images/menu-view-normal.png"/>
-    <bitmap id="st.milkdrop-down" file="images/milkdrop-down.png"/>
-    <bitmap id="st.milkdrop-hover" file="images/milkdrop-hover.png"/>
-    <bitmap id="st.milkdrop-normal" file="images/milkdrop-normal.png"/>
-    <bitmap id="st.minimize-down" file="images/minimize-down.png"/>
-    <bitmap id="st.minimize-hover" file="images/minimize-hover.png"/>
-    <bitmap id="st.minimize-normal" file="images/minimize-normal.png"/>
-    <bitmap id="st.mute-down" file="images/mute-down.png"/>
-    <bitmap id="st.mute-hover" file="images/mute-hover.png"/>
-    <bitmap id="st.mute-normal" file="images/mute-normal.png"/>
-    <bitmap id="st.next-down" file="images/next-down.png"/>
-    <bitmap id="st.next-hover" file="images/next-hover.png"/>
-    <bitmap id="st.next-normal" file="images/next-normal.png"/>
-    <bitmap id="st.no-cover" file="images/no-cover.png"/>
-    <bitmap id="st.pause-down" file="images/pause-down.png"/>
-    <bitmap id="st.pause-hover" file="images/pause-hover.png"/>
-    <bitmap id="st.pause-normal" file="images/pause-normal.png"/>
-    <bitmap id="st.pl-add-down" file="images/pl-add-down.png"/>
-    <bitmap id="st.pl-add-hover" file="images/pl-add-hover.png"/>
-    <bitmap id="st.pl-add-normal" file="images/pl-add-normal.png"/>
-    <bitmap id="st.pl-grow-down" file="images/pl-grow-down.png"/>
-    <bitmap id="st.pl-grow-hover" file="images/pl-grow-hover.png"/>
-    <bitmap id="st.pl-grow-normal" file="images/pl-grow-normal.png"/>
-    <bitmap id="st.pl-list-down" file="images/pl-list-down.png"/>
-    <bitmap id="st.pl-list-hover" file="images/pl-list-hover.png"/>
-    <bitmap id="st.pl-list-normal" file="images/pl-list-normal.png"/>
-    <bitmap id="st.pl-misc-down" file="images/pl-misc-down.png"/>
-    <bitmap id="st.pl-misc-hover" file="images/pl-misc-hover.png"/>
-    <bitmap id="st.pl-misc-normal" file="images/pl-misc-normal.png"/>
-    <bitmap id="st.pl-rem-down" file="images/pl-rem-down.png"/>
-    <bitmap id="st.pl-rem-hover" file="images/pl-rem-hover.png"/>
-    <bitmap id="st.pl-rem-normal" file="images/pl-rem-normal.png"/>
-    <bitmap id="st.pl-sel-down" file="images/pl-sel-down.png"/>
-    <bitmap id="st.pl-sel-hover" file="images/pl-sel-hover.png"/>
-    <bitmap id="st.pl-sel-normal" file="images/pl-sel-normal.png"/>
-    <bitmap id="st.pl-shrink-down" file="images/pl-shrink-down.png"/>
-    <bitmap id="st.pl-shrink-hover" file="images/pl-shrink-hover.png"/>
-    <bitmap id="st.pl-shrink-normal" file="images/pl-shrink-normal.png"/>
-    <bitmap id="st.play-down" file="images/play-down.png"/>
-    <bitmap id="st.play-hover" file="images/play-hover.png"/>
-    <bitmap id="st.play-normal" file="images/play-normal.png"/>
-    <bitmap id="st.prev-down" file="images/prev-down.png"/>
-    <bitmap id="st.prev-hover" file="images/prev-hover.png"/>
-    <bitmap id="st.prev-normal" file="images/prev-normal.png"/>
-    <bitmap id="st.repeat-active" file="images/repeat-active.png"/>
-    <bitmap id="st.repeat-down" file="images/repeat-down.png"/>
-    <bitmap id="st.repeat-hover" file="images/repeat-hover.png"/>
-    <bitmap id="st.repeat-normal" file="images/repeat-normal.png"/>
-    <bitmap id="st.repeat-one" file="images/repeat-one.png"/>
-    <bitmap id="st.restore-down" file="images/restore-down.png"/>
-    <bitmap id="st.restore-hover" file="images/restore-hover.png"/>
-    <bitmap id="st.restore-normal" file="images/restore-normal.png"/>
-    <bitmap id="st.seek-fill" file="images/seek-fill.png"/>
-    <bitmap id="st.seek-thumb-down" file="images/seek-thumb-down.png"/>
-    <bitmap id="st.seek-thumb-hover" file="images/seek-thumb-hover.png"/>
-    <bitmap id="st.seek-thumb-normal" file="images/seek-thumb-normal.png"/>
-    <bitmap id="st.shuffle-active" file="images/shuffle-active.png"/>
-    <bitmap id="st.shuffle-down" file="images/shuffle-down.png"/>
-    <bitmap id="st.shuffle-hover" file="images/shuffle-hover.png"/>
-    <bitmap id="st.shuffle-normal" file="images/shuffle-normal.png"/>
-    <bitmap id="st.side-menu-down" file="images/side-menu-down.png"/>
-    <bitmap id="st.side-menu-hover" file="images/side-menu-hover.png"/>
-    <bitmap id="st.side-menu-normal" file="images/side-menu-normal.png"/>
-    <bitmap id="st.stop-down" file="images/stop-down.png"/>
-    <bitmap id="st.stop-hover" file="images/stop-hover.png"/>
-    <bitmap id="st.stop-normal" file="images/stop-normal.png"/>
-    <bitmap id="st.tab-library-active" file="images/tab-library-active.png"/>
-    <bitmap id="st.tab-library-down" file="images/tab-library-down.png"/>
-    <bitmap id="st.tab-library-hover" file="images/tab-library-hover.png"/>
-    <bitmap id="st.tab-library-normal" file="images/tab-library-normal.png"/>
-    <bitmap id="st.tab-visualizer-active" file="images/tab-visualizer-active.png"/>
-    <bitmap id="st.tab-visualizer-down" file="images/tab-visualizer-down.png"/>
-    <bitmap id="st.tab-visualizer-hover" file="images/tab-visualizer-hover.png"/>
-    <bitmap id="st.tab-visualizer-normal" file="images/tab-visualizer-normal.png"/>
-    <bitmap id="st.volume-fill" file="images/volume-fill.png"/>
-    <bitmap id="st.volume-thumb-down" file="images/volume-thumb-down.png"/>
-    <bitmap id="st.volume-thumb-hover" file="images/volume-thumb-hover.png"/>
-    <bitmap id="st.volume-thumb-normal" file="images/volume-thumb-normal.png"/>
+    <bitmap id="st.collapse-down" file="images/collapse-down.png" accent="0.95"/>
+    <bitmap id="st.collapse-hover" file="images/collapse-hover.png" accent="0.95"/>
+    <bitmap id="st.collapse-normal" file="images/collapse-normal.png" accent="0.95"/>
+    <bitmap id="st.corner-left" file="images/corner-left.png" accent="0"/>
+    <bitmap id="st.corner-right" file="images/corner-right.png" accent="1"/>
+    <bitmap id="st.eject-down" file="images/eject-down.png" accent="0.16"/>
+    <bitmap id="st.eject-hover" file="images/eject-hover.png" accent="0.16"/>
+    <bitmap id="st.eject-normal" file="images/eject-normal.png" accent="0.16"/>
+    <bitmap id="st.eq-auto-active" file="images/eq-auto-active.png" accent="0.37"/>
+    <bitmap id="st.eq-auto-down" file="images/eq-auto-down.png" accent="0.37"/>
+    <bitmap id="st.eq-auto-hover" file="images/eq-auto-hover.png" accent="0.37"/>
+    <bitmap id="st.eq-auto-normal" file="images/eq-auto-normal.png" accent="0.37"/>
+    <bitmap id="st.eq-fill-0" file="images/eq-fill-0.png" accent="0.00"/>
+    <bitmap id="st.eq-fill-1" file="images/eq-fill-1.png" accent="0.00"/>
+    <bitmap id="st.eq-fill-10" file="images/eq-fill-10.png" accent="1.00"/>
+    <bitmap id="st.eq-fill-2" file="images/eq-fill-2.png" accent="0.11"/>
+    <bitmap id="st.eq-fill-3" file="images/eq-fill-3.png" accent="0.22"/>
+    <bitmap id="st.eq-fill-4" file="images/eq-fill-4.png" accent="0.33"/>
+    <bitmap id="st.eq-fill-5" file="images/eq-fill-5.png" accent="0.44"/>
+    <bitmap id="st.eq-fill-6" file="images/eq-fill-6.png" accent="0.56"/>
+    <bitmap id="st.eq-fill-7" file="images/eq-fill-7.png" accent="0.67"/>
+    <bitmap id="st.eq-fill-8" file="images/eq-fill-8.png" accent="0.78"/>
+    <bitmap id="st.eq-fill-9" file="images/eq-fill-9.png" accent="0.89"/>
+    <bitmap id="st.eq-on-active" file="images/eq-on-active.png" accent="0.33"/>
+    <bitmap id="st.eq-on-down" file="images/eq-on-down.png" accent="0.33"/>
+    <bitmap id="st.eq-on-hover" file="images/eq-on-hover.png" accent="0.33"/>
+    <bitmap id="st.eq-on-normal" file="images/eq-on-normal.png" accent="0.33"/>
+    <bitmap id="st.eq-presets-down" file="images/eq-presets-down.png" accent="0.43"/>
+    <bitmap id="st.eq-presets-hover" file="images/eq-presets-hover.png" accent="0.43"/>
+    <bitmap id="st.eq-presets-normal" file="images/eq-presets-normal.png" accent="0.43"/>
+    <bitmap id="st.eq-reset-down" file="images/eq-reset-down.png" accent="0.5"/>
+    <bitmap id="st.eq-reset-hover" file="images/eq-reset-hover.png" accent="0.5"/>
+    <bitmap id="st.eq-reset-normal" file="images/eq-reset-normal.png" accent="0.5"/>
+    <bitmap id="st.eq-thumb-down" file="images/eq-thumb-down.png" accent="0.5"/>
+    <bitmap id="st.eq-thumb-hover" file="images/eq-thumb-hover.png" accent="0.5"/>
+    <bitmap id="st.eq-thumb-normal" file="images/eq-thumb-normal.png" accent="0.5"/>
+    <bitmap id="st.maximize-down" file="images/maximize-down.png" accent="0.93"/>
+    <bitmap id="st.maximize-hover" file="images/maximize-hover.png" accent="0.93"/>
+    <bitmap id="st.maximize-normal" file="images/maximize-normal.png" accent="0.93"/>
+    <bitmap id="st.menu-down" file="images/menu-down.png" accent="0"/>
+    <bitmap id="st.menu-file-down" file="images/menu-file-down.png" accent="0.14"/>
+    <bitmap id="st.menu-file-hover" file="images/menu-file-hover.png" accent="0.14"/>
+    <bitmap id="st.menu-file-normal" file="images/menu-file-normal.png" accent="0.14"/>
+    <bitmap id="st.menu-help-down" file="images/menu-help-down.png" accent="0.3"/>
+    <bitmap id="st.menu-help-hover" file="images/menu-help-hover.png" accent="0.3"/>
+    <bitmap id="st.menu-help-normal" file="images/menu-help-normal.png" accent="0.3"/>
+    <bitmap id="st.menu-hover" file="images/menu-hover.png" accent="0"/>
+    <bitmap id="st.menu-normal" file="images/menu-normal.png" accent="0"/>
+    <bitmap id="st.menu-options-down" file="images/menu-options-down.png" accent="0.22"/>
+    <bitmap id="st.menu-options-hover" file="images/menu-options-hover.png" accent="0.22"/>
+    <bitmap id="st.menu-options-normal" file="images/menu-options-normal.png" accent="0.22"/>
+    <bitmap id="st.menu-play-down" file="images/menu-play-down.png" accent="0.17"/>
+    <bitmap id="st.menu-play-hover" file="images/menu-play-hover.png" accent="0.17"/>
+    <bitmap id="st.menu-play-normal" file="images/menu-play-normal.png" accent="0.17"/>
+    <bitmap id="st.menu-view-down" file="images/menu-view-down.png" accent="0.27"/>
+    <bitmap id="st.menu-view-hover" file="images/menu-view-hover.png" accent="0.27"/>
+    <bitmap id="st.menu-view-normal" file="images/menu-view-normal.png" accent="0.27"/>
+    <bitmap id="st.milkdrop-down" file="images/milkdrop-down.png" accent="0.1"/>
+    <bitmap id="st.milkdrop-hover" file="images/milkdrop-hover.png" accent="0.1"/>
+    <bitmap id="st.milkdrop-normal" file="images/milkdrop-normal.png" accent="0.1"/>
+    <bitmap id="st.minimize-down" file="images/minimize-down.png" accent="0.9"/>
+    <bitmap id="st.minimize-hover" file="images/minimize-hover.png" accent="0.9"/>
+    <bitmap id="st.minimize-normal" file="images/minimize-normal.png" accent="0.9"/>
+    <bitmap id="st.mute-down" file="images/mute-down.png" accent="0.15"/>
+    <bitmap id="st.mute-hover" file="images/mute-hover.png" accent="0.15"/>
+    <bitmap id="st.mute-normal" file="images/mute-normal.png" accent="0.15"/>
+    <bitmap id="st.next-down" file="images/next-down.png" accent="0.12"/>
+    <bitmap id="st.next-hover" file="images/next-hover.png" accent="0.12"/>
+    <bitmap id="st.next-normal" file="images/next-normal.png" accent="0.12"/>
+    <bitmap id="st.no-cover" file="images/no-cover.png" accent="0.2"/>
+    <bitmap id="st.pause-down" file="images/pause-down.png" accent="0.06"/>
+    <bitmap id="st.pause-hover" file="images/pause-hover.png" accent="0.06"/>
+    <bitmap id="st.pause-normal" file="images/pause-normal.png" accent="0.06"/>
+    <bitmap id="st.pl-add-down" file="images/pl-add-down.png" accent="0.76"/>
+    <bitmap id="st.pl-add-hover" file="images/pl-add-hover.png" accent="0.76"/>
+    <bitmap id="st.pl-add-normal" file="images/pl-add-normal.png" accent="0.76"/>
+    <bitmap id="st.pl-grow-down" file="images/pl-grow-down.png" accent="1"/>
+    <bitmap id="st.pl-grow-hover" file="images/pl-grow-hover.png" accent="1"/>
+    <bitmap id="st.pl-grow-normal" file="images/pl-grow-normal.png" accent="1"/>
+    <bitmap id="st.pl-list-down" file="images/pl-list-down.png" accent="0.88"/>
+    <bitmap id="st.pl-list-hover" file="images/pl-list-hover.png" accent="0.88"/>
+    <bitmap id="st.pl-list-normal" file="images/pl-list-normal.png" accent="0.88"/>
+    <bitmap id="st.pl-misc-down" file="images/pl-misc-down.png" accent="0.85"/>
+    <bitmap id="st.pl-misc-hover" file="images/pl-misc-hover.png" accent="0.85"/>
+    <bitmap id="st.pl-misc-normal" file="images/pl-misc-normal.png" accent="0.85"/>
+    <bitmap id="st.pl-rem-down" file="images/pl-rem-down.png" accent="0.79"/>
+    <bitmap id="st.pl-rem-hover" file="images/pl-rem-hover.png" accent="0.79"/>
+    <bitmap id="st.pl-rem-normal" file="images/pl-rem-normal.png" accent="0.79"/>
+    <bitmap id="st.pl-sel-down" file="images/pl-sel-down.png" accent="0.82"/>
+    <bitmap id="st.pl-sel-hover" file="images/pl-sel-hover.png" accent="0.82"/>
+    <bitmap id="st.pl-sel-normal" file="images/pl-sel-normal.png" accent="0.82"/>
+    <bitmap id="st.pl-shrink-down" file="images/pl-shrink-down.png" accent="1"/>
+    <bitmap id="st.pl-shrink-hover" file="images/pl-shrink-hover.png" accent="1"/>
+    <bitmap id="st.pl-shrink-normal" file="images/pl-shrink-normal.png" accent="1"/>
+    <bitmap id="st.play-down" file="images/play-down.png" accent="0.03"/>
+    <bitmap id="st.play-hover" file="images/play-hover.png" accent="0.03"/>
+    <bitmap id="st.play-normal" file="images/play-normal.png" accent="0.03"/>
+    <bitmap id="st.prev-down" file="images/prev-down.png" accent="0"/>
+    <bitmap id="st.prev-hover" file="images/prev-hover.png" accent="0"/>
+    <bitmap id="st.prev-normal" file="images/prev-normal.png" accent="0"/>
+    <bitmap id="st.repeat-active" file="images/repeat-active.png" accent="0.23"/>
+    <bitmap id="st.repeat-down" file="images/repeat-down.png" accent="0.23"/>
+    <bitmap id="st.repeat-hover" file="images/repeat-hover.png" accent="0.23"/>
+    <bitmap id="st.repeat-normal" file="images/repeat-normal.png" accent="0.23"/>
+    <bitmap id="st.repeat-one" file="images/repeat-one.png" accent="0.23"/>
+    <bitmap id="st.restore-down" file="images/restore-down.png" accent="0.95"/>
+    <bitmap id="st.restore-hover" file="images/restore-hover.png" accent="0.95"/>
+    <bitmap id="st.restore-normal" file="images/restore-normal.png" accent="0.95"/>
+    <bitmap id="st.seek-fill" file="images/seek-fill.png" accent="x"/>
+    <bitmap id="st.seek-thumb-down" file="images/seek-thumb-down.png" accent="0.1"/>
+    <bitmap id="st.seek-thumb-hover" file="images/seek-thumb-hover.png" accent="0.1"/>
+    <bitmap id="st.seek-thumb-normal" file="images/seek-thumb-normal.png" accent="0.1"/>
+    <bitmap id="st.shuffle-active" file="images/shuffle-active.png" accent="0.2"/>
+    <bitmap id="st.shuffle-down" file="images/shuffle-down.png" accent="0.2"/>
+    <bitmap id="st.shuffle-hover" file="images/shuffle-hover.png" accent="0.2"/>
+    <bitmap id="st.shuffle-normal" file="images/shuffle-normal.png" accent="0.2"/>
+    <bitmap id="st.side-menu-down" file="images/side-menu-down.png" accent="0.7"/>
+    <bitmap id="st.side-menu-hover" file="images/side-menu-hover.png" accent="0.7"/>
+    <bitmap id="st.side-menu-normal" file="images/side-menu-normal.png" accent="0.7"/>
+    <bitmap id="st.stop-down" file="images/stop-down.png" accent="0.09"/>
+    <bitmap id="st.stop-hover" file="images/stop-hover.png" accent="0.09"/>
+    <bitmap id="st.stop-normal" file="images/stop-normal.png" accent="0.09"/>
+    <bitmap id="st.tab-library-active" file="images/tab-library-active.png" accent="0.06"/>
+    <bitmap id="st.tab-library-down" file="images/tab-library-down.png" accent="0.06"/>
+    <bitmap id="st.tab-library-hover" file="images/tab-library-hover.png" accent="0.06"/>
+    <bitmap id="st.tab-library-normal" file="images/tab-library-normal.png" accent="0.06"/>
+    <bitmap id="st.tab-visualizer-active" file="images/tab-visualizer-active.png" accent="0.18"/>
+    <bitmap id="st.tab-visualizer-down" file="images/tab-visualizer-down.png" accent="0.18"/>
+    <bitmap id="st.tab-visualizer-hover" file="images/tab-visualizer-hover.png" accent="0.18"/>
+    <bitmap id="st.tab-visualizer-normal" file="images/tab-visualizer-normal.png" accent="0.18"/>
+    <bitmap id="st.volume-fill" file="images/volume-fill.png" accent="x"/>
+    <bitmap id="st.volume-thumb-down" file="images/volume-thumb-down.png" accent="0.25"/>
+    <bitmap id="st.volume-thumb-hover" file="images/volume-thumb-hover.png" accent="0.25"/>
+    <bitmap id="st.volume-thumb-normal" file="images/volume-thumb-normal.png" accent="0.25"/>
     <truetypefont id="st.font" file="fonts/SteventechnoDisplay-Regular.ttf"/>
     <truetypefont id="st.font.bold" file="fonts/SteventechnoDisplay-Bold.ttf"/>
 
-    <color id="st.window" value="12,12,22"/>
-    <color id="st.panel" value="24,8,26"/>
-    <color id="st.well" value="14,12,24"/>
-    <color id="st.edge" value="168,30,112"/>
-    <color id="st.groove" value="62,24,58"/>
+    <color id="st.window" value="20,20,22"/>
+    <color id="st.panel" value="24,24,27"/>
+    <color id="st.well" value="22,22,24"/>
+    <color id="st.edge" value="accent 0.5 0.4 66,66,70"/>
+    <color id="st.groove" value="66,66,70"/>
     <color id="st.text" value="255,255,255"/>
-    <color id="st.dim" value="206,168,204"/>
-    <color id="st.pink" value="255,79,216"/>
-    <color id="st.cyan" value="47,202,246"/>
+    <color id="st.dim" value="184,184,190"/>
+    <color id="st.pink" value="accent 0.9 0.6 255,255,255"/>
+    <color id="st.cyan" value="204,204,210"/>
 
     <color id="wasabi.list.background" value="st.well"/>
-    <color id="wasabi.list.text" value="242,228,244"/>
+    <color id="wasabi.list.text" value="228,228,232"/>
     <color id="wasabi.list.text.current" value="st.pink"/>
     <color id="wasabi.list.text.selected" value="255,255,255"/>
-    <color id="wasabi.list.text.selected.background" value="150,24,112"/>
-    <color id="wasabi.list.column.background" value="63,14,54"/>
+    <color id="wasabi.list.text.selected.background" value="accent 0.9 0.36 26,26,28"/>
+    <color id="wasabi.list.column.background" value="46,46,50"/>
 
     <!-- Glass buttons in the media library -->
-    <color id="library.button.top" value="152,92,146"/>
-    <color id="library.button.middle" value="104,42,96"/>
-    <color id="library.button.bottom" value="45,12,43"/>
-    <color id="library.button.glow" value="118,28,98"/>
-    <color id="library.button.edge" value="182,54,152"/>
+    <color id="library.button.top" value="124,124,130"/>
+    <color id="library.button.middle" value="78,78,83"/>
+    <color id="library.button.bottom" value="36,36,39"/>
+    <color id="library.button.glow" value="68,68,73"/>
+    <color id="library.button.edge" value="104,104,110"/>
+    <color id="library.button.lit" value="accent 0.15 0.42 48,48,52"/>
+
+    <!-- The bar that shows how full a phone is, from left to right -->
+    <color id="library.meter.1" value="accent 0 0.85 70,70,74"/>
+    <color id="library.meter.2" value="accent 0.25 0.85 70,70,74"/>
+    <color id="library.meter.3" value="accent 0.5 0.85 70,70,74"/>
+    <color id="library.meter.4" value="accent 0.75 0.85 70,70,74"/>
+    <color id="library.meter.5" value="accent 1 0.85 70,70,74"/>
   </elements>
 
   <!-- Pages below the strip -->
   <groupdef id="st.pages">
-    <gradient x="0" y="0" w="0" relatw="1" h="26" orientation="vertical" points="0.0=8,6,16;1.0=30,10,34"/>
+    <gradient x="0" y="0" w="0" relatw="1" h="26" orientation="vertical" points="0.0=12,12,14;1.0=36,36,40"/>
     <rect x="0" y="0" w="0" relatw="1" h="0" relath="1" color="st.edge" filled="0"/>
     <rect x="0" y="26" w="0" relatw="1" h="-26" relath="1" color="st.edge"/>
     <rect x="1" y="27" w="-2" relatw="1" h="-28" relath="1" color="st.well"/>
@@ -196,7 +204,7 @@
   </groupdef>
 
   <groupdef id="st.visualizer">
-    <vis x="16" y="16" w="-32" relatw="1" h="-70" relath="1" colorband1="87,151,255" colorband2="68,175,251" colorband3="50,199,247" colorband4="52,220,210" colorband5="57,240,169" colorband6="72,247,147" colorband7="91,248,133" colorband8="141,238,110" colorband9="213,219,82" colorband10="255,196,59" colorband11="255,169,44" colorband12="255,140,41" colorband13="255,104,63" colorband14="255,73,92" colorband15="255,76,154" colorband16="255,79,216"/>
+    <vis x="16" y="16" w="-32" relatw="1" h="-70" relath="1" colorband1="accent 0.00 0.55 70,70,74" colorband2="accent 0.07 0.58 70,70,74" colorband3="accent 0.13 0.61 70,70,74" colorband4="accent 0.20 0.64 70,70,74" colorband5="accent 0.27 0.67 70,70,74" colorband6="accent 0.33 0.70 70,70,74" colorband7="accent 0.40 0.73 70,70,74" colorband8="accent 0.47 0.76 70,70,74" colorband9="accent 0.53 0.79 120,120,124" colorband10="accent 0.60 0.82 120,120,124" colorband11="accent 0.67 0.85 120,120,124" colorband12="accent 0.73 0.88 120,120,124" colorband13="accent 0.80 0.91 120,120,124" colorband14="accent 0.87 0.94 120,120,124" colorband15="accent 0.93 0.97 120,120,124" colorband16="accent 1.00 1.00 120,120,124"/>
     <component param="guid:avs" x="16" y="16" w="-32" relatw="1" h="-70" relath="1"/>
     <component param="avs:buttons" x="150" y="-36" relaty="1" w="-166" relatw="1" h="22"/>
     <button id="milkdrop" action="VIS" x="16" y="-36" relaty="1" image="st.milkdrop-normal" hoverImage="st.milkdrop-hover" downImage="st.milkdrop-down" tooltip="Open the Milkdrop window"/>
@@ -206,10 +214,10 @@
   <groupdef id="st.player">
     <rect x="0" y="0" w="0" relatw="1" h="42" color="st.edge"/>
     <rect x="0" y="0" w="112" h="64" color="st.edge"/>
-    <gradient x="1" y="1" w="110" h="62" orientation="vertical" points="0.0=44,12,42;0.45=20,9,28;1.0=12,8,20"/>
-    <gradient x="111" y="1" w="-112" relatw="1" h="40" orientation="vertical" points="0.0=44,12,42;0.7=20,9,28;1.0=16,8,24"/>
+    <gradient x="1" y="1" w="110" h="62" orientation="vertical" points="0.0=52,52,56;0.45=28,28,31;1.0=16,16,18"/>
+    <gradient x="111" y="1" w="-112" relatw="1" h="40" orientation="vertical" points="0.0=52,52,56;0.7=28,28,31;1.0=22,22,25"/>
     <text display="time" x="8" y="5" w="98" h="30" font="st.font.bold" bold="1" fontsize="25" color="st.text"/>
-    <vis x="8" y="37" w="96" h="22" colorband1="87,151,255" colorband2="68,175,251" colorband3="50,199,247" colorband4="52,220,210" colorband5="57,240,169" colorband6="72,247,147" colorband7="91,248,133" colorband8="141,238,110" colorband9="213,219,82" colorband10="255,196,59" colorband11="255,169,44" colorband12="255,140,41" colorband13="255,104,63" colorband14="255,73,92" colorband15="255,76,154" colorband16="255,79,216"/>
+    <vis x="8" y="37" w="96" h="22" colorband1="accent 0.00 0.55 70,70,74" colorband2="accent 0.07 0.58 70,70,74" colorband3="accent 0.13 0.61 70,70,74" colorband4="accent 0.20 0.64 70,70,74" colorband5="accent 0.27 0.67 70,70,74" colorband6="accent 0.33 0.70 70,70,74" colorband7="accent 0.40 0.73 70,70,74" colorband8="accent 0.47 0.76 70,70,74" colorband9="accent 0.53 0.79 120,120,124" colorband10="accent 0.60 0.82 120,120,124" colorband11="accent 0.67 0.85 120,120,124" colorband12="accent 0.73 0.88 120,120,124" colorband13="accent 0.80 0.91 120,120,124" colorband14="accent 0.87 0.94 120,120,124" colorband15="accent 0.93 0.97 120,120,124" colorband16="accent 1.00 1.00 120,120,124"/>
     <text display="songname" text="Winamp - Linux" x="110" y="4" w="-117" relatw="1" h="18" align="right" font="st.font.bold" bold="1" fontsize="12" color="st.text"/>
     <text display="songinfo" x="110" y="23" w="-117" relatw="1" h="14" align="right" font="st.font" fontsize="9" color="st.cyan"/>
     <button id="mute" action="MUTE" x="120" y="45" image="st.mute-normal" hoverImage="st.mute-hover" downImage="st.mute-down" tooltip="Mute"/>
@@ -231,7 +239,7 @@
   <!-- The strip, middle: song details, equalizer or spectrum, chosen with the small button -->
   <groupdef id="st.side">
     <rect fitparent="1" color="st.edge"/>
-    <gradient x="1" y="1" w="-2" relatw="1" h="-2" relath="1" points="0.0=74,14,60;0.5=20,10,28;1.0=30,12,40"/>
+    <gradient x="1" y="1" w="-2" relatw="1" h="-2" relath="1" points="0.0=60,60,65;0.5=28,28,31;1.0=38,38,42"/>
     <group id="st.side.info" fitparent="1" tab="side:info"/>
     <group id="st.side.eq" fitparent="1" tab="side:eq"/>
     <group id="st.side.vis" fitparent="1" tab="side:vis"/>
@@ -299,7 +307,7 @@
   </groupdef>
 
   <groupdef id="st.side.vis">
-    <vis x="10" y="8" w="-50" relatw="1" h="-16" relath="1" colorband1="87,151,255" colorband2="68,175,251" colorband3="50,199,247" colorband4="52,220,210" colorband5="57,240,169" colorband6="72,247,147" colorband7="91,248,133" colorband8="141,238,110" colorband9="213,219,82" colorband10="255,196,59" colorband11="255,169,44" colorband12="255,140,41" colorband13="255,104,63" colorband14="255,73,92" colorband15="255,76,154" colorband16="255,79,216"/>
+    <vis x="10" y="8" w="-50" relatw="1" h="-16" relath="1" colorband1="accent 0.00 0.55 70,70,74" colorband2="accent 0.07 0.58 70,70,74" colorband3="accent 0.13 0.61 70,70,74" colorband4="accent 0.20 0.64 70,70,74" colorband5="accent 0.27 0.67 70,70,74" colorband6="accent 0.33 0.70 70,70,74" colorband7="accent 0.40 0.73 70,70,74" colorband8="accent 0.47 0.76 70,70,74" colorband9="accent 0.53 0.79 120,120,124" colorband10="accent 0.60 0.82 120,120,124" colorband11="accent 0.67 0.85 120,120,124" colorband12="accent 0.73 0.88 120,120,124" colorband13="accent 0.80 0.91 120,120,124" colorband14="accent 0.87 0.94 120,120,124" colorband15="accent 0.93 0.97 120,120,124" colorband16="accent 1.00 1.00 120,120,124"/>
   </groupdef>
 
   <!-- The strip, right: playlist. The arrow makes it as tall as the window. -->
@@ -323,11 +331,11 @@
   </groupdef>
 
   <groupdef id="st.titlebar">
-    <gradient x="0" y="0" w="0" relatw="1" h="31" orientation="vertical" points="0.0=72,20,66;1.0=62,14,53"/>
-    <gradient x="0" y="0" w="640" h="31" points="0.0=50,4,32;0.3=74,28,60;0.47=150,22,58;0.62=166,14,82;1.0=68,19,63,0"/>
+    <gradient x="0" y="0" w="0" relatw="1" h="31" orientation="vertical" points="0.0=62,62,67;1.0=40,40,44"/>
+    <gradient x="0" y="0" w="640" h="31" points="0.0=34,34,37;0.3=58,58,63;0.47=accent 0.4 0.28 74,74,80;0.62=accent 0.5 0.32 78,78,84;1.0=52,52,56,0"/>
     <gradient x="0" y="3" w="0" relatw="1" h="13" orientation="vertical" points="0.0=255,255,255,58;1.0=255,255,255,14"/>
-    <gradient x="0" y="0" w="0" relatw="1" h="3" points="0.0=255,73,83;0.06=255,93,70;0.18=255,162,30;0.29=255,208,65;0.35=236,228,83;0.47=99,249,127;0.53=59,246,157;0.64=48,205,238;0.75=98,138,255;0.82=132,100,255;0.93=211,84,231;1.0=255,79,216"/>
-    <gradient x="0" y="28" w="0" relatw="1" h="3" points="0.0=60,252,146;0.18=52,222,206;0.3=47,202,246;0.36=55,187,255;0.53=102,133,255;0.64=134,97,255;0.76=173,88,243;0.87=213,84,230;1.0=255,79,216"/>
+    <gradient x="0" y="0" w="0" relatw="1" h="3" points="0.0=accent 0.0;0.1=accent 0.1;0.2=accent 0.2;0.3=accent 0.3;0.4=accent 0.4;0.5=accent 0.5;0.6=accent 0.6;0.7=accent 0.7;0.8=accent 0.8;0.9=accent 0.9;1.0=accent 1.0"/>
+    <gradient x="0" y="28" w="0" relatw="1" h="3" points="0.0=accent 0.0;0.1=accent 0.1;0.2=accent 0.2;0.3=accent 0.3;0.4=accent 0.4;0.5=accent 0.5;0.6=accent 0.6;0.7=accent 0.7;0.8=accent 0.8;0.9=accent 0.9;1.0=accent 1.0"/>
     <button id="menu" action="SYSMENU" x="12" y="7" image="st.menu-normal" hoverImage="st.menu-hover" downImage="st.menu-down" tooltip="Main menu"/>
     <text x="44" y="6" w="84" h="20" text="WINAMP" font="st.font.bold" bold="1" fontsize="14" color="st.text"/>
     <button id="menu-file" action="SYSMENU" x="130" y="7" param="file" image="st.menu-file-normal" hoverImage="st.menu-file-hover" downImage="st.menu-file-down" tooltip="File menu"/>
@@ -342,7 +350,7 @@
   </groupdef>
 
   <container id="main" name="Main Window">
-    <layout id="normal" minimum_w="900" minimum_h="480" default_w="1040" default_h="680" collapsed_h="176" titleheight="31" cornercut="11">
+    <layout id="normal" minimum_w="900" minimum_h="480" default_w="1040" default_h="680" collapsed_h="176" titleheight="31" cornercut="11" accent="steventechno">
       <rect fitparent="1" color="st.edge"/>
       <rect x="1" y="1" w="-2" relatw="1" h="-2" relath="1" color="st.window"/>
       <group id="st.titlebar" x="1" y="0" w="-2" relatw="1" h="31"/>

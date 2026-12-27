@@ -6,10 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries come from the published GitHub release notes and the commits between tags.
 Release package text that only repeats the distro matrix is summarized, not copied in full.
 
-## Unreleased (Steventechno Edition, build 23)
+## Unreleased (Steventechno Edition, build 24)
 
 ### Added
 
+- Steventechno Retro Sober: the glossy buttons and Bento layout of Retro Party in greys, with the same choice of colors as Steventechno Sober.
 - The library of classic skins has its pane on the left again: Local Media, Playlists, Devices and Internet Radio. Drag its edge to change the width. The **Library** button under it has the music folders and Rescan.
 - Internet Radio: the most played stations, 32 genres and a search. The stations come from the free [Radio Browser](https://www.radio-browser.info) directory, which also lists SHOUTcast and Icecast stations. Party and Sober have it as the library's **Radio** tab. Stations keep their names in the playlist and in saved playlists.
 - Devices, a preview of the phone sync: plug in an Android phone in File transfer mode, and the library compares its Music folder with the folders you tick. It shows what a sync would add, update, rename, delete and keep. **This build never writes to the phone**, and the Sync button is off. Songs that are only on the phone are kept unless you tick them, and a folder that is missing on the PC is left alone on the phone.
@@ -18,7 +19,8 @@ Release package text that only repeats the distro matrix is summarized, not copi
 
 ### Changed
 
-- Steventechno Glossy Retro follows the layout of Winamp's Bento: a strip with the player, song details and playlist, and the library or visualization below. The equalizer moved from a tab to the song details panel. The playlist can grow to the height of the window, and the window can shrink to the strip.
+- Steventechno Glossy Retro is now called Steventechno Retro Party. A saved choice of the old name still works. The Skins menu lists the four Steventechno skins first, and Winamp Default is called Winamp Classic.
+- Steventechno Retro Party follows the layout of Winamp's Bento: a strip with the player, song details and playlist, and the library or visualization below. The equalizer moved from a tab to the song details panel. The playlist can grow to the height of the window, and the window can shrink to the strip.
 - File, Play, Options, View and Help in Bento's title bar each open their own menu instead of the whole one. The size of Bento's playlist is remembered.
 - The library's buttons are drawn from the classic skin (`genex.bmp`). For older skins without that picture they are drawn in the skin's colors.
 
