@@ -182,7 +182,7 @@ RadioView::RadioView(const QString &server, QWidget *parent)
     m_list->header()->setMinimumSectionSize(30);
     m_list->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_list->setColumnWidth(1, 110);
-    m_list->setColumnWidth(2, 52);
+    m_list->setColumnWidth(2, 60);
     m_list->setColumnWidth(3, 70);
 
     m_split = new QSplitter;
@@ -262,6 +262,7 @@ void RadioView::setCompact(bool on) {
     m_split->setOrientation(on ? Qt::Vertical : Qt::Horizontal);
     m_split->setSizes(on ? QList<int>{150, 400} : QList<int>{100, 360});
     for (int column = 1; column < m_list->columnCount(); ++column) m_list->setColumnHidden(column, on);
+    setStyleSheet(on ? QStringLiteral("QListView::item, QTreeView::item { min-height: 36px; }") : QString());
     setFingerScroll(m_genres, on);
     setFingerScroll(m_list, on);
 }

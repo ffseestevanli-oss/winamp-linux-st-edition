@@ -115,6 +115,7 @@ class TestPlaylist : public QObject {
     Q_OBJECT
 
 private slots:
+    void testStationNames();
     void testInstallSkins();
     void testThemeColors();
     void testClassicSkinColors();
@@ -148,6 +149,29 @@ private slots:
 private:
     void assertRowsMatchTracks(PlaylistWindow &playlist) const;
 };
+
+void TestPlaylist::testStationNames() {
+    QTemporaryDir dir;
+    LibraryTrack station;
+    station.path = "http://radio.example/stream";
+    station.title = "Jazz Corner";
+    PlaylistWindow list;
+    list.addLibraryTracks({station});
+    QCOMPARE(list.spanAt(0).title, QString("Jazz Corner"));
+
+    const QString file = dir.filePath("stations.m3u");
+    QVERIFY(list.savePlaylistFile(file));
+    PlaylistWindow loaded;
+    QVERIFY(loaded.loadPlaylistFile(file, true));
+    QCOMPARE(loaded.trackAt(0), station.path);
+    QCOMPARE(loaded.spanAt(0).title, QString("Jazz Corner"));
+
+    QSettings settings(dir.filePath("s.ini"), QSettings::IniFormat);
+    list.saveTracks(settings);
+    PlaylistWindow restored;
+    restored.loadTracks(settings);
+    QCOMPARE(restored.spanAt(0).title, QString("Jazz Corner"));
+}
 
 void TestPlaylist::initTestCase() {
     // Set up app name for translation/settings
