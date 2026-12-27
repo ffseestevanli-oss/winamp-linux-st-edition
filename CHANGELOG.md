@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries come from the published GitHub release notes and the commits between tags.
 Release package text that only repeats the distro matrix is summarized, not copied in full.
 
-## Unreleased (Steventechno Edition, build 22)
+## Unreleased (Steventechno Edition, build 23)
 
 ### Changed
 
