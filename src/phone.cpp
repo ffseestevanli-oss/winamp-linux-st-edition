@@ -11,6 +11,7 @@
 #include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
+#include <QThread>
 #include <QUrl>
 #include <algorithm>
 
@@ -20,6 +21,7 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QDBusPendingCall>
 #include <QDBusVariant>
 #endif
 
@@ -90,8 +92,8 @@ QVector<KdeFile> kdeFiles(const QDBusArgument &list) {
 
 class KdePhones {
 public:
-    KdePhones()
-        : m_name(QStringLiteral("winamp-phone-%1").arg(quintptr(this))),
+    explicit KdePhones(const Phone::ListOptions &options)
+        : m_options(options), m_name(QStringLiteral("winamp-phone-%1").arg(quintptr(this))),
           m_bus(QDBusConnection::connectToBus(QDBusConnection::SessionBus, m_name)) {}
     ~KdePhones() { QDBusConnection::disconnectFromBus(m_name); }
 
@@ -105,8 +107,14 @@ public:
         return names.arguments().value(0).toStringList().contains(kKdeService);
     }
 
-    PhoneListing list(const UsbPhone &phone, const Phone::ListOptions &options) {
-        const QString device = find(phone);
+    PhoneListing list(const UsbPhone &phone) {
+        // KDE needs a moment after a phone was plugged in. Opening the phone
+        // before KDE does would keep it from Dolphin.
+        QString device = find(phone);
+        for (int i = 0; device.isEmpty() && m_error.isEmpty() && i < 16 && !stopped(m_options); ++i) {
+            QThread::msleep(500);
+            device = find(phone);
+        }
         if (device.isEmpty())
             return failed(m_error.isEmpty() ? QStringLiteral("KDE has not opened the phone") : m_error);
         PhoneListing listing;
@@ -125,8 +133,8 @@ public:
             listing.storage = property(storage, "org.kde.kmtp.Storage", "description").toString();
             listing.capacity = property(storage, "org.kde.kmtp.Storage", "maxCapacity").toLongLong();
             listing.free = property(storage, "org.kde.kmtp.Storage", "freeSpaceInBytes").toLongLong();
-            if (!walk(storage, QLatin1Char('/') + music, QString(), 0, &listing, options))
-                return failed(stopped(options) ? QStringLiteral("Stopped") : m_error);
+            if (!walk(storage, QLatin1Char('/') + music, QString(), 0, &listing))
+                return failed(stopped(m_options) ? QStringLiteral("Stopped") : m_error);
             listing.ok = true;
             return listing;
         }
@@ -137,7 +145,13 @@ private:
     QDBusMessage call(const QString &path, const char *interface, const char *method, const QVariantList &arguments = {}) {
         QDBusMessage message = QDBusMessage::createMethodCall(kKdeService, path, QLatin1String(interface), QLatin1String(method));
         message.setArguments(arguments);
-        const QDBusMessage reply = m_bus.call(message, QDBus::Block, kKdeTimeoutMs);
+        // Not a blocking call, so that Stop works while the phone is slow.
+        const QDBusPendingCall pending = m_bus.asyncCall(message, kKdeTimeoutMs);
+        for (int wait = 1; !pending.isFinished(); wait = qMin(wait * 2, 50)) {
+            if (stopped(m_options)) return QDBusMessage::createError(QStringLiteral("org.winamp.Stopped"), QStringLiteral("Stopped"));
+            QThread::msleep(ulong(wait));
+        }
+        const QDBusMessage reply = pending.reply();
         if (reply.type() == QDBusMessage::ErrorMessage) m_error = reply.errorMessage();
         return reply;
     }
@@ -183,25 +197,25 @@ private:
         return true;
     }
 
-    bool walk(const QString &storage, const QString &path, const QString &below, int depth,
-              PhoneListing *listing, const Phone::ListOptions &options) {
-        if (stopped(options)) return false;
+    bool walk(const QString &storage, const QString &path, const QString &below, int depth, PhoneListing *listing) {
+        if (stopped(m_options)) return false;
         QVector<KdeFile> files;
         if (!folder(storage, path, &files)) return false;
         for (const KdeFile &file : files) {
             if (file.name.startsWith(QLatin1Char('.'))) continue;
             if (file.folder) {
                 if (depth < kMaxDepth && !walk(storage, path + QLatin1Char('/') + file.name,
-                                               below + file.name + QLatin1Char('/'), depth + 1, listing, options))
+                                               below + file.name + QLatin1Char('/'), depth + 1, listing))
                     return false;
             } else if (Phone::isSong(file.name)) {
                 listing->songs.insert(below + file.name, file.size);
             }
         }
-        if (options.progress) options.progress(int(listing->songs.size()));
+        if (m_options.progress) m_options.progress(int(listing->songs.size()));
         return true;
     }
 
+    const Phone::ListOptions &m_options;
     QString m_name;
     QDBusConnection m_bus;
     QString m_error;
@@ -285,9 +299,9 @@ PhoneListing Phone::list(const UsbPhone &phone, const ListOptions &options) {
     };
     PhoneListing result;
 #ifdef QT_DBUS_LIB
-    KdePhones kde;
+    KdePhones kde(options);
     if (kde.available()) {
-        result = finish(kde.list(phone, options), "KDE's phone service");
+        result = finish(kde.list(phone), "KDE's phone service");
         if (result.ok || stopped(options)) return result;
     } else {
         log << QStringLiteral("KDE's phone service: not installed");

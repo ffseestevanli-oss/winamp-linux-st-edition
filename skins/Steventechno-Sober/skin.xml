@@ -264,6 +264,13 @@
     <color id="library.button.hover" value="82,82,88"/>
     <color id="library.button.active" value="accent 0.9 0.38 26,26,28"/>
     <color id="library.button.disabled" value="33,33,36"/>
+
+    <!-- The bar that shows how full a phone is, from left to right -->
+    <color id="library.meter.1" value="accent 0 0.85 70,70,74"/>
+    <color id="library.meter.2" value="accent 0.25 0.85 70,70,74"/>
+    <color id="library.meter.3" value="accent 0.5 0.85 70,70,74"/>
+    <color id="library.meter.4" value="accent 0.75 0.85 70,70,74"/>
+    <color id="library.meter.5" value="accent 1 0.85 70,70,74"/>
   </elements>
 
   <!-- Left pane: library, visualizer and equalizer share one place -->

@@ -14,6 +14,7 @@
 #include "compat.h"
 #include "translator.h"
 #include "winamp_bitmaps.h"
+#include "device_page.h"
 #include "library_view.h"
 #include "panel_dock.h"
 #include "skin_cursors.h"
@@ -129,6 +130,7 @@ public:
         index = new MediaIndex(MediaIndex::defaultCacheFile(), this);
         index->load();
         view = new LibraryView(index, this);
+        phones = new PhoneWatcher(view, index, QFileInfo(configPath()).path() + "/phones");
         SkinCursors::instance().set(view, "NORMAL");  // do not inherit the frame's resize cursor
         connect(view, &LibraryView::playRequested, this, &MediaLibraryWindow::playRequested);
         connect(view, &LibraryView::enqueueRequested, this, &MediaLibraryWindow::enqueueRequested);
@@ -143,6 +145,8 @@ public:
         isResizing = false;
         resizeEdge = NoEdge;
     }
+    
+    ~MediaLibraryWindow() override { delete phones; }  // before the pages that it knows
     
     MediaIndex *mediaIndex() const { return index; }
     LibraryView *libraryView() const { return view; }
@@ -572,6 +576,7 @@ private:
     int savedTreeWidth = 120;
     bool placeTree = true;
     MediaIndex *index = nullptr;
+    PhoneWatcher *phones = nullptr;
     bool hasFrame = false;
     bool fromPlaylist = false;  // the frame is made of the playlist's
     QColor plate;               // behind the title in that case

@@ -16,7 +16,6 @@
 namespace {
 
 QString parentOf(const QString &path) { return path.left(qMax(0, path.lastIndexOf(QLatin1Char('/')))); }
-QString nameOf(const QString &path) { return path.mid(path.lastIndexOf(QLatin1Char('/')) + 1); }
 QString topOf(const QString &path) { return path.left(qMax(0, path.indexOf(QLatin1Char('/')))); }
 
 // Everything below one folder: key below it, and size

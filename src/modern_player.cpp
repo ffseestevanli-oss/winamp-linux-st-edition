@@ -130,6 +130,8 @@ QString WinampWindow::panelStyle(LibraryColors &look) const {
     look.header = part("column.background", Qt::black);
     look.headerText = look.windowText;
     look.selection = look.line = part("text.selected.background", Qt::darkGray);
+    for (int i = 1; layout.colors.contains(QStringLiteral("library.meter.%1").arg(i)); ++i)
+        look.meter << modernSkin.color(QStringLiteral("library.meter.%1").arg(i), look.selection);
     QString style = QString(
         "* {font-size:12px;} QPushButton, QLineEdit, QTabBar::tab {border-radius:3px;}"
         "QListView, QTreeView {border:none; outline:0;}"

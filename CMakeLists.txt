@@ -102,6 +102,8 @@ add_executable(winamp
     src/phone.cpp
     src/phone_sync.h
     src/phone_sync.cpp
+    src/device_page.h
+    src/device_page.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -398,6 +400,12 @@ add_executable(playback_tests
     src/media_index.h
     src/media_index.cpp
     src/library_view.h
+    src/phone.h
+    src/phone.cpp
+    src/phone_sync.h
+    src/phone_sync.cpp
+    src/device_page.h
+    src/device_page.cpp
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
@@ -509,6 +517,37 @@ if(QT_PACKAGE STREQUAL "Qt6" AND ${QT_DBUS_FOUND_VAR})
     target_compile_definitions(phone_tests PRIVATE QT_DBUS_LIB)
 endif()
 add_test(NAME phone_test COMMAND phone_tests)
+
+add_executable(device_page_tests
+    tests/test_device_page.cpp
+    src/device_page.h
+    src/device_page.cpp
+    src/phone.h
+    src/phone.cpp
+    src/phone_sync.h
+    src/phone_sync.cpp
+    src/media_index.h
+    src/media_index.cpp
+    src/library_view.h
+    src/library_view.cpp
+    src/skin_button.h
+    src/radio.h
+    src/radio.cpp
+    src/cover_art.h
+    src/cover_art.cpp
+    src/album_grid.h
+    src/album_grid.cpp
+    src/tag_metadata.cpp
+)
+target_link_libraries(device_page_tests PRIVATE
+    ${QT_PACKAGE}::Core
+    ${QT_PACKAGE}::Gui
+    ${QT_PACKAGE}::Widgets
+    ${QT_PACKAGE}::Network
+    ${QT_PACKAGE}::Test
+    PkgConfig::TAGLIB
+)
+add_test(NAME device_page_test COMMAND device_page_tests)
 
 add_executable(skin_cursors_tests
     tests/test_skin_cursors.cpp
