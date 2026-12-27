@@ -45,6 +45,15 @@ class ModernLayout {
             if (c.action == "PLAYLIST") playlistTab = c.tab;
         }
     }
+    // when="small expanded": our own skins say with these words what belongs to
+    // the big and small playlist and to the collapsed window. All must be true.
+    bool fits(const QString &when) const {
+        const bool collapsed = bentoState.collapsed, tall = bentoState.tallPlaylist && !collapsed;
+        for (const QString &word : when.toLower().split(' ', Qt::SkipEmptyParts))
+            if ((word == "tall" && !tall) || (word == "small" && tall) || (word == "collapsed" && !collapsed)
+                    || (word == "expanded" && collapsed)) return false;
+        return true;
+    }
     // relatx="0.5" and the like: a share of the parent's width.
     static int share(const SkinElement &e, const char *key, int extent) {
         const QString value = e.get(QLatin1String(key));
@@ -137,7 +146,7 @@ class ModernLayout {
                 customOwner = outer;
                 continue;
             }
-            if (e.get("visible") == "0") continue;
+            if (e.get("visible") == "0" || !fits(e.get("when"))) continue;
             const QString id = e.id();
             int x = parent.x() + e.number("x") + share(e, "relatx", parent.width());
             int y = parent.y() + e.number("y") + share(e, "relaty", parent.height());
@@ -330,6 +339,7 @@ public:
                     hasEq = hasPlaylist = hasAvs = hasLibrary = false;
                     current = shown = index;
                     resizable = flexible;
+                    if (const int strip = layout.root.number("collapsed_h")) bentoState.collapsedHeight = strip;
                     minimumSize = least;
                     if (const int slim = find(layout.root.get("narrow")); slim >= 0)
                         minimumSize = QSize(layouts[slim].root.number("minimum_w"), least.height());

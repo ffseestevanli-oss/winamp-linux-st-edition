@@ -475,6 +475,69 @@ private slots:
         QTest::newRow("sober") << "Steventechno-Sober" << true;
     }
 
+    // Glossy Retro has Bento's strip: every button works in each arrangement,
+    // and nothing lies on top of something else.
+    void testBentoStrip() {
+        WinampWindow w;
+        w.onSkinChanged(QFINDTESTDATA("../skins/Steventechno-Glossy-Retro"));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto &layout = w.modernSkin.layout;
+        const auto press = [&](const QString &action) {
+            for (const auto &c : QVector<SkinControl>(layout.controls))
+                if (c.action == action && w.modernVisible(c)) return w.modernAction(c, c.rect.center()), true;
+            return false;
+        };
+        const auto check = [&] {
+            QVector<SkinControl> shown;
+            for (const auto &c : layout.controls) {
+                if (c.action.isEmpty() || !w.modernVisible(c)) continue;
+                QVERIFY2(w.rect().contains(c.rect), qPrintable(c.action));
+                for (const auto &other : shown)
+                    QVERIFY2(!other.rect.adjusted(0, 0, -1, 0).intersects(c.rect.adjusted(0, 0, -1, 0)),
+                             qPrintable(other.action + " and " + c.action));
+                shown << c;
+            }
+        };
+        QWidget *list = w.playlistWindow->trackList(), *library = w.mediaLibraryWindow;
+        for (const QSize size : {QSize(900, 480), QSize(1040, 680), QSize(1600, 900)}) {
+            w.resize(size);
+            w.arrangeModern();
+            for (int tall = 0; tall < 2; ++tall) {
+                for (const QString &side : {"side:info", "side:eq", "side:vis"})
+                    for (const QString &page : {"library", "visualizer"}) {
+                        w.showModernTab(side);
+                        w.showModernTab(page);
+                        check();
+                        if (QTest::currentTestFailed()) return;
+                        QVERIFY(!list->isHidden());
+                        QCOMPARE(library->isHidden(), page != "library");
+                    }
+                QCOMPARE(list->height() > 200, tall == 1);
+                QVERIFY(press("PL_SIZE"));
+            }
+        }
+        // The strip on its own, with either playlist, and back to the old size.
+        w.resize(900, 700); // the test screen is small
+        for (int tall = 0; tall < 2; ++tall) {
+            const QSize before = w.size();
+            w.showModernTab("library");
+            QVERIFY(press("COLLAPSE"));
+            QVERIFY(w.height() < 200 && library->isHidden() && !list->isHidden());
+            check();
+            QVERIFY(press("COLLAPSE"));
+            QCOMPARE(w.size(), before);
+            QVERIFY(!library->isHidden());
+            QVERIFY(press("PL_SIZE"));
+        }
+        // The equalizer sits beside the player.
+        w.showModernTab("side:info");
+        w.togglePanel(true);
+        QVERIFY(w.eqPanelOpen());
+        w.togglePanel(true);
+        QCOMPARE(layout.activeSide, QString("side:info"));
+    }
+
     void testNarrowLayout_data() {
         QTest::addColumn<QString>("name");
         QTest::newRow("party") << "Steventechno-Party";

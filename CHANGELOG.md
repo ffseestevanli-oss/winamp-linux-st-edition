@@ -8,6 +8,11 @@ Release package text that only repeats the distro matrix is summarized, not copi
 
 ## Unreleased (Steventechno Edition, build 22)
 
+### Changed
+
+- Steventechno Glossy Retro follows the layout of Winamp's Bento: a strip with the player, song details and playlist, and the library or visualization below. The equalizer moved from a tab to the song details panel. The playlist can grow to the height of the window, and the window can shrink to the strip.
+- File, Play, Options, View and Help in Bento's title bar each open their own menu instead of the whole one. The size of Bento's playlist is remembered.
+
 ### Fixed
 
 - The windows of a classic skin share the player's taskbar entry. KDE used to list the equalizer and playlist separately.

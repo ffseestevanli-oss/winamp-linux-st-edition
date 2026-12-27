@@ -825,6 +825,7 @@ public slots:
             releasePanels();
             modernSkin = std::move(candidate);
             modernSkin.layout.splits = savedSplits;
+            modernSkin.layout.bentoState.tallPlaylist = tallPlaylist;
             if (!savedTab.isEmpty()) showModernTab(savedTab);
             inlineFirst = 0;
             inlinePlaying = -1;
@@ -2142,7 +2143,9 @@ protected:
         return true;
     }
 
-    void showContextMenu(QPoint globalPos) {
+    // `section` is File, Play, Options, View or Help from a skin's menu bar, or
+    // empty for the whole menu.
+    void showContextMenu(QPoint globalPos, const QString &section = QString()) {
         const QString menuStyle = waMenuStyle();
 
         QMenu menu;
@@ -2237,7 +2240,8 @@ protected:
         stopAfterAct->setCheckable(true);
         stopAfterAct->setChecked(stopAfterCurrent);
         
-        addSkinsMenu(menu)->setStyleSheet(menuStyle);
+        QMenu *skinsMenu = addSkinsMenu(menu);
+        skinsMenu->setStyleSheet(menuStyle);
 
         // -- Playback submenu --
         QMenu *pbMenu = menu.addMenu("Playback");
@@ -2310,7 +2314,24 @@ protected:
         QAction *quitAct = menu.addAction("Exit");
 
         // === Handle selection ===
-        QAction *sel = menu.exec(globalPos);
+        QMenu helpMenu;
+        helpMenu.setStyleSheet(menuStyle);
+        helpMenu.addAction(aboutAct);
+        QMenu *shown = &menu;
+        if (section == "file") {
+            shown = playMenu;
+            playMenu->addSeparator();
+            playMenu->addAction(quitAct);
+        } else if (section == "play") shown = pbMenu;
+        else if (section == "options") {
+            shown = optMenu;
+            optMenu->insertMenu(prefsAct, skinsMenu);
+        } else if (section == "view") {
+            shown = winMenu;
+            winMenu->addSeparator();
+            winMenu->addMenu(visMenu);
+        } else if (section == "help") shown = &helpMenu;
+        QAction *sel = shown->exec(globalPos);
         if (!sel) return;
         
         if (handleSkinsAction(sel->data().toString())) return;
@@ -3700,6 +3721,7 @@ public:
         if (skinColorId.isEmpty()) s.remove("skinColor");
         else s.setValue("skinColor", skinColorId);
         const auto &layout = modernSkin.layout;
+        s.setValue("modernTallPlaylist", tallPlaylist);
         const QString tab = layout.activeTab.isEmpty() ? savedTab : layout.activeTab;
         if (!tab.isEmpty()) s.setValue("modernTab", tab);
         const auto &splits = layout.resizable ? layout.splits : savedSplits;
@@ -3789,6 +3811,7 @@ public:
         modernSize = s.value("modernSize").toSize();
         frostedGlass = s.value("frostedGlass", true).toBool();
         setSkinColor(s.value("skinColor").toString());
+        tallPlaylist = s.value("modernTallPlaylist", false).toBool();
         savedTab = s.value("modernTab").toString();
         s.beginGroup("modernSplit");
         for (const QString &key : s.childKeys()) savedSplits.insert(key, s.value(key).toInt());
@@ -4274,6 +4297,7 @@ private:
     bool frostedGlass = true; // let the blurred desktop show where a skin allows it
     QSize modernSize;        // last size of a resizable modern layout
     QString savedTab;
+    bool tallPlaylist = false;   // in Bento and Glossy Retro
     QMap<QString, int> savedSplits;
     Qt::Edges resizeEdges;
     QPoint resizeFrom;

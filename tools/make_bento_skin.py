@@ -227,6 +227,29 @@ def glyph(d, name, cx, cy, c):
         box(d, cx, cy, -4, 2, 4, 3.6, c)
     elif name == "maximize":
         d.rectangle(((cx - 4) * S, (cy - 4) * S, (cx + 4) * S, (cy + 4) * S), outline=c, width=round(1.4 * S))
+    elif name == "plus":
+        box(d, cx, cy, -4, -.8, 4, .8, c)
+        box(d, cx, cy, -.8, -4, .8, 4, c)
+    elif name == "minus":
+        box(d, cx, cy, -4, -.8, 4, .8, c)
+    elif name == "select":
+        for x in (-5, -1, 3):
+            for y in (-4, 3):
+                box(d, cx, cy, x, y, x + 2, y + 1.2, c)
+        for x in (-5, 3.8):
+            box(d, cx, cy, x, -1.2, x + 1.2, 1.2, c)
+    elif name == "list":
+        for y in (-4, -.7, 2.6):
+            box(d, cx, cy, -5, y, -3.4, y + 1.4, c)
+            box(d, cx, cy, -2, y, 5, y + 1.4, c)
+    elif name == "panes":
+        d.rectangle(((cx - 7) * S, (cy - 3.5) * S, (cx - 1) * S, (cy + 3.5) * S), outline=c, width=round(1.2 * S))
+        for y in (-3.5, -.6, 2.3):
+            box(d, cx, cy, 1.5, y, 7, y + 1.2, c)
+    elif name in ("grow", "shrink"):
+        s = 1 if name == "grow" else -1
+        poly(d, cx, cy, [(-5, -3 * s), (5, -3 * s), (0, 2 * s)], c)
+        box(d, cx, cy, -5, min(3 * s, 4.4 * s), 5, max(3 * s, 4.4 * s), c)
     elif name == "menu":
         poly(d, cx, cy, [(2, -7), (-5, 1), (-1, 1), (-2, 7), (5, -1), (1, -1)], c)
 
@@ -250,6 +273,35 @@ def text_button(name, label, w, h, size=10, toggle=False, radius=4):
         img = plate(w, h, state, radius)
         ImageDraw.Draw(img).text((w * S / 2, h * S / 2), label, font=font, fill=color + (255,), anchor="mm")
         save(img, f"{name}-{state}")
+
+
+def joined(names, h, radius=5):
+    """Buttons that touch, as in Bento: only the ends of the row are round.
+
+    Each one is (name, glyph or label, width, tint, toggle).
+    """
+    for i, (name, mark, w, tint, toggle) in enumerate(names):
+        left, right = 0 if i == 0 else 8, 0 if i == len(names) - 1 else 8
+        for state in ("normal", "hover", "down") + (("active",) if toggle else ()):
+            img = plate(w + left + right, h, state, radius, tint).crop((left * S, 0, (left + w) * S, h * S))
+            d = ImageDraw.Draw(img)
+            if right:
+                d.rectangle(((w - 1) * S, S, w * S, (h - 1) * S - 1), fill=mix(NIGHT, tint, .45) + (255,))
+            color = (mix(tint, TEXT, .4) if state == "down" else TEXT) + (255,)
+            if mark.isupper():
+                font = ImageFont.truetype(str(FONT), 8 * S)
+                d.text((w * S / 2, h * S / 2), mark, font=font, fill=color, anchor="mm")
+            else:
+                glyph(d, mark, w / 2, h / 2, color)
+            save(img, f"{name}-{state}")
+
+
+def menu_word(name, w, h):
+    font = ImageFont.truetype(str(FONT).replace("Bold", "Regular"), 11 * S)
+    for state in ("normal", "hover", "down"):
+        img = canvas(w, h) if state == "normal" else plate(w, h, state, 4)
+        ImageDraw.Draw(img).text((w * S / 2, h * S / 2), name.capitalize(), font=font, fill=TEXT + (255,), anchor="mm")
+        save(img, f"menu-{name}-{state}")
 
 
 def tab(name, label, w, h):
@@ -317,36 +369,42 @@ def no_cover():
 
 def draw_glossy():
     # The row of player buttons glows in rainbow order.
-    icon_button("prev", 38, 30, tint=RAINBOW[0])
-    icon_button("play", 46, 30, tint=RAINBOW[1])
-    icon_button("pause", 38, 30, tint=RAINBOW[2])
-    icon_button("stop", 38, 30, tint=RAINBOW[4])
-    icon_button("next", 38, 30, tint=RAINBOW[5])
-    icon_button("eject", 34, 26, tint=RAINBOW[6])
-    icon_button("shuffle", 38, 26, toggle=True, tint=RAINBOW[8])
-    icon_button("repeat", 38, 26, toggle=True)
-    one = plate(38, 26, "active", 4)
-    glyph(ImageDraw.Draw(one), "repeat1", 19, 13, (255, 255, 255, 255))
+    joined([("prev", "prev", 32, RAINBOW[0], False), ("play", "play", 32, RAINBOW[1], False),
+            ("pause", "pause", 32, RAINBOW[2], False), ("stop", "stop", 32, RAINBOW[4], False),
+            ("next", "next", 32, RAINBOW[5], False)], 26)
+    icon_button("eject", 30, 26, tint=RAINBOW[6], radius=5)
+    toggles = [("shuffle", "shuffle", 32, RAINBOW[8], True), ("repeat", "repeat", 32, MAGENTA, True)]
+    joined(toggles, 26)
+    one = plate(40, 26, "active", 5).crop((8 * S, 0, 40 * S, 26 * S))
+    glyph(ImageDraw.Draw(one), "repeat1", 16, 13, TEXT + (255,))
     save(one, "repeat-one")
-    icon_button("mute", 26, 22, icons="speaker")
+    icon_button("bolt", 26, 26, icons="menu", radius=5, tint=RAINBOW[1])
+    icon_button("mute", 26, 18, icons="speaker")
+    icon_button("side-menu", 28, 16, icons="panes")
+    icon_button("pl-grow", 24, 16, icons="grow")
+    icon_button("pl-shrink", 24, 16, icons="shrink")
+    icon_button("collapse", 34, 13, icons="shrink")
+    icon_button("restore", 34, 13, icons="grow")
+    joined([("pl-add", "plus", 24, MAGENTA, False), ("pl-rem", "minus", 24, MAGENTA, False),
+            ("pl-sel", "select", 24, MAGENTA, False), ("pl-misc", "MISC", 32, MAGENTA, False),
+            ("pl-list", "list", 24, MAGENTA, False)], 16, 4)
+    for name, w in (("file", 34), ("play", 36), ("options", 62), ("view", 40), ("help", 40)):
+        menu_word(name, w, 18)
     glossy_caption_button("minimize", 29, 20, left_cut=6)
     glossy_caption_button("maximize", 29, 20)
     glossy_caption_button("close", 46, 20, right_cut=6)
     corners()
     icon_button("menu", 24, 18, radius=4)
-    tab("library", "LIBRARY", 96, 26)
-    tab("visualizer", "VISUALIZER", 118, 26)
-    tab("equalizer", "EQUALIZER", 114, 26)
-    for name in ("add", "rem", "sel", "misc", "list"):
-        text_button("pl-" + name, name.upper(), 44, 20, 9)
-    text_button("eq-on", "ON", 48, 22, toggle=True)
-    text_button("eq-auto", "AUTO", 54, 22, toggle=True)
-    text_button("eq-presets", "PRESETS", 82, 22)
-    text_button("eq-reset", "RESET", 64, 22)
+    tab("library", "Media Library", 122, 23)
+    tab("visualizer", "Visualization", 118, 23)
+    text_button("eq-on", "ON", 32, 17, 8, toggle=True)
+    text_button("eq-auto", "AUTO", 42, 17, 8, toggle=True)
+    text_button("eq-presets", "PRESETS", 62, 17, 8)
+    text_button("eq-reset", "RESET", 48, 17, 8)
     text_button("milkdrop", "OPEN MILKDROP", 124, 22)
     thumb("seek-thumb", 14, 14)
     thumb("volume-thumb", 12, 12)
-    thumb("eq-thumb", 18, 12)
+    thumb("eq-thumb", 16, 10)
     tracks()
     no_cover()
 

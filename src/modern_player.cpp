@@ -458,8 +458,8 @@ QString WinampWindow::modernText(const SkinControl &c) {
                                                              : tr("%1 channels").arg(mediaChannels));
         return parts.join(QString::fromUtf8("  \u00b7  "));
     }
-    if (display == "pe_info" && modernSkin.hasBitmapFont(c.get("font"))) {
-        // These skin fonts only have digits: selected time / total time.
+    if (display == "pe_time" || (display == "pe_info" && modernSkin.hasBitmapFont(c.get("font")))) {
+        // Selected time / total time. Winamp's own skin fonts only have digits.
         qint64 chosen = 0, total = 0;
         const auto *list = playlistWindow->trackList();
         for (int i = 0; i < playlistWindow->trackCount(); ++i) {
@@ -632,7 +632,7 @@ void WinampWindow::modernAction(SkinControl c, QPoint pos) {
         add(tr("Visualization"), "side:vis");
         menu.exec(mapToGlobal(QPoint(c.rect.left(), c.rect.bottom() + 1)));
     } else if (a == "PL_SIZE") {
-        layout.bentoState.tallPlaylist = !layout.bentoState.tallPlaylist;
+        layout.bentoState.tallPlaylist = tallPlaylist = !layout.bentoState.tallPlaylist;
         arrangeModern();
     } else if (a == "COLLAPSE") {
         layout.bentoState.collapsed = !layout.bentoState.collapsed;
@@ -644,7 +644,7 @@ void WinampWindow::modernAction(SkinControl c, QPoint pos) {
     } else if (a == "CROSSFADE") crossfadeOn = !crossfadeOn;
     else if (a == "CROSSFADE_LESS") crossfadeSeconds = qMax(1, crossfadeSeconds - 1);
     else if (a == "CROSSFADE_MORE") crossfadeSeconds = qMin(10, crossfadeSeconds + 1);
-    else if (a == "SYSMENU") showContextMenu(mapToGlobal(QPoint(c.rect.left(), c.rect.bottom() + 1)));
+    else if (a == "SYSMENU") showContextMenu(mapToGlobal(QPoint(c.rect.left(), c.rect.bottom() + 1)), c.get("param"));
     else if (a == "REPEAT") cycleRepeat();
     else if (a == "SHUFFLE") shuffleOn = !shuffleOn;
     else if (a == "VIS" && layout.hasAvs && !layout.resizable) {

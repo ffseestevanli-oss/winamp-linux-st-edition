@@ -164,7 +164,10 @@ bool adapt(SkinElement &e, const SkinElement *owner, const QMap<QString, SkinGro
         if (id == "menu.text." + name || id == "menu.layer." + name + ".normal" || id == name + ".menu") {
             set("x", QString::number(menusWidth));
             set("w", QString::number(w));
-            if (e.tag == "menu") set("action", "SYSMENU");
+            if (e.tag == "menu") {
+                set("action", "SYSMENU");
+                set("param", name);
+            }
             return true;
         }
         menusWidth += w;

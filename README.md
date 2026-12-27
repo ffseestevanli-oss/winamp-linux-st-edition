@@ -65,11 +65,11 @@ A short setup greets new users. Choose a skin and, for Sober, its color. Then ad
 
 | Steventechno Sober | Steventechno Glossy Retro |
 | :---: | :---: |
-| <img src="skins/Steventechno-Sober/screenshot.png" alt="Steventechno Sober: dark grey with blue accents"> | <img src="skins/Steventechno-Glossy-Retro/screenshot.png" alt="Steventechno Glossy Retro: solid dark panels with glossy magenta buttons"> |
+| <img src="skins/Steventechno-Sober/screenshot.png" alt="Steventechno Sober: dark grey with blue accents"> | <img src="skins/Steventechno-Glossy-Retro/screenshot.png" alt="Steventechno Glossy Retro: solid dark panels with glossy magenta buttons, laid out like Bento"> |
 
 - **Steventechno Party** has a frosted glass panel, rainbow edges and flat, colorful buttons. It is the skin in the picture at the top.
 - **Steventechno Sober** is the same layout in calm greys with one color. **Skins > Color** offers Steventechno Blue, 12 more colors, their pastel versions, two rainbows and a color of your own. New users start with it.
-- **Steventechno Glossy Retro** has solid panels and glossy buttons.
+- **Steventechno Glossy Retro** has solid panels and glossy buttons, in the layout of Winamp's Bento: player, song details and playlist in a strip on top, the library below. The small button in the song details switches to the equalizer or the spectrum, the arrow in the playlist makes it as tall as the window, and the one at the bottom hides everything but the strip.
 
 Each one is a single window that you can resize. Party and Sober also have a layout for windows narrower than 900 pixels, where the playlist is a tab. Right-click the player to change skins under **Skins**, or press `Alt+S` for previews.
 
