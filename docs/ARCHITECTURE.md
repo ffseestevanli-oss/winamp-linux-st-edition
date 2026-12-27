@@ -52,7 +52,8 @@ flowchart TB
 | Preferences | `src/preferences.{h,cpp}` | Settings UI and plugin manager |
 | Video | `src/video.{h,cpp}` | Skinned `video.bmp` frame around `QVideoWidget`. Falls back to the default sheet, then `pledit.bmp`. Right-click menu and fullscreen |
 | Visualization | `src/milkdrop.h` | projectM GL window |
-| Media library | `src/media_library.h`, `src/library_view.*`, `src/album_grid.*`, `src/cover_art.*`, `src/media_index.*` | Window frame, the views and shuffle buttons, album covers, and the scanner with its saved library |
+| Media library | `src/media_library.h`, `src/library_view.*`, `src/album_grid.*`, `src/cover_art.*`, `src/media_index.*`, `src/skin_button.h` | Window frame, the pane on the left, the views and shuffle buttons drawn from the skin, album covers, and the scanner with its saved library |
+| Internet Radio | `src/radio.*` | Finds stations in the Radio Browser directory and lists them in the library |
 | MPRIS2 | `src/mpris2_adaptors.h` | D-Bus root and player adaptors |
 | AVS | `src/avs.h`, `src/avs.cpp`, `src/avs_protocol.h`, `src/avs_helper.cpp` | A separate helper process renders frames from the Qt 6.8+ audio tap, one request at a time. `AvsPlayer` owns the helper and the preset list, and replaces the helper when a preset crashes or hangs it. The player shows the spectrum when the helper is absent. |
 | Modern skins | `src/modern_skin.h`, `src/modern_layout.h`, `src/modern_player.cpp` | Reads XML fragments and sprites, expands groups into a shared list of rectangles for painting and input, and maps actions to native player controls |

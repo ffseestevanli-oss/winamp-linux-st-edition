@@ -986,7 +986,7 @@ void PlaylistWindow::addTrack(const QString &filePath, const QString &cueTag) {
     tracks.append(location);
     trackSpans.append(CueSpan());
     trackDurations.append(0); // Start with 0, probe async
-    if (!cueTag.isEmpty() && !remote && !disc) {
+    if (!cueTag.isEmpty() && !disc) {
         const auto fields = cueTag.split(',');
         bool startOk = false, endOk = false;
         const auto start = fields.value(0).toLongLong(&startOk);
@@ -994,7 +994,10 @@ void PlaylistWindow::addTrack(const QString &filePath, const QString &cueTag) {
         if (fields.size() == 3 && startOk && endOk && start >= 0 &&
             (end == -1 || end > start) && qMax(start, end) <= std::numeric_limits<qint64>::max() / 1000) {
             trackSpans.last() = CueSpan{start, end, QString::fromUtf8(QByteArray::fromBase64(fields[2].toLatin1()))};
-            if (end >= 0) trackDurations.last() = end - start;
+            if (remote) { // only the name of a station
+                trackSpans.last().startMs = 0;
+                trackSpans.last().endMs = -1;
+            } else if (end >= 0) trackDurations.last() = end - start;
             item->setText(trackDisplayName(tracks.size() - 1, location));
         }
     }
@@ -1032,7 +1035,10 @@ void PlaylistWindow::addLibraryTracks(const QVector<LibraryTrack> &added) {
     for (const LibraryTrack &track : added) {
         titleCache.insert(track.path, track.playlistTitle());
         tracks.append(track.path);
-        trackSpans.append(CueSpan());
+        // A station's address says little, so its name stays with the row.
+        CueSpan span;
+        if (isRemoteMediaLocation(track.path)) span.title = track.title;
+        trackSpans.append(span);
         trackDurations.append(track.lengthMs);
         auto *item = new QListWidgetItem(trackDisplayName(tracks.size() - 1, track.path));
         item->setData(Qt::UserRole, track.path);

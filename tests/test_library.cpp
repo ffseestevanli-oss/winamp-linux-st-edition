@@ -2,11 +2,14 @@
 #include <QBuffer>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QTabBar>
+#include <QListWidget>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
+#include <QTreeWidget>
 #include <attachedpictureframe.h>
 #include <id3v2tag.h>
 #include <mpegfile.h>
@@ -14,6 +17,7 @@
 #include "../src/cover_art.h"
 #include "../src/library_view.h"
 #include "../src/media_index.h"
+#include "../src/radio.h"
 #include "../src/tag_metadata.h"
 
 class TestLibrary : public QObject {
@@ -32,6 +36,12 @@ private slots:
     void testGroupsAndShuffle();
     void testFolderCollect();
     void testBottomBarIsOneRow();
+    void testTree();
+    void testPlaylistFiles();
+    void testSkinButtons();
+    void testStationsFromJson();
+    void testRadio();
+    void testRadioServerDown();
     void testCoverSources();
     void testCoverLoader();
     void testAlbumCoverGrid();
@@ -304,6 +314,194 @@ void TestLibrary::embedPicture(const QString &path, const QColor &color) {
     QVERIFY(file.save());
 }
 
+static QTreeWidgetItem *entry(QTreeWidget *tree, const QString &name) {
+    return tree->findItems(name, Qt::MatchExactly | Qt::MatchRecursive).value(0);
+}
+
+void TestLibrary::testTree() {
+    addSong("1.mp3", "Ann", "First", "Rock");
+    MediaIndex index(cache());
+    LibraryView view(&index);
+    scan(index);
+    view.show();
+    QVERIFY(view.m_treePane->isVisible());
+    QVERIFY(!view.m_tabs->isVisible());
+    QCOMPARE(view.m_tree->currentItem()->text(0), QString("All tracks"));
+    view.m_tree->setCurrentItem(entry(view.m_tree, "Albums"));
+    QCOMPARE(view.tab(), LibraryView::Albums);
+    view.m_tabs->setCurrentIndex(LibraryView::Genres);
+    QCOMPARE(view.m_tree->currentItem()->text(0), QString("Genres"));
+    QVERIFY(!entry(view.m_tree, "Video"));
+
+    view.m_tree->setCurrentItem(entry(view.m_tree, "Devices"));
+    QVERIFY(!view.m_play->isVisible());
+    auto *help = new QLabel("help");
+    view.setDevicesPage(help);
+    QTRY_VERIFY(help->isVisible());
+    auto *page = new QLabel("phone");
+    view.addDevice("serial", "Pixel", page);
+    QVERIFY(!page->isVisible()); // a new phone does not take over the page
+    view.m_tree->setCurrentItem(entry(view.m_tree, "Pixel"));
+    QCOMPARE(view.tab(), LibraryView::Devices);
+    QTRY_VERIFY(page->isVisible());
+    view.m_tabs->setCurrentIndex(LibraryView::Tracks);
+    view.m_tabs->setCurrentIndex(LibraryView::Devices);
+    QCOMPARE(view.m_tree->currentItem()->text(0), QString("Pixel"));
+    auto *newer = new QLabel("newer");
+    view.addDevice("serial", "My Pixel", newer);
+    QVERIFY(entry(view.m_tree, "My Pixel"));
+    QTRY_VERIFY(newer->isVisible());
+    view.removeDevice("serial");
+    QVERIFY(!entry(view.m_tree, "My Pixel"));
+    QCOMPARE(view.m_tree->currentItem()->text(0), QString("Devices"));
+    QTRY_VERIFY(help->isVisible());
+    view.setTree(false);
+    view.m_tabs->setCurrentIndex(LibraryView::Playlists);
+    view.setCompact(true); // the page goes with its tab
+    QVERIFY(view.tab() != LibraryView::Playlists);
+    QVERIFY(view.m_tabs->isTabVisible(LibraryView::Radio));
+    view.setCompact(false);
+    QVERIFY(view.m_tabs->isVisible());
+    QVERIFY(!view.m_treePane->isVisible());
+}
+
+void TestLibrary::testPlaylistFiles() {
+    addSong("1.mp3", "Ann", "First", "Rock");
+    QVERIFY(QDir().mkpath(music() + "/lists"));
+    for (const char *name : {"/lists/Party.m3u", "/lists/calm.pls", "/lists/notes.txt"}) {
+        QFile file(music() + name);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+    MediaIndex index(cache());
+    LibraryView view(&index);
+    scan(index);
+    view.show();
+    QSignalSpy asked(&view, &LibraryView::playlistRequested);
+    view.m_tabs->setCurrentIndex(LibraryView::Playlists);
+    QTRY_COMPARE(view.m_playlistView->count(), 2);
+    QCOMPARE(view.m_playlistView->item(0)->text(), QString("calm"));
+    QVERIFY(!view.m_play->isEnabled());
+    view.m_playlistView->setCurrentRow(1);
+    view.m_play->click();
+    view.m_enqueue->click();
+    QCOMPARE(asked.size(), 2);
+    QCOMPARE(asked[0][0].toString(), music() + "/lists/Party.m3u");
+    QVERIFY(asked[0][1].toBool());
+    QVERIFY(!asked[1][1].toBool());
+    view.m_search->setText("cal");
+    QVERIFY(view.m_playlistView->item(1)->isHidden());
+    QVERIFY(!view.m_play->isEnabled());
+}
+
+void TestLibrary::testSkinButtons() {
+    // genex.bmp of a red skin: the raised button on top, the pressed one below
+    QImage sheet(130, 75, QImage::Format_RGB32);
+    sheet.fill(Qt::red);
+    for (int y = 15; y < 30; ++y)
+        for (int x = 0; x < 47; ++x) sheet.setPixelColor(x, y, Qt::blue);
+    sheet.setPixelColor(54, 0, Qt::white);
+    QVERIFY(sheet.save(m_dir->filePath("genex.bmp")));
+    AppTheme theme;
+    theme.button = Qt::green;
+    theme.buttonText = Qt::black;
+    WinampBitmaps::instance().basePath = m_dir->path();
+    const SkinButtonLook skinned = SkinButtonLook::fromClassicSkin(theme);
+    WinampBitmaps::instance().basePath = music(); // a skin without genex.bmp
+    const SkinButtonLook older = SkinButtonLook::fromClassicSkin(theme);
+    WinampBitmaps::instance().basePath.clear();
+
+    SkinButton button;
+    button.resize(80, 22);
+    const auto color = [&button] { return button.grab().toImage().pixelColor(10, 10); };
+    button.setLook(skinned);
+    QCOMPARE(color(), QColor(Qt::red));
+    button.setDown(true);
+    QCOMPARE(color(), QColor(Qt::blue));
+    button.setDown(false);
+    button.setLook(older);
+    QCOMPARE(color(), QColor(Qt::green));
+}
+
+// What Radio Browser answers, with an HLS station, a repeated one and a bad address
+static const QByteArray stationsJson = R"([
+ {"stationuuid":"a-1","name":" Jazz\n One ","url":"http://x.example/listen.pls","url_resolved":"http://x.example/jazz",
+  "tags":"jazz,smooth,,blues,soul","countrycode":"US","codec":"MP3","bitrate":128,"hls":0},
+ {"stationuuid":"a-2","name":"HLS","url":"http://x.example/a.m3u8","url_resolved":"http://x.example/a.m3u8","hls":1},
+ {"stationuuid":"a-3","name":"Again","url":"http://x.example/jazz","url_resolved":"","hls":0},
+ {"stationuuid":"a-4","name":"File","url":"file:///etc/passwd","url_resolved":"","hls":0},
+ {"stationuuid":"a-5","name":"","url":"https://y.example/s","url_resolved":"","codec":"UNKNOWN","bitrate":0,"hls":0}])";
+
+void TestLibrary::testStationsFromJson() {
+    bool ok = false;
+    const auto stations = RadioStation::fromJson(stationsJson, &ok);
+    QVERIFY(ok);
+    QCOMPARE(stations.size(), 2);
+    QCOMPARE(stations[0].name, QString("Jazz One"));
+    QCOMPARE(stations[0].url, QString("http://x.example/jazz"));
+    QCOMPARE(stations[0].genre, QString("jazz, smooth, blues"));
+    QCOMPARE(stations[0].format(), QString("MP3 128k"));
+    QCOMPARE(stations[1].name, QString("y.example"));
+    QCOMPARE(stations[1].format(), QString());
+    RadioStation::fromJson("<html>", &ok);
+    QVERIFY(!ok);
+}
+
+void TestLibrary::testRadio() {
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QStringList asked;
+    connect(&server, &QTcpServer::newConnection, &server, [&] {
+        QTcpSocket *socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::readyRead, socket, [&asked, socket] {
+            asked << QString::fromLatin1(socket->readLine()).section(' ', 1, 1);
+            socket->readAll();
+            socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(stationsJson.size()) + "\r\n\r\n" + stationsJson);
+            socket->disconnectFromHost();
+        });
+    });
+    qputenv("WINAMP_RADIO_SERVER", "http://127.0.0.1:" + QByteArray::number(server.serverPort()));
+    MediaIndex index(cache());
+    LibraryView view(&index);
+    qunsetenv("WINAMP_RADIO_SERVER");
+    view.show();
+    view.m_search->setText("ann");
+    QTest::qWait(20);
+    QVERIFY(asked.isEmpty()); // nothing goes out before the page is opened
+
+    view.m_tabs->setCurrentIndex(LibraryView::Radio);
+    QVERIFY(view.m_search->text().isEmpty());
+    QTRY_COMPARE(view.m_radio->m_list->topLevelItemCount(), 2);
+    QCOMPARE(view.m_status->text(), QString("2 stations"));
+    QVERIFY(asked[0].startsWith("/json/stations/search?hidebroken=true&order=clickcount&reverse=true"));
+    QVERIFY(!view.m_play->isEnabled());
+
+    view.m_radio->m_genres->setCurrentRow(1);
+    view.m_search->setText("r&b +1");
+    QTRY_VERIFY(asked.last().contains("name=r%26b%20%2B1&tag=alternative"));
+    QTRY_COMPARE(view.m_status->text(), QString("2 stations"));
+
+    QSignalSpy played(&view, &LibraryView::stationsRequested);
+    view.m_radio->m_list->topLevelItem(0)->setSelected(true);
+    QVERIFY(view.m_play->isEnabled());
+    view.m_play->click();
+    QCOMPARE(played.size(), 1);
+    const auto tracks = played[0][0].value<QVector<LibraryTrack>>();
+    QCOMPARE(tracks.size(), 1);
+    QCOMPARE(tracks[0].title, QString("Jazz One"));
+    QCOMPARE(tracks[0].path, QString("http://x.example/jazz"));
+    QTRY_COMPARE(asked.last(), QString("/json/url/a-1"));
+
+    view.m_tabs->setCurrentIndex(LibraryView::Tracks);
+    QCOMPARE(view.m_search->text(), QString("ann"));
+}
+
+void TestLibrary::testRadioServerDown() {
+    RadioView view("http://127.0.0.1:1");
+    view.open();
+    QTRY_COMPARE(view.status(), QString("Cannot reach the station list"));
+}
+
 void TestLibrary::testCoverSources() {
     const QString plain = addSong("plain/1.mp3", "Ann", "None", "Rock");
     QVERIFY(CoverArt::load({plain}, 64).isNull());
@@ -509,14 +707,21 @@ void TestLibrary::testBottomBarIsOneRow() {
     // Showing it starts a scan, and the status text changes when that ends.
     QTRY_VERIFY(!index.isScanning());
     QCoreApplication::processEvents();
-    const QList<QWidget *> row({view.m_status, view.m_shuffleAll, view.m_shuffle,
-                                view.m_play, view.m_enqueue, view.m_rescan});
-    for (int i = 1; i < row.size(); ++i) {
-        QCOMPARE(row[i]->geometry().center().y(), row[1]->geometry().center().y());
-        QVERIFY(row[i]->x() > row[i - 1]->geometry().right());
-        QVERIFY(row[i]->width() >= row[i]->sizeHint().width());
-    }
-    QVERIFY(view.m_rescan->geometry().right() < view.width());
+    const auto check = [&view](const QList<QWidget *> &row) {
+        for (int i = 1; i < row.size(); ++i) {
+            QVERIFY(row[i]->isVisible());
+            QCOMPARE(row[i]->geometry().center().y(), row[1]->geometry().center().y());
+            QVERIFY(row[i]->x() > row[i - 1]->geometry().right());
+            QVERIFY(row[i]->width() >= row[i]->sizeHint().width());
+        }
+        QVERIFY(row.last()->mapTo(&view, QPoint(row.last()->width(), 0)).x() <= view.width());
+    };
+    check({view.m_status, view.m_shuffleAll, view.m_shuffle, view.m_play, view.m_enqueue, view.m_playAll});
+    QVERIFY(!view.m_rescan->isVisible()); // in the Library menu
+    // Inside a skin there is no pane on the left
+    view.setTree(false);
+    QCoreApplication::processEvents();
+    check({view.m_status, view.m_shuffleAll, view.m_shuffle, view.m_play, view.m_enqueue, view.m_rescan});
 }
 
 QTEST_MAIN(TestLibrary)

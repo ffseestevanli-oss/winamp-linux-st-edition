@@ -248,6 +248,20 @@ public:
                 [this](const QVector<LibraryTrack> &tracks) { playlistWindow->addLibraryTracks(tracks); });
         connect(mediaLibraryWindow, &MediaLibraryWindow::playRequested, this,
                 &WinampWindow::playLibraryTracks);
+        connect(mediaLibraryWindow, &MediaLibraryWindow::stationsRequested, this,
+                [this](const QVector<LibraryTrack> &stations, bool play) {
+            if (play) playLibraryTracks(stations, 0, false);
+            else playlistWindow->addLibraryTracks(stations);
+        });
+        connect(mediaLibraryWindow, &MediaLibraryWindow::playlistRequested, this,
+                [this](const QString &file, bool play) {
+            if (!playlistWindow->loadPlaylistFile(file, play)) {
+                QMessageBox::warning(this, "Open Playlist", "Cannot read playlist or no playable entries:\n" + file);
+            } else if (play && playlistWindow->trackCount() > 0) {
+                playlistWindow->setCurrentTrackIndex(0);
+                playTrack(playlistWindow->trackAt(0));
+            }
+        });
         playlistWindow->setLibrary(mediaLibraryWindow->mediaIndex());
         
         // Snapping, and moving attached panels together
@@ -371,6 +385,10 @@ public:
             return;
         const quint64 generation = ++playbackGeneration;
         resetTrackState();
+        // The name of a radio station, and not the last song's
+        const int row = playlistWindow ? playlistWindow->playingTrackIndex() : -1;
+        metaTitle = row >= 0 && playlistWindow->trackAt(row) == url ? playlistWindow->spanAt(row).title : QString();
+        mediaBitrate = mediaSampleRate = mediaChannels = 0;
         QUrl parsed = QUrl::fromUserInput(url.trimmed());
         if (parsed.isLocalFile()) {
             playFile(parsed.toLocalFile());
