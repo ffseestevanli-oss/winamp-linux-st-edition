@@ -95,6 +95,9 @@ add_executable(winamp
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/skin_button.h
+    src/radio.h
+    src/radio.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -316,6 +319,9 @@ add_executable(playlist_tests
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/skin_button.h
+    src/radio.h
+    src/radio.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -376,6 +382,9 @@ add_executable(playback_tests
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/skin_button.h
+    src/radio.h
+    src/radio.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -448,6 +457,9 @@ add_executable(library_tests
     src/media_index.cpp
     src/library_view.h
     src/library_view.cpp
+    src/skin_button.h
+    src/radio.h
+    src/radio.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -458,6 +470,7 @@ target_link_libraries(library_tests PRIVATE
     ${QT_PACKAGE}::Core
     ${QT_PACKAGE}::Gui
     ${QT_PACKAGE}::Widgets
+    ${QT_PACKAGE}::Network
     ${QT_PACKAGE}::Test
     PkgConfig::TAGLIB
 )

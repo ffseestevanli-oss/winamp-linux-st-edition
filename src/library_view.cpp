@@ -3,10 +3,13 @@
 #include "library_view.h"
 #include "album_grid.h"
 #include "constants.h"
+#include "file_dialogs.h"
 #include "finger_scroll.h"
+#include "radio.h"
 #include "tag_metadata.h"
 
 #include <QContextMenuEvent>
+#include <QDirIterator>
 #include <QFileDialog>
 #include <QFileSystemModel>
 #include <QGuiApplication>
@@ -23,11 +26,15 @@
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
 #include <QTabBar>
+#include <QThread>
 #include <QTreeView>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 #include <algorithm>
 
 namespace {
+
+constexpr int deviceIdRole = Qt::UserRole + 1;
 
 QString lengthText(qint64 ms) {
     if (ms <= 0)
@@ -87,6 +94,24 @@ constexpr struct { const char *name; int side; } paneCoverSizes[] = {
 QString trackCountText(int count) {
     return count == 1 ? QStringLiteral("1 track")
                       : QStringLiteral("%1 tracks").arg(QLocale().toString(count));
+}
+
+// The playlist files below the music folders and beside the last one opened or saved
+QStringList playlistFiles(const QStringList &folders, const QString &lastFolder) {
+    const QStringList names = {"*.m3u", "*.m3u8", "*.pls"};
+    QStringList found;
+    const auto look = [&](const QString &folder, QDirIterator::IteratorFlags flags) {
+        QDirIterator it(folder, names, QDir::Files, flags);
+        while (it.hasNext() && !QThread::currentThread()->isInterruptionRequested())
+            found << QDir::cleanPath(it.next());
+    };
+    for (const QString &folder : folders) look(folder, QDirIterator::Subdirectories);
+    if (!lastFolder.isEmpty()) look(lastFolder, QDirIterator::NoIteratorFlags);
+    found.removeDuplicates();
+    std::sort(found.begin(), found.end(), [](const QString &a, const QString &b) {
+        return QString::compare(QFileInfo(a).fileName(), QFileInfo(b).fileName(), Qt::CaseInsensitive) < 0;
+    });
+    return found;
 }
 
 } // namespace
@@ -177,7 +202,7 @@ void LibraryTrackModel::sortTracks() {
 
 LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), m_index(index) {
     m_tabs = new QTabBar(this);
-    for (const char *name : {"All tracks", "Artists", "Albums", "Genres", "Folders"})
+    for (const char *name : {"All tracks", "Artists", "Albums", "Genres", "Folders", "Playlists", "Devices", "Radio"})
         m_tabs->addTab(QString::fromLatin1(name));
     m_tabs->setDrawBase(false);
     m_tabs->setExpanding(false);
@@ -190,7 +215,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_allGroups->setObjectName("allGroups");
     m_allGroups->setCheckable(true);
     m_allGroups->setToolTip("Show the songs of all of them");
-    m_coverToggle = new QPushButton(m_groupPane);
+    m_coverToggle = new SkinButton(m_groupPane);
     m_coverToggle->setToolTip("Switch between album covers and names");
     m_covers = new CoverLoader(this);
     m_groupList = new AlbumGrid(m_covers);
@@ -255,16 +280,66 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_pages = new QStackedWidget(this);
     m_pages->addWidget(splitter);
     m_pages->addWidget(m_folderView);
+    m_playlistView = new QListWidget;
+    m_playlistView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_pages->addWidget(m_playlistView);
+    m_radio = new RadioView(qEnvironmentVariable("WINAMP_RADIO_SERVER"));
+    m_pages->addWidget(m_radio);
+    m_devices = new QStackedWidget;
+    auto *soon = new QLabel("Phone sync is not in this build yet.");
+    soon->setAlignment(Qt::AlignCenter);
+    m_devices->addWidget(soon);
+    m_pages->addWidget(m_devices);
+    updateTabs();
 
-    m_shuffleAll = new QPushButton("Shuffle all", this);
-    m_shuffle = new QPushButton(this);
-    m_play = new QPushButton("Play", this);
-    m_enqueue = new QPushButton("Enqueue", this);
-    m_folders = new QPushButton("Folders...", this);
+    // The pane on the left
+    m_treePane = new QWidget;
+    m_tree = new QTreeWidget;
+    m_tree->setObjectName("libraryTree");
+    m_tree->setHeaderHidden(true);
+    m_tree->setIndentation(14);
+    m_tree->setFocusPolicy(Qt::StrongFocus);
+    m_tree->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_tree->setRootIsDecorated(false);
+    m_tree->setItemsExpandable(false);
+    auto *local = new QTreeWidgetItem(m_tree, {"Local Media"});
+    local->setFlags(Qt::ItemIsEnabled);
+    const auto addPage = [this](QTreeWidgetItem *parent, const char *name, Tab page) {
+        auto *item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(m_tree);
+        item->setText(0, QString::fromLatin1(name));
+        item->setData(0, Qt::UserRole, int(page));
+        return item;
+    };
+    addPage(local, "All tracks", Tracks);
+    addPage(local, "Artists", Artists);
+    addPage(local, "Albums", Albums);
+    addPage(local, "Genres", Genres);
+    addPage(local, "Folders", Folders);
+    addPage(nullptr, "Playlists", Playlists);
+    m_devicesRow = addPage(nullptr, "Devices", Devices);
+    m_devicesRow->setExpanded(true);
+    addPage(nullptr, "Internet Radio", Radio);
+    local->setExpanded(true);
+    m_libraryButton = new SkinButton("Library", m_treePane);
+    m_libraryButton->setToolTip("Choose the music folders, or look for new songs");
+    auto *treeLayout = new QVBoxLayout(m_treePane);
+    treeLayout->setContentsMargins(0, 0, 0, 0);
+    treeLayout->setSpacing(4);
+    treeLayout->addWidget(m_tree, 1);
+    treeLayout->addWidget(m_libraryButton);
+    m_treePane->setMinimumWidth(90);
+
+    m_shuffleAll = new SkinButton("Shuffle all", this);
+    m_shuffle = new SkinButton(this);
+    m_play = new SkinButton("Play", this);
+    m_enqueue = new SkinButton("Enqueue", this);
+    m_playAll = new SkinButton("Play all", this);
+    m_playAll->setToolTip("Play every song in the list, whatever is selected");
+    m_folders = new SkinButton("Folders...", this);
     m_folders->setToolTip("Choose which folders are in the library");
-    m_rescan = new QPushButton("Rescan", this);
+    m_rescan = new SkinButton("Rescan", this);
     m_rescan->setToolTip("Look for new and changed files. Shift+click reads every file again.");
-    m_more = new QPushButton("More", this);
+    m_more = new SkinButton("More", this);
     m_back = new QPushButton(this);
     m_back->setObjectName("back");
     m_more->hide();
@@ -278,7 +353,7 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     m_top = new QHBoxLayout;
     m_top->addWidget(m_tabs, 1);
     m_top->addWidget(m_search);
-    m_search->setFixedWidth(130);
+    updateSearchWidth();
     auto *bottom = new QHBoxLayout;
     bottom->addWidget(m_status);
     bottom->addWidget(m_shuffleAll);
@@ -286,19 +361,71 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     bottom->addStretch(1);
     bottom->addWidget(m_play);
     bottom->addWidget(m_enqueue);
+    bottom->addWidget(m_playAll);
     bottom->addWidget(m_folders);
     bottom->addWidget(m_rescan);
     bottom->addWidget(m_more);
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(2, 2, 2, 2);
+    auto *right = new QWidget;
+    auto *layout = new QVBoxLayout(right);
+    layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(4);
     layout->addLayout(m_top);
     layout->addWidget(m_back);
     layout->addWidget(m_pages, 1);
     layout->addLayout(bottom);
+    m_body = new QSplitter;
+    m_body->addWidget(m_treePane);
+    m_body->addWidget(right);
+    m_body->setStretchFactor(0, 0);
+    m_body->setStretchFactor(1, 1);
+    m_body->setChildrenCollapsible(false);
+    setTreeWidth(120);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(2, 2, 2, 2);
+    outer->addWidget(m_body);
 
+    connect(m_tree, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *item) {
+        if (!item || !item->data(0, Qt::UserRole).isValid()) return;
+        const int page = item->data(0, Qt::UserRole).toInt();
+        if (page == Devices)
+            m_devices->setCurrentWidget(m_devicePages.value(item->data(0, deviceIdRole).toString(), m_devices->widget(0)));
+        m_tabs->setCurrentIndex(page);
+    });
+    connect(m_tree, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *item) {
+        if (!item->data(0, Qt::UserRole).isValid()) m_tabs->setCurrentIndex(Tracks); // Local Media itself
+    });
+    connect(m_libraryButton, &QPushButton::clicked, this, &LibraryView::showLibraryMenu);
+    connect(m_playAll, &QPushButton::clicked, this, [this] { act(PlayAll); });
+    connect(m_playlistView, &QListWidget::itemSelectionChanged, this, [this] { updateButtons(); });
+    connect(m_playlistView, &QListWidget::itemDoubleClicked, this, [this] { act(Play); });
+    connect(m_radio, &RadioView::playRequested, this, [this] { act(Play); });
+    connect(m_radio, &RadioView::changed, this, [this] {
+        if (tab() != Radio) return;
+        updateButtons();
+        updateStatus();
+    });
     connect(m_tabs, &QTabBar::currentChanged, this, [this] {
         m_opened = false;
+        const bool radio = tab() == Radio;
+        if (radio != m_searchesRadio) {
+            m_searchesRadio = radio;
+            const QSignalBlocker quiet(m_search);
+            const QString text = m_search->text();
+            m_search->setText(m_otherSearch);
+            m_otherSearch = text;
+        }
+        const auto pageOf = [](const QTreeWidgetItem *item) {
+            const QVariant page = item ? item->data(0, Qt::UserRole) : QVariant();
+            return page.isValid() ? page.toInt() : -1;
+        };
+        for (QTreeWidgetItemIterator it(m_tree); *it && pageOf(m_tree->currentItem()) != tab(); ++it) {
+            if (pageOf(*it) != tab()) continue;
+            // The tab brings back the phone that it showed last.
+            QTreeWidgetItem *phone = tab() == Devices ? deviceRow(m_devicePages.key(m_devices->currentWidget())) : nullptr;
+            m_tree->setCurrentItem(phone ? phone : *it);
+        }
+        if (radio) m_radio->open();
+        if (tab() == Playlists) findPlaylists();
         rebuild();
     });
     connect(m_back, &QPushButton::clicked, this, [this] { openGroup(false); });
@@ -330,7 +457,9 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_groupList),
                                     static_cast<QAbstractItemView *>(m_albumPane),
                                     static_cast<QAbstractItemView *>(m_trackView),
-                                    static_cast<QAbstractItemView *>(m_folderView)}) {
+                                    static_cast<QAbstractItemView *>(m_folderView),
+                                    static_cast<QAbstractItemView *>(m_playlistView),
+                                    static_cast<QAbstractItemView *>(m_radio->stationList())}) {
         view->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(view, &QWidget::customContextMenuRequested, this,
                 [this, view](const QPoint &pos) { showContextMenu(view->viewport(), pos); });
@@ -353,15 +482,137 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
         const QString widest = QLocale().toString(total);
         m_status->setMinimumWidth(qMin(width() / 4, m_status->fontMetrics().horizontalAdvance(
             QStringLiteral("Scanning %1 of %1").arg(widest))));
+        if (ownPage()) return;
         showStatus(QStringLiteral("Scanning %1 of %2")
                               .arg(QLocale().toString(done), QLocale().toString(total)));
     });
     connect(m_index, &MediaIndex::scanFinished, this, [this] { updateStatus(); });
     setFolderRoot();
+    setTree(true);
+    m_tree->setCurrentItem(local->child(0));
+    rebuild();
+}
+
+LibraryView::~LibraryView() {
+    if (!m_playlistSearch) return;
+    m_playlistSearch->requestInterruption();
+    m_playlistSearch->wait();
+    delete m_playlistSearch;
+}
+
+void LibraryView::setTree(bool on) {
+    m_showTree = on;
+    m_treePane->setVisible(on);
+    m_tabs->setVisible(!on);
+    updateSearchWidth();
+    updatePanes();
+}
+
+void LibraryView::setDevicesPage(QWidget *page) {
+    QWidget *old = m_devices->widget(0);
+    const bool shown = m_devices->currentWidget() == old;
+    m_devices->insertWidget(0, page);
+    if (shown) m_devices->setCurrentWidget(page);
+    m_devices->removeWidget(old);
+    delete old;
+    m_ownDevicesPage = true;
+    updateTabs();
+}
+
+QTreeWidgetItem *LibraryView::deviceRow(const QString &id) const {
+    for (int i = 0; !id.isEmpty() && i < m_devicesRow->childCount(); ++i) {
+        if (m_devicesRow->child(i)->data(0, deviceIdRole).toString() == id) return m_devicesRow->child(i);
+    }
+    return nullptr;
+}
+
+void LibraryView::addDevice(const QString &id, const QString &name, QWidget *page) {
+    QTreeWidgetItem *row = deviceRow(id);
+    if (!row) {
+        row = new QTreeWidgetItem(m_devicesRow);
+        row->setData(0, Qt::UserRole, int(Devices));
+        row->setData(0, deviceIdRole, id);
+    }
+    row->setText(0, name);
+    row->setToolTip(0, name);
+    QWidget *old = m_devicePages.value(id);
+    if (old != page) {
+        m_devices->addWidget(page);
+        // Without the pane there is no row to click, so the first phone comes up by itself.
+        const bool show = old ? m_devices->currentWidget() == old : m_devicePages.isEmpty() && !m_showTree;
+        if (show) m_devices->setCurrentWidget(page);
+        m_devicePages.insert(id, page);
+        delete old;
+    }
+    updateTabs();
+}
+
+void LibraryView::removeDevice(const QString &id) {
+    QTreeWidgetItem *row = deviceRow(id);
+    if (!row) return;
+    if (m_tree->currentItem() == row) m_tree->setCurrentItem(m_devicesRow);
+    delete row;
+    delete m_devicePages.take(id);
+    if (!m_devicePages.values().contains(m_devices->currentWidget())) m_devices->setCurrentIndex(0);
+    updateTabs();
+}
+
+// The pane always has every row. A Devices tab with nothing to show would only
+// take room, and on a phone the tabs fit without Playlists.
+void LibraryView::updateTabs() {
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+    m_tabs->setTabVisible(Devices, m_ownDevicesPage || !m_devicePages.isEmpty());
+    m_tabs->setTabVisible(Playlists, !m_compact);
+#endif
+}
+
+int LibraryView::treeWidth() const {
+    return m_body->sizes().value(0);
+}
+
+void LibraryView::setTreeWidth(int width) {
+    const int total = qMax(m_body->width(), width + 1);
+    m_body->setSizes({width, total - width});
+}
+
+void LibraryView::updateSearchWidth() {
+    const bool wide = m_compact || m_showTree;
+    m_search->setMinimumWidth(wide ? 0 : 130);
+    m_search->setMaximumWidth(wide ? QWIDGETSIZE_MAX : 130);
+}
+
+void LibraryView::findPlaylists() {
+    if (m_playlistSearch) return;
+    const QStringList folders = m_index->folders();
+    const QString last = QSettings(configPath(), QSettings::IniFormat).value(kPlaylistDirKey).toString();
+    auto found = std::make_shared<QStringList>();
+    QThread *thread = QThread::create([folders, last, found] { *found = playlistFiles(folders, last); });
+    m_playlistSearch = thread;
+    connect(thread, &QThread::finished, this, [this, thread, found] {
+        m_playlistSearch = nullptr;
+        thread->deleteLater();
+        showPlaylists(*found);
+    });
+    thread->start();
+}
+
+void LibraryView::showPlaylists(const QStringList &files) {
+    const QListWidgetItem *current = m_playlistView->currentItem();
+    const QString chosen = current ? current->data(Qt::UserRole).toString() : QString();
+    m_playlistView->clear();
+    for (const QString &file : files) {
+        auto *item = new QListWidgetItem(QFileInfo(file).completeBaseName(), m_playlistView);
+        item->setData(Qt::UserRole, file);
+        item->setToolTip(file);
+        if (file == chosen) m_playlistView->setCurrentItem(item);
+    }
     rebuild();
 }
 
 void LibraryView::setColors(const LibraryColors &colors) {
+    for (QPushButton *button : {m_coverToggle, m_shuffleAll, m_shuffle, m_play, m_playAll, m_enqueue,
+                                m_rescan, m_folders, m_more, m_libraryButton})
+        static_cast<SkinButton *>(button)->setLook(colors.button);
     m_groupList->setColors(colors.list, colors.listText);
     m_albumPane->setColors(colors.list, colors.listText);
     // Halfway between a button and its text, for buttons that are off
@@ -372,6 +623,10 @@ void LibraryView::setColors(const LibraryColors &colors) {
         "* { color: @windowText; font-size: 11px; }"
         "QListView, QTreeView, QLineEdit { background: @list; color: @text; border: 1px solid @line; }"
         "QListView::item:selected, QTreeView::item:selected { background: @selection; color: @picked; }"
+        "#libraryTree { show-decoration-selected: 0; outline: 0; }"
+        "#libraryTree::item { padding: 1px 3px; }"
+        "#libraryTree::item:selected { background: @text; color: @list; }"
+        "QSplitter::handle { background: transparent; }"
         "QHeaderView { background: @header; }"
         "QHeaderView::section { background: @header; color: @headText; border: none;"
         " border-right: 1px solid @line; padding: 2px 4px; }"
@@ -403,6 +658,8 @@ void LibraryView::setColors(const LibraryColors &colors) {
     for (const auto &name : names)
         style.replace(QLatin1String(name.first), name.second.name());
     setStyleSheet(style);
+    m_colors = colors;
+    emit colorsChanged(colors);
 }
 
 void LibraryView::setAlbumCovers(bool on) {
@@ -475,8 +732,17 @@ void LibraryView::rebuild() {
             m_matches.append(i);
     }
 
-    m_pages->setCurrentIndex(current == Folders ? 1 : 0);
-    m_search->setEnabled(current != Folders);
+    m_pages->setCurrentIndex(current == Folders ? 1 : current == Playlists ? 2 : current == Radio ? 3 : current == Devices ? 4 : 0);
+    if (current == Radio) m_radio->search(m_search->text());
+    for (int i = 0; current == Playlists && i < m_playlistView->count(); ++i) {
+        QListWidgetItem *item = m_playlistView->item(i);
+        const bool match = std::all_of(words.cbegin(), words.cend(), [item](const QString &word) {
+            return item->text().contains(word, Qt::CaseInsensitive);
+        });
+        item->setHidden(!match);
+        if (!match) item->setSelected(false);
+    }
+    m_search->setEnabled(current != Folders && current != Devices);
 
     const QSignalBlocker blocker(m_groupList);
     m_groupList->clear();
@@ -611,7 +877,7 @@ void LibraryView::showTracks() {
 
 void LibraryView::updatePanes() {
     const Tab current = tab();
-    const bool groups = current != Tracks && current != Folders;
+    const bool groups = current == Artists || current == Albums || current == Genres;
     m_groupPane->setVisible(groups && !(m_compact && m_opened));
     m_trackPane->setVisible(!groups || !m_compact || m_opened);
     m_back->setVisible(m_compact && groups && m_opened);
@@ -628,12 +894,19 @@ void LibraryView::updatePanes() {
     m_trackView->setColumnHidden(M::Number, m_compact);
     // Without a folder there is nothing to shuffle yet.
     const bool empty = m_index->folders().isEmpty();
-    for (QWidget *w : {static_cast<QWidget *>(m_shuffle), static_cast<QWidget *>(m_rescan),
-                       static_cast<QWidget *>(m_status)})
-        w->setVisible(!m_compact);
-    m_folders->setVisible(!m_compact || empty);
-    m_shuffleAll->setVisible(!m_compact || !empty);
-    m_more->setVisible(m_compact);
+    // Stations and playlist files are not shuffled, and need no music folder.
+    // With the pane on the left, its Library button has the folders and Rescan.
+    const bool own = ownPage();
+    const bool lists = current != Devices;
+    m_status->setVisible(!m_compact && lists);
+    m_play->setVisible(lists);
+    m_enqueue->setVisible(lists);
+    m_shuffle->setVisible(!m_compact && !own && !(m_showTree && empty));
+    m_rescan->setVisible(!m_compact && !m_showTree && !own);
+    m_folders->setVisible(!own && (empty || (!m_compact && !m_showTree)));
+    m_shuffleAll->setVisible(!own && (!m_compact || !empty));
+    m_playAll->setVisible(m_showTree && !own && current != Folders);
+    m_more->setVisible(m_compact && lists);
 }
 
 void LibraryView::openGroup(bool open) {
@@ -650,8 +923,9 @@ void LibraryView::setCompact(bool on) {
     m_compact = on;
     m_opened = on && m_groupList->selectionModel()->hasSelection();
     m_top->setDirection(on ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-    m_search->setMinimumWidth(on ? 0 : 130);
-    m_search->setMaximumWidth(on ? QWIDGETSIZE_MAX : 130);
+    updateSearchWidth();
+    m_radio->setCompact(on);
+    updateTabs();
     m_tabs->setExpanding(on);
     m_tabs->setTabText(Tracks, on ? "Songs" : "All tracks");
     m_tabs->setUsesScrollButtons(!on);
@@ -662,7 +936,8 @@ void LibraryView::setCompact(bool on) {
     for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_groupList),
                                     static_cast<QAbstractItemView *>(m_albumPane),
                                     static_cast<QAbstractItemView *>(m_trackView),
-                                    static_cast<QAbstractItemView *>(m_folderView)}) {
+                                    static_cast<QAbstractItemView *>(m_folderView),
+                                    static_cast<QAbstractItemView *>(m_playlistView)}) {
         setFingerScroll(view, on);
     }
     if (!on) m_trackView->setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
@@ -678,13 +953,14 @@ void LibraryView::setCompact(bool on) {
 void LibraryView::showMore() {
     QMenu menu(this);
     menu.setStyleSheet(waMenuStyle());
-    QAction *shuffle = menu.addAction(m_shuffle->text());
-    shuffle->setEnabled(m_shuffle->isEnabled());
+    QAction *shuffle = ownPage() ? nullptr : menu.addAction(m_shuffle->text());
+    if (shuffle) shuffle->setEnabled(m_shuffle->isEnabled());
     menu.addSeparator();
     QAction *folders = menu.addAction(m_folders->text());
     QAction *rescan = menu.addAction(m_rescan->text());
     const QSize size = menu.sizeHint();
     const QAction *chosen = menu.exec(m_more->mapToGlobal(QPoint(m_more->width() - size.width(), -size.height() - 2)));
+    if (!chosen) return;
     if (chosen == shuffle) act(Shuffle);
     else if (chosen == folders) chooseFolders();
     else if (chosen == rescan) m_rescan->click();
@@ -692,6 +968,14 @@ void LibraryView::showMore() {
 
 void LibraryView::updateButtons() {
     const Tab current = tab();
+    if (ownPage()) {
+        const bool any = current == Radio ? !m_radio->stationList()->selectedItems().isEmpty()
+                                          : !m_playlistView->selectedItems().isEmpty();
+        m_shuffle->setEnabled(false);
+        m_play->setEnabled(any);
+        m_enqueue->setEnabled(any);
+        return;
+    }
     const bool filtered = !m_search->text().trimmed().isEmpty();
     m_shuffleAll->setText(filtered && current != Folders ? "Shuffle results" : "Shuffle all");
     m_shuffleAll->setEnabled(current == Folders ? !m_index->tracks().isEmpty()
@@ -713,10 +997,15 @@ void LibraryView::updateButtons() {
     const bool canPlay = current == Folders ? chosen > 0 : !m_model->tracks().isEmpty();
     m_play->setEnabled(canPlay);
     m_enqueue->setEnabled(canPlay);
+    m_playAll->setEnabled(canPlay);
 }
 
 void LibraryView::showStatus(const QString &text) {
     m_status->setText(text);
+    if (tab() == Radio) {
+        m_search->setPlaceholderText(m_compact ? text : QStringLiteral("Search stations"));
+        return;
+    }
     // The compact view has no line for it. A hint in the search field says it there.
     const bool count = !m_index->isScanning() && !m_index->folders().isEmpty();
     m_search->setPlaceholderText(!m_compact ? "Search" : count ? "Search " + trackCountText(m_index->tracks().size()) : text);
@@ -724,6 +1013,18 @@ void LibraryView::showStatus(const QString &text) {
 
 void LibraryView::updateStatus() {
     updatePanes();
+    if (tab() == Devices) return;
+    if (tab() == Radio) {
+        showStatus(m_radio->status());
+        return;
+    }
+    if (tab() == Playlists) {
+        const int count = m_playlistView->count();
+        showStatus(m_playlistSearch ? QStringLiteral("Looking for playlists...")
+                   : count == 0 ? QStringLiteral("No playlists in the music folders")
+                   : count == 1 ? QStringLiteral("1 playlist") : QStringLiteral("%1 playlists").arg(count));
+        return;
+    }
     if (m_index->isScanning()) {
         showStatus("Scanning...");
         return;
@@ -740,6 +1041,27 @@ void LibraryView::updateStatus() {
 }
 
 void LibraryView::act(Action action) {
+    if (tab() == Radio) {
+        const QVector<RadioStation> stations = m_radio->chosen();
+        if (stations.isEmpty()) return;
+        QVector<LibraryTrack> rows;
+        for (const RadioStation &station : stations) {
+            LibraryTrack row;
+            row.path = station.url;
+            row.title = station.name;
+            rows.append(row);
+        }
+        if (action != Enqueue) m_radio->countPlay(stations.first());
+        emit stationsRequested(rows, action != Enqueue);
+        return;
+    }
+    if (tab() == Devices) return;
+    if (tab() == Playlists) {
+        const auto chosen = m_playlistView->selectedItems();
+        if (!chosen.isEmpty())
+            emit playlistRequested(chosen.first()->data(Qt::UserRole).toString(), action != Enqueue);
+        return;
+    }
     const auto send = [this, action](const QVector<LibraryTrack> &tracks) {
         if (tracks.isEmpty())
             return;
@@ -761,7 +1083,7 @@ void LibraryView::act(Action action) {
     for (const QModelIndex &row : m_trackView->selectionModel()->selectedRows())
         rows.append(row.row());
     // The group button names the group, so songs picked on the right don't narrow it.
-    if (rows.isEmpty() || (action == Shuffle && tab() != Tracks)) {
+    if (rows.isEmpty() || action == PlayAll || (action == Shuffle && tab() != Tracks)) {
         send(m_model->tracks());
         return;
     }
@@ -790,8 +1112,8 @@ void LibraryView::showContextMenu(QWidget *view, const QPoint &pos) {
     menu.setStyleSheet(waMenuStyle());
     QAction *play = menu.addAction(m_play->text());
     play->setEnabled(m_play->isEnabled());
-    QAction *shuffle = menu.addAction(m_shuffle->text());
-    shuffle->setEnabled(m_shuffle->isEnabled());
+    QAction *shuffle = ownPage() ? nullptr : menu.addAction(m_shuffle->text());
+    if (shuffle) shuffle->setEnabled(m_shuffle->isEnabled());
     QAction *enqueue = menu.addAction(m_enqueue->text());
     enqueue->setEnabled(m_enqueue->isEnabled());
     QHash<const QAction *, int> sizes;
@@ -806,6 +1128,7 @@ void LibraryView::showContextMenu(QWidget *view, const QPoint &pos) {
         }
     }
     const QAction *chosen = menu.exec(view->mapToGlobal(pos));
+    if (!chosen) return;
     if (chosen == play) act(Play);
     else if (chosen == shuffle) act(Shuffle);
     else if (chosen == enqueue) act(Enqueue);
@@ -815,27 +1138,43 @@ void LibraryView::showContextMenu(QWidget *view, const QPoint &pos) {
 void LibraryView::chooseFolders() {
     QMenu menu(this);
     menu.setStyleSheet(waMenuStyle());
-    QAction *add = menu.addAction("Add folder...");
-    if (!m_index->folders().isEmpty())
-        menu.addSeparator();
-    QHash<QAction *, QString> removals;
-    for (const QString &folder : m_index->folders())
-        removals.insert(menu.addAction("Remove " + folder), folder);
-    QAction *chosen = menu.exec(QCursor::pos());
-    if (!chosen)
-        return;
-    QStringList folders = m_index->folders();
-    if (chosen == add) {
+    addFolderActions(&menu);
+    menu.exec(QCursor::pos());
+}
+
+void LibraryView::showLibraryMenu() {
+    QMenu menu(this);
+    menu.setStyleSheet(waMenuStyle());
+    addFolderActions(&menu);
+    menu.addSeparator();
+    connect(menu.addAction("Rescan"), &QAction::triggered, m_rescan, &QPushButton::click);
+    connect(menu.addAction("Read every file again"), &QAction::triggered, this, [this] {
+        m_covers->clear();
+        m_index->rescan(true);
+        updateStatus();
+    });
+    menu.exec(m_libraryButton->mapToGlobal(QPoint(0, -menu.sizeHint().height())));
+}
+
+void LibraryView::addFolderActions(QMenu *menu) {
+    const auto change = [this](const QStringList &folders) {
+        m_index->setFolders(folders);
+        updateStatus();
+    };
+    connect(menu->addAction("Add folder..."), &QAction::triggered, this, [this, change] {
+        const QStringList folders = m_index->folders();
         const QString folder = QFileDialog::getExistingDirectory(
             this, "Add a music folder", folders.value(0, QDir::homePath()));
-        if (folder.isEmpty())
-            return;
-        folders << folder;
-    } else {
-        folders.removeAll(removals.value(chosen));
+        if (!folder.isEmpty()) change(folders + QStringList(folder));
+    });
+    if (!m_index->folders().isEmpty()) menu->addSeparator();
+    for (const QString &folder : m_index->folders()) {
+        connect(menu->addAction("Remove " + folder), &QAction::triggered, this, [this, change, folder] {
+            QStringList folders = m_index->folders();
+            folders.removeAll(folder);
+            change(folders);
+        });
     }
-    m_index->setFolders(folders);
-    updateStatus();
 }
 
 void LibraryView::setFolderRoot() {

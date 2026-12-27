@@ -255,6 +255,7 @@ Stored in `winamp.conf` under `[RecentFiles]` (see above). Updated as local file
 | Multimedia backend | GStreamer/FFmpeg packages determine format support. On Qt 6.8 and newer the player does not cancel an in-flight FFmpeg open: a new track or quit waits for that open to finish or fail, and the completion is delivered before the player is destroyed |
 | Qt version | Spectrum, EQ processing, Milkdrop PCM, and balance need Qt 6.8 (`QAudioBufferOutput`). Older Qt plays through `QAudioOutput`. Dragging balance appends ` (NO TAP)` |
 | DBus session bus | Required for MPRIS2. The interface is registered only on Qt 6 with Qt DBus, as `org.mpris.MediaPlayer2.winamp` |
+| `WINAMP_RADIO_SERVER` | Address of another server with the Radio Browser API for Internet Radio, such as `https://de1.api.radio-browser.info`. Unset, one of the public servers is chosen |
 | `APPIMAGE_EXTRACT_AND_RUN` | Set to `1` to run the AppImage without FUSE |
 
 ---

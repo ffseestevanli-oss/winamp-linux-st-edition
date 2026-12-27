@@ -123,7 +123,7 @@ public:
         setWindowTitle(TR("win.library.title", "Winamp Library"));
         waSetPanelFlags(this);
         setAttribute(Qt::WA_DeleteOnClose, false);  // Don't delete on close, just hide
-        resize(620, 400);
+        resize(740, 400);
         setMinimumSize(560, 232);  // the bottom row needs this width; as tall as the player with its equalizer
         
         index = new MediaIndex(MediaIndex::defaultCacheFile(), this);
@@ -132,6 +132,8 @@ public:
         SkinCursors::instance().set(view, "NORMAL");  // do not inherit the frame's resize cursor
         connect(view, &LibraryView::playRequested, this, &MediaLibraryWindow::playRequested);
         connect(view, &LibraryView::enqueueRequested, this, &MediaLibraryWindow::enqueueRequested);
+        connect(view, &LibraryView::stationsRequested, this, &MediaLibraryWindow::stationsRequested);
+        connect(view, &LibraryView::playlistRequested, this, &MediaLibraryWindow::playlistRequested);
         
         setMouseTracking(true);  // resize cursors on hover
         refreshSkin();
@@ -143,17 +145,24 @@ public:
     }
     
     MediaIndex *mediaIndex() const { return index; }
+    LibraryView *libraryView() const { return view; }
     void setDock(PanelDock *panelDock) { dock = panelDock; }
     void saveSettings(QSettings &s) const {
         s.setValue("Library/albumCovers", view->albumCovers());
         s.setValue("Library/paneCoverSize", view->paneCoverSize());
+        s.setValue("Library/treeWidth", treeWidth());
         s.setValue("Library/size", embedded ? floatingGeometry.size() : size());
     }
     void loadSettings(QSettings &s) {
         view->setAlbumCovers(s.value("Library/albumCovers", true).toBool());
         view->setPaneCoverSize(s.value("Library/paneCoverSize").toInt());
-        if (!embedded)
-            resize(s.value("Library/size", size()).toSize().expandedTo(minimumSize()));
+        if (!embedded) {
+            QSize saved = s.value("Library/size", size()).toSize();
+            // Saved before the pane on the left was there. Make room for it.
+            if (s.contains("Library/size") && !s.contains("Library/treeWidth")) saved.rwidth() += savedTreeWidth;
+            resize(saved.expandedTo(minimumSize()));
+        }
+        savedTreeWidth = qBound(90, s.value("Library/treeWidth", savedTreeWidth).toInt(), 300);
     }
     
     // Pick up gen.bmp / genex.bmp from the skin that is loaded now.
@@ -185,6 +194,7 @@ public:
         colors.selectionText = theme.accentText;
         colors.header = theme.button;
         colors.headerText = theme.buttonText;
+        colors.button = SkinButtonLook::fromClassicSkin(theme);
         view->setColors(colors);
         updateLayout();
         update();
@@ -197,6 +207,8 @@ public:
         embedded = bool(host);
         if (host) {
             floatingGeometry = geometry();
+            savedTreeWidth = treeWidth();
+            view->setTree(false);
             floatingParent = parentWidget();
             floatingMinimum = minimumSize();
             setMinimumSize(0, 0);
@@ -207,6 +219,8 @@ public:
             setParent(floatingParent, Qt::Tool | Qt::FramelessWindowHint);
             setMinimumSize(floatingMinimum);
             setGeometry(floatingGeometry);
+            view->setTree(true);
+            placeTree = true;
             refreshSkin();
         }
         updateLayout();
@@ -221,6 +235,8 @@ public:
 signals:
     void playRequested(const QVector<LibraryTrack> &tracks, int start, bool shuffle);
     void enqueueRequested(const QVector<LibraryTrack> &tracks);
+    void stationsRequested(const QVector<LibraryTrack> &stations, bool play);
+    void playlistRequested(const QString &file, bool play);
     
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -305,6 +321,10 @@ protected:
     void showEvent(QShowEvent *event) override {
         refreshSkin();
         QWidget::showEvent(event);
+        if (placeTree && !embedded) {
+            placeTree = false;
+            view->setTreeWidth(savedTreeWidth);
+        }
     }
     
     void changeEvent(QEvent *event) override {
@@ -545,7 +565,12 @@ private:
         }
     }
     
+    // The pane has its real width only after the window was shown.
+    int treeWidth() const { return embedded || placeTree ? savedTreeWidth : view->treeWidth(); }
+
     LibraryView *view = nullptr;
+    int savedTreeWidth = 120;
+    bool placeTree = true;
     MediaIndex *index = nullptr;
     bool hasFrame = false;
     bool fromPlaylist = false;  // the frame is made of the playlist's
