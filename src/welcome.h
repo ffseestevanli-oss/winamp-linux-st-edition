@@ -48,6 +48,7 @@ private:
     void go(int page);
     void next();
     void setColor(const QString &id);
+    static bool hasColor(const QString &skin);
     void restyle();
     void updateFolders();
     void updateScan(int done, int total);
@@ -59,7 +60,7 @@ private:
     QWidget *m_dots;
     QVector<SkinCard *> m_cards;
     QBoxLayout *m_lookLayout = nullptr;
-    QBoxLayout *m_pair = nullptr;       // Party and Retro
+    QVector<QBoxLayout *> m_pairs;      // the smaller cards, two in a row
     QWidget *m_palette = nullptr;
     QLabel *m_colorName = nullptr;
     QVector<QToolButton *> m_swatches;

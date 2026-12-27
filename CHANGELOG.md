@@ -8,9 +8,14 @@ Release package text that only repeats the distro matrix is summarized, not copi
 
 ## Unreleased (Steventechno Edition, build 22)
 
+### Added
+
+- Steventechno Retro Sober: the glossy buttons and Bento layout of Retro Party in greys, with the same choice of colors as Steventechno Sober.
+
 ### Changed
 
-- Steventechno Glossy Retro follows the layout of Winamp's Bento: a strip with the player, song details and playlist, and the library or visualization below. The equalizer moved from a tab to the song details panel. The playlist can grow to the height of the window, and the window can shrink to the strip.
+- Steventechno Glossy Retro is now called Steventechno Retro Party. A saved choice of the old name still works. The Skins menu lists the four Steventechno skins first, and Winamp Default is called Winamp Classic.
+- Steventechno Retro Party follows the layout of Winamp's Bento: a strip with the player, song details and playlist, and the library or visualization below. The equalizer moved from a tab to the song details panel. The playlist can grow to the height of the window, and the window can shrink to the strip.
 - File, Play, Options, View and Help in Bento's title bar each open their own menu instead of the whole one. The size of Bento's playlist is remembered.
 
 ### Fixed

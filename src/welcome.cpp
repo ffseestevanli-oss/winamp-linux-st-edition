@@ -32,7 +32,8 @@ constexpr QRgb kDark = 0xff121214;
 
 const QString kSober = QLatin1String(kDefaultSkin);
 const QString kParty = QStringLiteral("builtin:Steventechno-Party");
-const QString kRetro = QStringLiteral("builtin:Steventechno-Glossy-Retro");
+const QString kRetroParty = QStringLiteral("builtin:Steventechno-Retro-Party");
+const QString kRetroSober = QStringLiteral("builtin:Steventechno-Retro-Sober");
 
 // Left to right, then on to the next line
 class FlowLayout : public QLayout {
@@ -259,9 +260,9 @@ WelcomeWindow::WelcomeWindow(MediaIndex *index, const QString &skin, const QStri
     // The skin in use, or the first one there is
     SkinCard *chosen = m_cards.value(0);
     for (SkinCard *card : std::as_const(m_cards))
-        if (card->skin == skin) chosen = card;
+        if (card->skin == currentSkinPath(skin)) chosen = card;
     if (chosen) chosen->radio->setChecked(true);
-    if (m_palette) m_palette->setVisible(this->skin() == kSober);
+    if (m_palette) m_palette->setVisible(hasColor(this->skin()));
     setColor(m_color);
 
     setMinimumSize(300, 320);
@@ -351,30 +352,40 @@ QWidget *WelcomeWindow::createLook() {
         stay.setRetainSizeWhenHidden(true);
         m_palette->setSizePolicy(stay);
         sober->side->addWidget(m_palette);
-        connect(sober->radio, &QRadioButton::toggled, m_palette, &QWidget::setVisible);
         layout->addWidget(sober);
     }
 
-    m_pair = new QBoxLayout(QBoxLayout::LeftToRight);
-    m_pair->setSpacing(10);
+    // The rest stand two in a row.
+    const auto addSmall = [&](const QString &skin, const char *name, const char *words, const QPixmap &picture) {
+        if (m_pairs.isEmpty() || m_pairs.last()->count() == 2) {
+            m_pairs.append(new QBoxLayout(QBoxLayout::LeftToRight));
+            m_pairs.last()->setSpacing(10);
+            layout->addLayout(m_pairs.last());
+        }
+        m_pairs.last()->addWidget(addCard(skin, name, words, picture), 1);
+    };
     if (!resolveSkinForLoad(kParty).isEmpty())
-        m_pair->addWidget(addCard(kParty, "Steventechno Party", "Frosted glass, rainbow edges and colorful buttons.",
-                                  skinPicture(kParty)), 1);
-    if (!resolveSkinForLoad(kRetro).isEmpty())
-        m_pair->addWidget(addCard(kRetro, "Steventechno Retro", "Solid panels and glossy buttons.",
-                                  skinPicture(kRetro)), 1);
-    layout->addLayout(m_pair);
+        addSmall(kParty, "Steventechno Party", "Frosted glass, rainbow edges and colorful buttons.", skinPicture(kParty));
+    if (!resolveSkinForLoad(kRetroParty).isEmpty())
+        addSmall(kRetroParty, "Steventechno Retro Party", "Glossy rainbow buttons, laid out like Winamp's Bento.",
+                 skinPicture(kRetroParty));
+    if (!resolveSkinForLoad(kRetroSober).isEmpty())
+        addSmall(kRetroSober, "Steventechno Retro Sober", "The same in greys, with the color you choose.", QPixmap());
     const QString classic = defaultClassicSkinDir();
     if (!classic.isEmpty())
-        layout->addWidget(addCard(classic, "Winamp Classic", "The one you remember, with separate windows that snap together.",
-                                  classicSkinPicture(classic)));
+        addSmall(classic, "Winamp Classic", "The one you remember, with separate windows that snap together.",
+                 classicSkinPicture(classic));
     layout->addStretch();
 
     auto *group = new QButtonGroup(this);
     for (SkinCard *card : std::as_const(m_cards)) {
         card->side->addStretch();
         group->addButton(card->radio);
-        connect(card->radio, &QRadioButton::toggled, this, [this](bool on) { if (on) restyle(); });
+        connect(card->radio, &QRadioButton::toggled, this, [this](bool on) {
+            if (!on) return;
+            if (m_palette) m_palette->setVisible(hasColor(skin()));
+            restyle();
+        });
     }
     return scrolling(page);
 }
@@ -538,17 +549,20 @@ void WelcomeWindow::setColor(const QString &id) {
 
     // The picture is a screenshot. A second one, drawn in greys and pure red,
     // covers all of it that follows the color.
-    if (!m_soberDir.isEmpty() && !m_cards.isEmpty()) {
-        QPixmap picture = skinPicture(kSober);
-        QImage colored = skinPicture(kSober, "preview-accent.png").toImage();
+    for (SkinCard *card : std::as_const(m_cards)) {
+        if (!hasColor(card->skin)) continue;
+        QPixmap picture = skinPicture(card->skin);
+        QImage colored = skinPicture(card->skin, "preview-accent.png").toImage();
         if (!picture.isNull() && !colored.isNull()) {
             SkinAccent::fromId(m_color).tint(colored, "x");
             QPainter(&picture).drawImage(picture.rect(), colored);
         }
-        m_cards.first()->setPicture(picture);
+        card->setPicture(picture);
     }
     restyle();
 }
+
+bool WelcomeWindow::hasColor(const QString &skin) { return skin == kSober || skin == kRetroSober; }
 
 void WelcomeWindow::restyle() {
     AppTheme t;
@@ -557,8 +571,8 @@ void WelcomeWindow::restyle() {
     t.text = t.baseText = t.buttonText = QColor(236, 236, 240);
     t.button = QColor(56, 56, 61);
     const QString now = skin();
-    t.accent = now == kSober ? SkinAccent::fromId(m_color).at(.5)
-             : now == kParty || now == kRetro ? QColor(255, 79, 216) : QColor(0xf5, 0x9b, 0x1c);
+    t.accent = hasColor(now) ? SkinAccent::fromId(m_color).at(.5)
+             : now == kParty || now == kRetroParty ? QColor(255, 79, 216) : QColor(0xf5, 0x9b, 0x1c);
     if (!t.accent.isValid()) t.accent = QColor(0x29, 0xa5, 0xd7);
     t.accentText = AppTheme::readable(QColor(kDark), t.accent);
     waApplyTheme(this, t);
@@ -592,13 +606,14 @@ void WelcomeWindow::resizeEvent(QResizeEvent *event) {
     const bool narrow = width() < kNarrow;
     const int margin = narrow ? 10 : 20;
     m_lookLayout->setContentsMargins(margin, 18, margin, 6);
-    if (m_pair) m_pair->setDirection(width() < kNarrowPair ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    for (QBoxLayout *pair : std::as_const(m_pairs))
+        pair->setDirection(width() < kNarrowPair ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     for (SkinCard *card : std::as_const(m_cards)) {
         const bool sober = card->skin == kSober;
         card->row->setDirection(sober && narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
         card->row->setSpacing(narrow ? 10 : 14);
         // Narrow: what the margins, the card's own and the scroll bar leave
         card->setPictureWidth(sober ? (narrow ? qMin(300, width() - 64) : 270)
-                                    : narrow ? qBound(56, width() - 260, 112) : 112);
+                                    : narrow ? qBound(40, width() - 276, 112) : 98);
     }
 }

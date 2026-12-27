@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- Steventechno Glossy Retro: a single-window skin that follows the layout of
+<!-- Steventechno Retro Party: a single-window skin that follows the layout of
      Winamp's Bento part by part: player, song details and playlist in a strip on top, pages below.
      All artwork is original and comes from tools/make_bento_skin.py. -->
 <WinampAbstractionLayer version="1.34">
   <skininfo>
     <version>1.0</version>
-    <name>Steventechno Glossy Retro</name>
+    <name>Steventechno Retro Party</name>
     <author>Steventechno Edition</author>
     <comment>DD Party rainbow colors with glossy buttons, in the layout of Bento</comment>
   </skininfo>

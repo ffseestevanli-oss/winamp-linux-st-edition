@@ -149,9 +149,10 @@ QString WinampWindow::panelStyle(LibraryColors &look) const {
             "QPushButton, QTabBar::tab, QTabBar QToolButton {border:1px solid %5;"
             "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %2,stop:0.5 %3,stop:1 %4);}"
             "QPushButton:hover, QTabBar::tab:selected, #allGroups:checked {color:%6;"
-            "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %5,stop:0.5 %4,stop:1 %5);}")
+            "background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %1,stop:0.49 %7,stop:0.5 %4,stop:1 %7);}")
             .arg(button("top"), button("middle"), button("bottom"), button("glow"), button("edge"),
-                 part("text.selected", Qt::white).name());
+                 part("text.selected", Qt::white).name(),
+                 button(layout.colors.contains("library.button.lit") ? "lit" : "edge"));
     else if (layout.colors.contains("library.button.flat"))
         style += QString(
             "QPushButton, QTabBar::tab, QTabBar QToolButton {border:none; padding:4px 6px; background:%1;}"

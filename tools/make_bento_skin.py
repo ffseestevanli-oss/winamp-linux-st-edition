@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the artwork of the Steventechno Glossy Retro and Steventechno Party skins, and of Steventechno Sober.
+"""Draw the artwork of the four skins: Steventechno Party and Sober, Retro Party and Retro Sober.
 
 Usage: tools/make_bento_skin.py
 Needs Pillow. Everything is original; nothing is copied from Winamp's Bento.
@@ -27,6 +27,7 @@ DIM = (226, 196, 224)
 # Sober is drawn in greys and pure red. The player swaps the red for the color
 # that was chosen, see SkinAccent in src/skin_color.h.
 KEY = (255, 0, 0)
+CALM = False  # while Retro Sober is drawn
 RAINBOW = [(255, 73, 83), (255, 150, 34), (255, 208, 65), (99, 249, 127), (59, 246, 157),
            (48, 205, 238), (87, 151, 255), (132, 100, 255), (204, 85, 233), MAGENTA]
 
@@ -81,14 +82,19 @@ def glass(w, h, top, bottom, light, strength):
     return img
 
 
-def plate(w, h, state, radius, tint=MAGENTA):
+def plate(w, h, state, radius, tint=None):
     """Button body for one of: normal, hover, down, active."""
+    tint = tint or MAGENTA
+    if CALM and state == "normal":
+        tint = grey(150)
     top, bottom, edge, strength = {
         "normal": (mix(PLUM, tint, .22), mix(NIGHT, PLUM, .75), mix(PLUM, tint, .62), .38),
         "hover": (mix(PLUM, tint, .48), mix(PLUM, tint, .16), mix(tint, (255, 255, 255), .25), .95),
         "down": (mix(NIGHT, PLUM, .6), NIGHT, tint, .75),
         "active": (mix(PLUM, tint, .85), mix(PLUM, tint, .55), mix(tint, (255, 255, 255), .45), .9),
     }[state]
+    if CALM and state == "active":  # dark enough for a white sign in the lightest color
+        top, bottom, strength = mix(PLUM, tint, .4), mix(PLUM, tint, .22), .35
     img = canvas(w, h)
     mask = Image.new("L", img.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius * S, fill=255)
@@ -141,7 +147,7 @@ def flat_caption_button(name, w, h, left_cut=0, right_cut=0, sober=False, icon=N
         save(img, f"{name}-{state}")
 
 def glossy_caption_button(name, w, h, left_cut=0, right_cut=0):
-    """Minimize, maximize and close as one strip of glass (Glossy Retro)."""
+    """Minimize, maximize and close as one strip of glass (Retro)."""
     for state in ("normal", "hover", "down"):
         img = canvas(w, h)
         shape = [(0, 0), (w, 0), (w, h - right_cut), (w - right_cut, h), (left_cut, h), (0, h - left_cut)]
@@ -254,13 +260,19 @@ def glyph(d, name, cx, cy, c):
         poly(d, cx, cy, [(2, -7), (-5, 1), (-1, 1), (-2, 7), (5, -1), (1, -1)], c)
 
 
-def icon_button(name, w, h, icons=None, radius=4, toggle=False, tint=MAGENTA):
-    states = {"normal": TEXT, "hover": TEXT, "down": mix(tint, TEXT, .4)}
-    if toggle:
-        states["active"] = (255, 255, 255)
-    for state, color in states.items():
+def sign(name, state, tint):
+    """The color of the sign on a glossy button. In Retro Sober, the player's own buttons wear the accent."""
+    if state == "down":
+        return mix(tint, TEXT, .4)
+    lit = ("prev", "play", "pause", "stop", "next", "eject", "bolt", "menu")
+    return mix(KEY, TEXT, .3) if CALM and state == "normal" and name in lit else TEXT
+
+
+def icon_button(name, w, h, icons=None, radius=4, toggle=False, tint=None):
+    tint = tint or MAGENTA
+    for state in ("normal", "hover", "down") + (("active",) if toggle else ()):
         img = plate(w, h, state, radius, tint)
-        glyph(ImageDraw.Draw(img), icons or name, w / 2, h / 2, color + (255,))
+        glyph(ImageDraw.Draw(img), icons or name, w / 2, h / 2, sign(name, state, tint) + (255,))
         save(img, f"{name}-{state}")
 
 
@@ -286,8 +298,8 @@ def joined(names, h, radius=5):
             img = plate(w + left + right, h, state, radius, tint).crop((left * S, 0, (left + w) * S, h * S))
             d = ImageDraw.Draw(img)
             if right:
-                d.rectangle(((w - 1) * S, S, w * S, (h - 1) * S - 1), fill=mix(NIGHT, tint, .45) + (255,))
-            color = (mix(tint, TEXT, .4) if state == "down" else TEXT) + (255,)
+                d.rectangle(((w - 1) * S, S, w * S, (h - 1) * S - 1), fill=(grey(30) if CALM else mix(NIGHT, tint, .45)) + (255,))
+            color = sign(name, state, tint) + (255,)
             if mark.isupper():
                 font = ImageFont.truetype(str(FONT), 8 * S)
                 d.text((w * S / 2, h * S / 2), mark, font=font, fill=color, anchor="mm")
@@ -314,7 +326,7 @@ def tab(name, label, w, h):
             mask = Image.new("L", img.size, 0)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * S - 1, (h + 8) * S), 5 * S, fill=255)
             top, bottom = (mix(PLUM, MAGENTA, .4), PLUM) if lit else (PLUM, mix(PLUM, NIGHT, .5))
-            img.paste(glass(w, h, top, bottom, MAGENTA, .7 if lit else .3), (0, 0), mask)
+            img.paste(glass(w, h, top, bottom, MAGENTA, (.35 if CALM else .7) if lit else .3), (0, 0), mask)
             d.rounded_rectangle((0, 0, w * S - 1, (h + 8) * S), 5 * S, outline=PINK + (255 if lit else 120,), width=S)
         if lit:
             img.paste(gradient((w - 10) * S, 2 * S, RAINBOW), (5 * S, 0))
@@ -367,7 +379,7 @@ def no_cover():
     save(img, "no-cover")
 
 
-def draw_glossy():
+def draw_retro():
     # The row of player buttons glows in rainbow order.
     joined([("prev", "prev", 32, RAINBOW[0], False), ("play", "play", 32, RAINBOW[1], False),
             ("pause", "pause", 32, RAINBOW[2], False), ("stop", "stop", 32, RAINBOW[4], False),
@@ -393,7 +405,7 @@ def draw_glossy():
     glossy_caption_button("minimize", 29, 20, left_cut=6)
     glossy_caption_button("maximize", 29, 20)
     glossy_caption_button("close", 46, 20, right_cut=6)
-    corners()
+    (sober_corners if CALM else corners)()
     icon_button("menu", 24, 18, radius=4)
     tab("library", "Media Library", 122, 23)
     tab("visualizer", "Visualization", 118, 23)
@@ -402,11 +414,10 @@ def draw_glossy():
     text_button("eq-presets", "PRESETS", 62, 17, 8)
     text_button("eq-reset", "RESET", 48, 17, 8)
     text_button("milkdrop", "OPEN MILKDROP", 124, 22)
-    thumb("seek-thumb", 14, 14)
-    thumb("volume-thumb", 12, 12)
-    thumb("eq-thumb", 16, 10)
+    for name, w, h in (("seek", 14, 14), ("volume", 12, 12), ("eq", 16, 10)):
+        (sober_thumb if CALM else thumb)(name + "-thumb", w, h)
     tracks()
-    no_cover()
+    (sober_no_cover if CALM else no_cover)()
 
 
 def flat(w, h, fill, radius):
@@ -699,10 +710,20 @@ def draw_sober():
     narrow_sober()
 
 
+def draw_retro_sober():
+    """Retro Party's buttons in greys, lit by the accent."""
+    greys = {"PLUM": grey(64), "NIGHT": grey(18), "DIM": grey(208), "MAGENTA": KEY, "PINK": KEY,
+             "RAINBOW": [KEY] * len(RAINBOW), "CALM": True}
+    before = {name: globals()[name] for name in greys}
+    globals().update(greys)
+    draw_retro()
+    globals().update(before)
+
+
 def main():
     global OUT
-    for skin, draw in (("Steventechno-Glossy-Retro", draw_glossy), ("Steventechno-Party", draw_party),
-                       ("Steventechno-Sober", draw_sober)):
+    for skin, draw in (("Steventechno-Party", draw_party), ("Steventechno-Sober", draw_sober),
+                       ("Steventechno-Retro-Party", draw_retro), ("Steventechno-Retro-Sober", draw_retro_sober)):
         OUT = ROOT / "skins" / skin / "images"
         OUT.mkdir(parents=True, exist_ok=True)
         draw()

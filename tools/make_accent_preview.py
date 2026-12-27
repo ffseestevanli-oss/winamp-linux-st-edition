@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Make skins/Steventechno-Sober/preview-accent.png from its screenshot.png.
+"""Make preview-accent.png of Steventechno Sober or Retro Sober from its screenshot.png.
 
-Usage: tools/make_accent_preview.py "#rrggbb"   (the color the screenshot was taken in)
+Usage: tools/make_accent_preview.py Steventechno-Sober "#rrggbb"   (the color the screenshot was taken in)
 Needs Pillow and numpy. The welcome setup lays this picture over the screenshot
 to show it in any color. It is in greys and pure red, like the artwork of the
 skin (see SkinAccent in src/skin_color.h). The cover and the close button have
@@ -14,10 +14,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageColor
 
-SKIN = Path(__file__).resolve().parent.parent / "skins" / "Steventechno-Sober"
-OWN = [(13, 30, 130, 147), (736, 2, 772, 18)]  # cover and close button: left, top, right, bottom
+SKIN = Path(__file__).resolve().parent.parent / "skins" / sys.argv[1]
+COVER = {"Steventechno-Sober": (13, 30, 130, 147), "Steventechno-Retro-Sober": (240, 31, 322, 113)}[sys.argv[1]]
+OWN = [COVER, (736, 2, 772, 18)]  # cover and close button: left, top, right, bottom
 
-accent = np.array(ImageColor.getrgb(sys.argv[1]), dtype=np.float64)
+accent = np.array(ImageColor.getrgb(sys.argv[2]), dtype=np.float64)
 shot = np.asarray(Image.open(SKIN / "screenshot.png").convert("RGB"), dtype=np.float64)
 # Each pixel is grey + share * accent. Solve the three channels for those two.
 system = np.stack([np.ones(3), accent / 255], axis=1)
