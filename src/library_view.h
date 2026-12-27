@@ -85,6 +85,8 @@ public:
     // Whether the Albums tab shows covers or names.
     void setAlbumCovers(bool on);
     bool albumCovers() const { return m_albumCovers; }
+    // How the chosen station is doing, shown in place of the number of stations
+    void setRadioNotice(const QString &text);
     // Cover size in the album pane of the Artists and Genres tabs, in pixels.
     void setPaneCoverSize(int side);
     int paneCoverSize() const;

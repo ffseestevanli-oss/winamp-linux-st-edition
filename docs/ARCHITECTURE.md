@@ -180,7 +180,7 @@ winamp-linux/
 ## Hardening
 
 - Compiler flags are listed in [BUILDING.md](BUILDING.md#compiler-flags).
-- HTTP streams: redirect policy, at most 5 redirects, 15 s transfer timeout.
+- HTTP streams: redirect policy, at most 5 redirects, 12 s transfer timeout. Winamp asks the server first (address check, redirects, link files, errors), closes that connection, and then FFmpeg opens the address it found.
 - Modern skin XML limits include depth and rejects a circular include.
 - Python plugins are not sandboxed (no seccomp, filesystem jail, or network policy).
 

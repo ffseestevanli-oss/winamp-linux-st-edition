@@ -259,6 +259,13 @@ void RadioView::load() {
 
 void RadioView::setStatus(const QString &text) {
     m_status = text;
+    m_notice.clear();
+    emit changed();
+}
+
+void RadioView::setNotice(const QString &text) {
+    if (text == m_notice) return;
+    m_notice = text;
     emit changed();
 }
 

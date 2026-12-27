@@ -1,4 +1,5 @@
 #pragma once
+#include <utility>
 #include <QWidget>
 #include <QMediaPlayer>
 #include <QMediaMetaData>
@@ -416,11 +417,6 @@ public:
             return;
         }
 
-        streamViaReplyActive = false;
-        streamDirectFallbackTried = false;
-        pendingStreamUrl = QUrl();
-        cleanupNetworkStream();
-
         // icy/ftp (and any other non-http(s) remote scheme) still reach a network backend,
         // so apply the same SSRF host guard used for http(s) streams (WA-001).
         validateStreamHostAsync(parsed, [this, url, parsed, generation](bool allowed) {
@@ -531,6 +527,10 @@ public slots:
         ++playbackGeneration;
         if (playlistWindow) playlistWindow->cancelFolderAutoplay();
         cueSeekPending = false;
+        if (streamStage != StreamIdle) { // still connecting
+            forgetStream();
+            metaTitle = streamName;
+        }
         player->stop();
     }
 
@@ -1185,28 +1185,27 @@ public:
 #endif
 
     void cleanupNetworkStream() {
-        if (streamReply) {
-            streamReply->abort();
-            streamReply->deleteLater();
-            streamReply = nullptr;
+        if (QNetworkReply *reply = std::exchange(streamReply, nullptr)) {
+            reply->disconnect(this);
+            reply->abort();
+            reply->deleteLater();
         }
     }
 
-    void fallbackToDirectStream() {
-        if (retiring || !player || !streamViaReplyActive || streamDirectFallbackTried || !pendingStreamUrl.isValid()) return;
-        streamDirectFallbackTried = true;
-        streamViaReplyActive = false;
-
+    // Another track takes over from a web stream that may still be opening.
+    void forgetStream() {
+        streamStage = StreamIdle;
+        pendingStreamUrl = QUrl();
         cleanupNetworkStream();
-        currentFile = pendingStreamUrl.toString();
-        waSetSource(player, pendingStreamUrl);
-        player->play();
-        updateTrayTooltip();
+        setRadioNotice({});
+    }
 
-        if (showSongNotifications && trayIcon) {
-            QString title = metaTitle.isEmpty() ? pendingStreamUrl.toString() : metaTitle;
-            trayIcon->showMessage("Winamp", title, QSystemTrayIcon::Information, 3000);
-        }
+    void setRadioNotice(const QString &text) {
+        if (mediaLibraryWindow) mediaLibraryWindow->libraryView()->setRadioNotice(text);
+    }
+
+    QString streamLabel() const {
+        return streamName.isEmpty() ? pendingStreamUrl.host() : streamName;
     }
 
     // Resolves url's host (or parses it directly if it's already an IP literal) and reports via
@@ -1330,13 +1329,30 @@ public:
                 reply->deleteLater();
                 if (!playbackCallbackCurrent(generation))
                     return;
+                const auto failed = [this, url, started](const QString &why) {
+                    if (*started) return; // another link of the same list plays
+                    streamName = metaTitle;
+                    pendingStreamUrl = url;
+                    streamFailed(why);
+                };
                 if (reply->error() != QNetworkReply::NoError) {
                     qWarning() << "Failed to fetch playlist:" << reply->errorString();
+                    failed("is not answering");
                     return;
                 }
-                const QStringList entries = playlistEntries(reply->readAll(), url);
+                const QByteArray data = reply->readAll();
+                if (isHlsPlaylist(data)) {
+                    // The pieces of one station, not a list of songs
+                    if (!*started) {
+                        *started = true;
+                        playHttpStream(url);
+                    }
+                    return;
+                }
+                const QStringList entries = playlistEntries(data, url);
                 if (entries.isEmpty()) {
                     qWarning() << "No playable entries found in playlist" << url;
+                    failed("has nothing to play");
                     return;
                 }
                 enqueuePlaylistEntries(entries, depth, generation, started);
@@ -1369,19 +1385,40 @@ public:
         enqueuePlaylistEntries(entries, depth, generation, started, tags);
     }
 
+    // Plays a web stream in two steps. Winamp first asks the server itself: that
+    // follows redirects past the address check and link files to their stream, and
+    // finds out why a station does not answer. FFmpeg then opens the address found.
+    // The answer is not handed on as a device: FFmpeg takes a pause in the data for
+    // the end of the file, so that never played a live stream.
     void playHttpStream(const QUrl &url) {
         const quint64 generation = ++playbackGeneration;
-        pendingStreamUrl = url;
-        streamViaReplyActive = true;
-        streamDirectFallbackTried = false;
         cleanupNetworkStream();
+        pendingStreamUrl = url;
+        streamStage = StreamAsking;
+        streamName = metaTitle;
+        streamHops = 0;
+        streamRetried = false;
+        currentFile = url.toString();
+        routeVideoWindow(currentFile);
+        metaTitle = QStringLiteral("Connecting to %1").arg(streamLabel());
+        setRadioNotice(metaTitle + QStringLiteral("..."));
+        updateTrayTooltip();
+        update();
+        // The last station must not play on. This can wait in an event loop for
+        // a source that is still opening, and another track may start meanwhile.
+        player->stop();
+        waSetSource(player, QUrl());
+        if (!playbackCallbackCurrent(generation)) return;
+        askStation(url, generation);
+    }
 
+    void askStation(const QUrl &url, quint64 generation) {
         validateStreamHostAsync(url, [this, url, generation](bool allowed) {
             if (!playbackCallbackCurrent(generation))
                 return;
             if (!allowed) {
-                qWarning() << "Refusing to stream: disallowed host" << url.host();
-                streamViaReplyActive = false;
+                qWarning() << "Refusing to stream: unknown or disallowed host" << url.host();
+                streamFailed("cannot be found");
                 return;
             }
             startHttpStreamRequest(url, generation);
@@ -1408,51 +1445,148 @@ public:
         request.setMaximumRedirectsAllowed(5);
 #endif
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-        request.setTransferTimeout(15000);
+        request.setTransferTimeout(12000);
 #endif
-        request.setRawHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:126.0) Gecko/20100101 Firefox/126.0");
+        // Not a browser's name: old SHOUTcast servers send browsers a web page.
+        request.setRawHeader("User-Agent", QByteArray("WinampLinux/") + kWinampVersion);
         request.setRawHeader("Accept", "*/*");
-        request.setRawHeader("Accept-Language", "en-US,en;q=0.9");
-        request.setRawHeader("Cache-Control", "no-cache");
-        request.setRawHeader("Pragma", "no-cache");
-        QString origin = url.scheme() + "://" + url.host();
-        request.setRawHeader("Referer", origin.toUtf8());
-        request.setRawHeader("Origin", origin.toUtf8());
 
-        streamReply = networkManager->get(request);
-        connect(streamReply, &QNetworkReply::finished, this, [this, generation]() {
-            if (!playbackCallbackCurrent(generation)) return;
-            if (!streamViaReplyActive || !streamReply) return;
-            if (streamReply->error() != QNetworkReply::NoError) {
-                fallbackToDirectStream();
-            }
-        });
+        cleanupNetworkStream();
+        QNetworkReply *reply = streamReply = networkManager->get(request);
+        const auto answered = [this, reply, generation] {
+            if (streamReply == reply && playbackCallbackCurrent(generation)) stationAnswered(reply, generation);
+        };
+        connect(reply, &QNetworkReply::metaDataChanged, this, answered);
+        connect(reply, &QNetworkReply::readyRead, this, answered);
+        connect(reply, &QNetworkReply::finished, this, answered);
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-        connect(streamReply, &QNetworkReply::redirected, this, [this, generation](const QUrl &redirectUrl) {
-            QNetworkReply *reply = streamReply;
-            if (!reply) return;
+        connect(reply, &QNetworkReply::redirected, this, [this, reply, generation](const QUrl &redirectUrl) {
             validateStreamHostAsync(redirectUrl, [this, reply, redirectUrl, generation](bool allowed) {
                 if (!playbackCallbackCurrent(generation)) return;
                 if (streamReply != reply) return; // stream already replaced/aborted
                 if (allowed) {
                     reply->redirectAllowed();
                 } else {
-                    qWarning() << "Refusing to follow redirect: disallowed host" << redirectUrl.host();
-                    reply->abort();
+                    qWarning() << "Refusing to follow redirect: unknown or disallowed host" << redirectUrl.host();
+                    streamFailed("cannot be found");
                 }
             });
         });
 #endif
-        waSetNetworkStream(player, streamReply, url);
-        currentFile = url.toString();
-        routeVideoWindow(currentFile);
-        player->play();
-        updateTrayTooltip();
+    }
 
-        if (showSongNotifications && trayIcon) {
-            QString title = metaTitle.isEmpty() ? url.toString() : metaTitle;
-            trayIcon->showMessage("Winamp", title, QSystemTrayIcon::Information, 3000);
+    static bool isHlsPlaylist(const QByteArray &data) {
+        return data.contains("#EXT-X-TARGETDURATION") || data.contains("#EXT-X-STREAM-INF");
+    }
+
+    void stationAnswered(QNetworkReply *reply, quint64 generation) {
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QUrl url = reply->url();
+        if (reply->error() != QNetworkReply::NoError) {
+            if (!reply->isFinished()) return;
+            switch (reply->error()) {
+            case QNetworkReply::ConnectionRefusedError:
+            case QNetworkReply::HostNotFoundError:
+            case QNetworkReply::TimeoutError:
+            case QNetworkReply::OperationCanceledError: // the transfer timeout
+                streamFailed("is not answering");
+                return;
+            default:
+                break;
+            }
+            if (status == 404 || status == 410) {
+                streamFailed("is off the air");
+                return;
+            }
+            // FFmpeg takes more than Qt does, such as the "ICY 200 OK" of old
+            // SHOUTcast servers and certificates that have run out.
+            openStream(url, generation);
+            return;
         }
+        if (!reply->isFinished() && (status < 200 || status >= 300)) return; // a redirect, or no answer yet
+        const QString type = reply->header(QNetworkRequest::ContentTypeHeader).toString().section(';', 0, 0).trimmed().toLower();
+        const bool links = type.endsWith("mpegurl") || type.endsWith("scpls") || type == "application/pls+xml";
+        // A stream with the wrong type never ends. A link file is short.
+        if (!links || reply->bytesAvailable() > 256 * 1024) {
+            openStream(url, generation);
+            return;
+        }
+        if (!reply->isFinished()) return;
+        const QByteArray data = reply->readAll();
+        if (isHlsPlaylist(data)) {
+            openStream(url, generation);
+            return;
+        }
+        const QUrl next(playlistEntries(data, url).value(0));
+        if (++streamHops > kMaxPlaylistResolveDepth || (next.scheme() != "http" && next.scheme() != "https")) {
+            streamFailed("has nothing to play");
+            return;
+        }
+        cleanupNetworkStream();
+        askStation(next, generation);
+    }
+
+    void openStream(const QUrl &url, quint64 generation) {
+        cleanupNetworkStream();
+        openedStreamUrl = url;
+        // A second try has the same address, and Qt ignores one that is already set.
+        if (waSource(player) == url) waSetSource(player, QUrl());
+        if (!playbackCallbackCurrent(generation)) return;
+        waSetSource(player, url, [this, generation] {
+            if (retiring || !playbackCallbackCurrent(generation)) return;
+            // Only now, so that the end of the previous source is not taken for this one's.
+            streamStage = StreamOpening;
+            streamClock.start();
+            player->play();
+        });
+    }
+
+    void streamFailed(const QString &why) {
+        streamStage = StreamIdle;
+        cleanupNetworkStream();
+        metaTitle = streamLabel() + QLatin1Char(' ') + why;
+        setRadioNotice(metaTitle);
+        qWarning().noquote() << "Web stream:" << metaTitle;
+        player->stop();
+        waSetSource(player, QUrl()); // so that Play tries again
+        updateTrayTooltip();
+        update();
+        if (showSongNotifications && trayIcon)
+            trayIcon->showMessage("Winamp", metaTitle, QSystemTrayIcon::Warning, 3000);
+    }
+
+    // True when the status was about a stream that is being opened.
+    bool handleStreamStatus(QMediaPlayer::MediaStatus status) {
+        if (streamStage != StreamOpening) return streamStage == StreamAsking;
+        if (status == QMediaPlayer::LoadedMedia || status == QMediaPlayer::BufferingMedia
+            || status == QMediaPlayer::BufferedMedia) {
+            streamStage = StreamIdle;
+            metaTitle = streamName;
+            setRadioNotice({});
+            updateTrayTooltip();
+            if (showSongNotifications && trayIcon)
+                trayIcon->showMessage("Winamp", streamLabel(), QSystemTrayIcon::Information, 3000);
+            refreshActiveMetadata();
+            return false;
+        }
+        if (status != QMediaPlayer::InvalidMedia) return true;
+        // Some stations allow one connection for each listener, and take a moment
+        // to see that the first one has gone.
+        if (!streamRetried && streamClock.elapsed() < 5000) {
+            streamRetried = true;
+            streamStage = StreamAsking;
+            const quint64 generation = playbackGeneration;
+            QTimer::singleShot(2000, this, [this, generation] {
+                if (!retiring && playbackCallbackCurrent(generation)) openStream(openedStreamUrl, generation);
+            });
+        } else {
+            // Not from inside the player's own signal
+            const quint64 generation = playbackGeneration;
+            QTimer::singleShot(0, this, [this, generation] {
+                if (!retiring && playbackCallbackCurrent(generation)) streamFailed("cannot be played");
+            });
+        }
+        return true;
     }
 
 protected:
@@ -3082,17 +3216,7 @@ protected:
         if (retiring || source != player)
             return;
 
-        if (streamViaReplyActive) {
-            if (status == QMediaPlayer::BufferedMedia ||
-                status == QMediaPlayer::BufferingMedia ||
-                status == QMediaPlayer::LoadedMedia) {
-                streamViaReplyActive = false;
-            } else if (status == QMediaPlayer::InvalidMedia ||
-                       status == QMediaPlayer::NoMedia) {
-                fallbackToDirectStream();
-                return;
-            }
-        }
+        if (handleStreamStatus(status)) return;
 
         if (status != QMediaPlayer::EndOfMedia)
             return;
@@ -3281,6 +3405,7 @@ public:
     void resetTrackState() {
         cancelFade();
         cancelCrossfade();
+        forgetStream();
         if (playlistWindow) playlistWindow->cancelFolderAutoplay();
         activeCueStartMs = 0;
         activeCueEndMs = -1;
@@ -3314,9 +3439,6 @@ public:
             return;
         }
         if (QFile::exists(fileName)) {
-            streamViaReplyActive = streamDirectFallbackTried = false;
-            pendingStreamUrl = QUrl();
-            cleanupNetworkStream();
             if (playlistWindow)
                 playlistWindow->notePlayingTrack(fileName);
             currentFile = fileName;
@@ -3971,8 +4093,13 @@ private:
     // Set for the whole destructor so a nested status or DNS event cannot
     // start another FFmpeg open while the players are being drained.
     bool retiring = false;
-    bool streamViaReplyActive = false;
-    bool streamDirectFallbackTried = false;
+    enum StreamStage { StreamIdle, StreamAsking, StreamOpening };
+    StreamStage streamStage = StreamIdle;
+    QString streamName;       // the station's, kept while metaTitle says how it goes
+    QUrl openedStreamUrl;     // what FFmpeg opens, after redirects and link files
+    int streamHops = 0;
+    bool streamRetried = false;
+    QElapsedTimer streamClock;
     bool isDragging;
     int volume;  // 0-255 like original
     int hoveredButton;

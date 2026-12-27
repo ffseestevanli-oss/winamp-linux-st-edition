@@ -3,6 +3,8 @@
 #include <QHeaderView>
 #include <QScopeGuard>
 #include <QtTest>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QObject>
 #include <QColor>
 #include <QDir>
@@ -1477,6 +1479,7 @@ private slots:
     void testGaplessClearsStaleSuccessor();
     void testSettingsWrite();
     void testStalePlaybackCallback();
+    void testStreamAnswers();
     void testLocalPlaylistEnqueuesEveryEntry();
     void testPreviousMatchesNextWrap();
     void testRepeatCyclesOffAllOne();
@@ -2096,6 +2099,59 @@ void TestPlayback::testStalePlaybackCallback() {
     QVERIFY(window.playbackGeneration > firstRequest);
     QVERIFY(!window.playbackCallbackCurrent(firstRequest));
     QVERIFY(window.playbackCallbackCurrent(window.playbackGeneration));
+}
+
+void TestPlayback::testStreamAnswers() {
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QByteArray answer, asked;
+    connect(&server, &QTcpServer::newConnection, &server, [&] {
+        QTcpSocket *socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+            asked = socket->readAll();
+            socket->write(answer);
+            socket->disconnectFromHost();
+        });
+    });
+    const QString base = QStringLiteral("http://127.0.0.1:%1/").arg(server.serverPort());
+    WinampWindow window;
+    // The address check refuses this computer, so go in behind it.
+    const auto ask = [&window](const QString &url) {
+        window.streamName = "Jazz Corner";
+        window.streamStage = WinampWindow::StreamAsking;
+        window.currentFile = url;
+        window.pendingStreamUrl = QUrl(url);
+        window.startHttpStreamRequest(QUrl(url), ++window.playbackGeneration);
+    };
+
+    answer = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    ask(base + "gone");
+    QTRY_COMPARE(window.metaTitle, QStringLiteral("Jazz Corner is off the air"));
+    QVERIFY(!asked.contains("Mozilla")); // SHOUTcast would send it a web page
+    QCOMPARE(window.streamStage, WinampWindow::StreamIdle);
+    QVERIFY(waSource(window.player).isEmpty()); // so Play tries again
+
+    // A link file with another type than its name says. Its address is checked too.
+    answer = "HTTP/1.1 200 OK\r\nContent-Type: audio/x-mpegurl; charset=utf-8\r\nConnection: close\r\n\r\n"
+             "#EXTM3U\nhttp://192.168.1.1/reboot\n";
+    ask(base + "listen");
+    QTRY_COMPARE(window.metaTitle, QStringLiteral("Jazz Corner cannot be found"));
+    answer = "HTTP/1.1 200 OK\r\nContent-Type: audio/x-scpls\r\nConnection: close\r\n\r\n[playlist]\n";
+    ask(base + "listen");
+    QTRY_COMPARE(window.metaTitle, QStringLiteral("Jazz Corner has nothing to play"));
+
+    server.close();
+    ask(base + "down");
+    QTRY_COMPARE(window.metaTitle, QStringLiteral("Jazz Corner is not answering"));
+
+    // Stop gives up on a station that is still connecting.
+    window.playUrl(QStringLiteral("http://example.test/live"));
+    if (window.streamStage == WinampWindow::StreamAsking) {
+        QVERIFY(window.metaTitle.startsWith("Connecting to "));
+        window.stopPlayback();
+    }
+    QCOMPARE(window.streamStage, WinampWindow::StreamIdle);
+    QVERIFY(!window.streamReply);
 }
 
 static QAction *findVideoAction(QMenu *menu, const QString &text) {

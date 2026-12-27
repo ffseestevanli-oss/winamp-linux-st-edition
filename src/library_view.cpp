@@ -719,6 +719,10 @@ void LibraryView::setAlbumCovers(bool on) {
     updateGroupHeader();
 }
 
+void LibraryView::setRadioNotice(const QString &text) {
+    m_radio->setNotice(text);
+}
+
 void LibraryView::setPaneCoverSize(int side) {
     for (const auto &size : paneCoverSizes) {
         if (size.side == side)
