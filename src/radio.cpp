@@ -2,6 +2,7 @@
 #include "radio.h"
 #include "constants.h"
 #include "finger_scroll.h"
+#include "ripper_panel.h"
 
 #include <QHeaderView>
 #include <QHostAddress>
@@ -194,7 +195,11 @@ RadioView::RadioView(const QString &server, QWidget *parent)
     m_split->setChildrenCollapsible(false);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(m_split);
+    layout->setSpacing(4);
+    layout->addWidget(m_split, 1);
+    m_ripper = new RipperPanel;
+    m_ripper->hide();
+    layout->addWidget(m_ripper);
 
     m_typing.setSingleShot(true);
     m_typing.setInterval(400);
@@ -203,6 +208,10 @@ RadioView::RadioView(const QString &server, QWidget *parent)
     // After an error, a click on the same genre tries again.
     connect(m_genres, &QListWidget::itemClicked, this, [this] { if (m_failed) load(); });
     connect(m_list, &QTreeWidget::itemSelectionChanged, this, &RadioView::changed);
+    connect(m_list, &QTreeWidget::itemSelectionChanged, this, [this] {
+        const RadioStation station = chosen().value(0);
+        m_ripper->setStation({station.name, station.url, station.genre}, station.format());
+    });
     connect(m_list, &QTreeWidget::itemDoubleClicked, this, &RadioView::playRequested);
 }
 
@@ -265,4 +274,5 @@ void RadioView::setCompact(bool on) {
     setStyleSheet(on ? QStringLiteral("QListView::item, QTreeView::item { min-height: 36px; }") : QString());
     setFingerScroll(m_genres, on);
     setFingerScroll(m_list, on);
+    m_ripper->setCompact(on);
 }

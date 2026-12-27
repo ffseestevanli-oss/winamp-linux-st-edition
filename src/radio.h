@@ -19,6 +19,7 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QSplitter;
 class QTreeWidget;
+class RipperPanel;
 class QUrlQuery;
 
 struct RadioStation {
@@ -74,6 +75,8 @@ public:
     // For a phone: genres above the stations, and big rows
     void setCompact(bool on);
     QTreeWidget *stationList() const { return m_list; }
+    // Records the chosen station. Hidden until its button is clicked.
+    RipperPanel *ripper() const { return m_ripper; }
 
 signals:
     void changed();        // the choice or the status
@@ -87,6 +90,7 @@ private:
     QSplitter *m_split;
     QListWidget *m_genres;
     QTreeWidget *m_list;
+    RipperPanel *m_ripper;
     QVector<RadioStation> m_stations;
     QTimer m_typing;
     QString m_text;

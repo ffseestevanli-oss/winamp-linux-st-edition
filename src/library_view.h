@@ -100,6 +100,8 @@ signals:
     void stationsRequested(const QVector<LibraryTrack> &stations, bool play);
     // A playlist file, to play in place of the current playlist or to add to it
     void playlistRequested(const QString &file, bool play);
+    // The station that is being recorded, to play it if it does not play yet
+    void listenRequested(const LibraryTrack &station);
     // Another skin. Device pages get the style sheet by themselves, and need
     // this only for what they paint and for SkinButton::setLook().
     void colorsChanged(const LibraryColors &colors);
@@ -122,6 +124,7 @@ private:
     QVector<Group> makeGroups(const QVector<int> &tracks, Tab kind) const;
     void fillList(AlbumGrid *list, const QVector<Group> &groups, bool albums) const;
     void updateButtons();
+    void updateRipButton();
     void updateStatus();
     void showStatus(const QString &text);
     void updateGroupHeader();
@@ -177,6 +180,7 @@ private:
     QPushButton *m_play;
     QPushButton *m_playAll;
     QPushButton *m_enqueue;
+    QPushButton *m_rip;      // shows and hides the Stream Ripper on the Radio page
     QPushButton *m_rescan;
     QPushButton *m_folders;
     QPushButton *m_more;     // what has no room of its own in the compact view

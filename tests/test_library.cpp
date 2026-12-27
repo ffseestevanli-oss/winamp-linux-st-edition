@@ -18,6 +18,7 @@
 #include "../src/library_view.h"
 #include "../src/media_index.h"
 #include "../src/radio.h"
+#include "../src/ripper_panel.h"
 #include "../src/tag_metadata.h"
 
 class TestLibrary : public QObject {
@@ -497,10 +498,20 @@ void TestLibrary::testRadio() {
     QCOMPARE(tracks.size(), 1);
     QCOMPARE(tracks[0].title, QString("Jazz One"));
     QCOMPARE(tracks[0].path, QString("http://x.example/jazz"));
+
+    RipperPanel *ripper = view.m_radio->ripper();
+    QVERIFY(ripper->isHidden());
+    QVERIFY(view.m_rip->isVisible());
+    QCOMPARE(view.m_rip->text(), QString("Stream Ripper"));
+    view.m_rip->click();
+    QVERIFY(ripper->isVisible());
+    view.m_rip->click();
+    QVERIFY(ripper->isHidden());
     QTRY_COMPARE(asked.last(), QString("/json/url/a-1"));
 
     view.m_tabs->setCurrentIndex(LibraryView::Tracks);
     QCOMPARE(view.m_search->text(), QString("ann"));
+    QVERIFY(!view.m_rip->isVisible());
 }
 
 void TestLibrary::testRadioServerDown() {

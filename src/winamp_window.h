@@ -253,6 +253,15 @@ public:
             if (play) playLibraryTracks(stations, 0, false);
             else playlistWindow->addLibraryTracks(stations);
         });
+        // The station joins the playlist, which stays as it is.
+        connect(mediaLibraryWindow, &MediaLibraryWindow::listenRequested, this, [this](const LibraryTrack &station) {
+            if (currentFile == station.path && player->playbackState() == QMediaPlayer::PlayingState) return;
+            int row = 0;
+            while (row < playlistWindow->trackCount() && playlistWindow->trackAt(row) != station.path) ++row;
+            if (row == playlistWindow->trackCount()) playlistWindow->addLibraryTracks({station});
+            playlistWindow->setCurrentTrackIndex(row);
+            playTrack(station.path);
+        });
         connect(mediaLibraryWindow, &MediaLibraryWindow::playlistRequested, this,
                 [this](const QString &file, bool play) {
             if (!playlistWindow->loadPlaylistFile(file, play)) {
