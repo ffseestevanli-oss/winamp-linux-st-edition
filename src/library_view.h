@@ -57,6 +57,7 @@ struct LibraryColors {
     QColor header, headerText;
     QColor selection, selectionText;
     QColor line;
+    QVector<QColor> meter; // for a phone's storage bar, from left to right
     SkinButtonLook button; // classic skins draw the buttons themselves
 };
 

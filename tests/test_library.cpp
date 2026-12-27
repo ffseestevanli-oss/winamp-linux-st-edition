@@ -339,8 +339,11 @@ void TestLibrary::testTree() {
     view.setDevicesPage(help);
     QTRY_VERIFY(help->isVisible());
     auto *page = new QLabel("phone");
+    view.m_tree->setCurrentItem(entry(view.m_tree, "All tracks"));
     view.addDevice("serial", "Pixel", page);
-    QVERIFY(!page->isVisible()); // a new phone does not take over the page
+    QCOMPARE(view.tab(), LibraryView::Tracks); // a new phone does not take over another page
+    view.m_tree->setCurrentItem(entry(view.m_tree, "Devices"));
+    QTRY_VERIFY(page->isVisible());            // with one phone, Devices shows it
     view.m_tree->setCurrentItem(entry(view.m_tree, "Pixel"));
     QCOMPARE(view.tab(), LibraryView::Devices);
     QTRY_VERIFY(page->isVisible());
@@ -355,6 +358,10 @@ void TestLibrary::testTree() {
     QVERIFY(!entry(view.m_tree, "My Pixel"));
     QCOMPARE(view.m_tree->currentItem()->text(0), QString("Devices"));
     QTRY_VERIFY(help->isVisible());
+    auto *back = new QLabel("back");
+    view.addDevice("serial", "Pixel", back);
+    QTRY_VERIFY(back->isVisible());            // someone was waiting for it
+    view.removeDevice("serial");
     view.setTree(false);
     view.m_tabs->setCurrentIndex(LibraryView::Playlists);
     view.setCompact(true); // the page goes with its tab

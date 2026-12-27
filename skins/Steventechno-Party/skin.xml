@@ -264,6 +264,13 @@
     <color id="library.button.hover" value="128,34,106"/>
     <color id="library.button.active" value="186,40,136"/>
     <color id="library.button.disabled" value="38,20,42"/>
+
+    <!-- The bar that shows how full a phone is, from left to right -->
+    <color id="library.meter.1" value="255,77,94"/>
+    <color id="library.meter.2" value="255,207,58"/>
+    <color id="library.meter.3" value="61,245,154"/>
+    <color id="library.meter.4" value="47,208,245"/>
+    <color id="library.meter.5" value="224,92,240"/>
   </elements>
 
   <!-- Left pane: library, visualizer and equalizer share one place -->

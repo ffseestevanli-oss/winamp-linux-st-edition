@@ -109,6 +109,7 @@ Other desktops work too. GNOME 51 or newer, Hyprland, niri 26.04 and COSMIC can 
 - **Browse** by track, artist, album, genre or folder, with search and album covers.
 - **Shuffle** everything, or only the chosen artist, album, genre or folder.
 - **Fast.** The library is saved, so it opens at once. **Rescan** reads only new and changed files.
+- **Android phone preview.** Compares the music on a phone with your folders and shows what a sync would change. It does not change the phone yet.
 - **Internet Radio.** The most played stations, by genre or by name, from the free [Radio Browser](https://www.radio-browser.info) directory. It also lists SHOUTcast stations. Winamp contacts it only when you open that page.
 - **Fixed in classic skins.** The window has a proper frame and takes its colors from the skin. Before, it showed the skin's raw picture sheet around a plain folder list:
 

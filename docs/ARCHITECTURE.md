@@ -52,6 +52,7 @@ flowchart TB
 | Preferences | `src/preferences.{h,cpp}` | Settings UI and plugin manager |
 | Video | `src/video.{h,cpp}` | Skinned `video.bmp` frame around `QVideoWidget`. Falls back to the default sheet, then `pledit.bmp`. Right-click menu and fullscreen |
 | Visualization | `src/milkdrop.h` | projectM GL window |
+| Phone page | `src/device_page.*`, `src/phone.*`, `src/phone_sync.*`, `src/mtp_helper.c` | The Devices page of the library. `phone` finds an Android phone and lists its music through KDE's phone service, a GNOME mount or the `winamp-mtp` helper. `phone_sync` compares it with the folders on the PC. Nothing writes to the phone yet |
 | Media library | `src/media_library.h`, `src/library_view.*`, `src/album_grid.*`, `src/cover_art.*`, `src/media_index.*`, `src/skin_button.h` | Window frame, the pane on the left, the views and shuffle buttons drawn from the skin, album covers, and the scanner with its saved library |
 | Internet Radio | `src/radio.*` | Finds stations in the Radio Browser directory and lists them in the library |
 | MPRIS2 | `src/mpris2_adaptors.h` | D-Bus root and player adaptors |

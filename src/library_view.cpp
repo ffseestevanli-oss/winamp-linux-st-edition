@@ -387,8 +387,11 @@ LibraryView::LibraryView(MediaIndex *index, QWidget *parent) : QWidget(parent), 
     connect(m_tree, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *item) {
         if (!item || !item->data(0, Qt::UserRole).isValid()) return;
         const int page = item->data(0, Qt::UserRole).toInt();
-        if (page == Devices)
-            m_devices->setCurrentWidget(m_devicePages.value(item->data(0, deviceIdRole).toString(), m_devices->widget(0)));
+        if (page == Devices) {
+            // With one phone, the Devices row shows it too.
+            QWidget *top = m_devicePages.size() == 1 ? *m_devicePages.cbegin() : m_devices->widget(0);
+            m_devices->setCurrentWidget(m_devicePages.value(item->data(0, deviceIdRole).toString(), top));
+        }
         m_tabs->setCurrentIndex(page);
     });
     connect(m_tree, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *item) {
@@ -538,8 +541,10 @@ void LibraryView::addDevice(const QString &id, const QString &name, QWidget *pag
     QWidget *old = m_devicePages.value(id);
     if (old != page) {
         m_devices->addWidget(page);
-        // Without the pane there is no row to click, so the first phone comes up by itself.
-        const bool show = old ? m_devices->currentWidget() == old : m_devicePages.isEmpty() && !m_showTree;
+        // The first phone comes up by itself for someone who is waiting on the Devices
+        // page, and without the pane, where there is no row to click.
+        const bool waiting = !m_showTree || m_tree->currentItem() == m_devicesRow;
+        const bool show = old ? m_devices->currentWidget() == old : m_devicePages.isEmpty() && waiting;
         if (show) m_devices->setCurrentWidget(page);
         m_devicePages.insert(id, page);
         delete old;
@@ -558,10 +563,11 @@ void LibraryView::removeDevice(const QString &id) {
 }
 
 // The pane always has every row. A Devices tab with nothing to show would only
-// take room, and on a phone the tabs fit without Playlists.
+// take room. In a phone-sized window the tabs fit without Playlists, and with
+// Devices only while a phone is there.
 void LibraryView::updateTabs() {
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    m_tabs->setTabVisible(Devices, m_ownDevicesPage || !m_devicePages.isEmpty());
+    m_tabs->setTabVisible(Devices, (m_ownDevicesPage && !m_compact) || !m_devicePages.isEmpty());
     m_tabs->setTabVisible(Playlists, !m_compact);
 #endif
 }
@@ -899,6 +905,7 @@ void LibraryView::updatePanes() {
     const bool own = ownPage();
     const bool lists = current != Devices;
     m_status->setVisible(!m_compact && lists);
+    m_search->setVisible(lists);
     m_play->setVisible(lists);
     m_enqueue->setVisible(lists);
     m_shuffle->setVisible(!m_compact && !own && !(m_showTree && empty));
@@ -928,6 +935,7 @@ void LibraryView::setCompact(bool on) {
     updateTabs();
     m_tabs->setExpanding(on);
     m_tabs->setTabText(Tracks, on ? "Songs" : "All tracks");
+    m_tabs->setTabText(Devices, on ? "Phone" : "Devices");
     m_tabs->setUsesScrollButtons(!on);
     if (on && !m_twoLines) m_twoLines = new TwoLineDelegate(m_model, this);
     m_trackView->setColumnWidth(LibraryTrackModel::Length, on ? 64 : 52);

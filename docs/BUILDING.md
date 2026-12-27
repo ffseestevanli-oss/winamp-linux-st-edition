@@ -33,6 +33,7 @@ sudo apt-get install -y \
   libprojectm-dev \
   projectm-data \
   libtag1-dev \
+  libmtp-dev \
   libavutil-dev \
   pkg-config \
   python3 \
@@ -55,6 +56,7 @@ Ubuntu 26.10 (stonking) ships `libprojectm3` 3.1.12 (`libprojectm-dev`). That `.
 | `qt6-base-dev`, `libqt6opengl6-dev`, multimedia | UI, OpenGL, playback. Qt 6.8+ enables the PCM tap (spectrum, EQ, Milkdrop, balance) |
 | `libprojectm-dev`, `projectm-data` | Milkdrop-compatible visualizations |
 | `libtag1-dev` | ID3v1/v2 read and write (File Info / Alt+3). MP3 writes ID3v2.3 |
+| `libmtp-dev` | Optional. Builds `winamp-mtp`, which reads the music on an Android phone. Without it phones are only read through KDE or GNOME |
 | `libavutil-dev` | Optional. When pkg-config finds it, CMake defines `HAVE_AVUTIL` and the player sets FFmpeg’s log level to error |
 | `python3` | Out-of-process plugin host (not linked into the binary) |
 | `file`, `dpkg-dev` | CPack `.deb` helpers |
@@ -201,7 +203,7 @@ docker run --rm -it -v "$(pwd)":/workspace -w /workspace ubuntu:24.04 bash
 apt-get update && apt-get install -y \
   cmake ninja-build build-essential \
   qt6-base-dev qt6-multimedia-dev \
-  libprojectm-dev projectm-data libtag1-dev libavutil-dev python3 \
+  libprojectm-dev projectm-data libtag1-dev libmtp-dev libavutil-dev python3 \
   libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
   libgl1-mesa-dev file dpkg-dev git
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \

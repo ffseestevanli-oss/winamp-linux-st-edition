@@ -98,6 +98,12 @@ add_executable(winamp
     src/skin_button.h
     src/radio.h
     src/radio.cpp
+    src/phone.h
+    src/phone.cpp
+    src/phone_sync.h
+    src/phone_sync.cpp
+    src/device_page.h
+    src/device_page.cpp
     src/cover_art.h
     src/cover_art.cpp
     src/album_grid.h
@@ -277,6 +283,19 @@ if(BLURAY_FOUND)
 endif()
 winamp_link_disc(winamp PLAIN)
 
+# winamp-mtp reads Android phones over USB. Without libmtp the player can still
+# read them through KDE's phone service or a folder that GNOME has mounted.
+pkg_check_modules(MTP IMPORTED_TARGET libmtp)
+if(MTP_FOUND)
+    add_executable(winamp-mtp src/mtp_helper.c)
+    target_compile_options(winamp-mtp PRIVATE -Wall -Wextra)
+    target_link_libraries(winamp-mtp PRIVATE PkgConfig::MTP)
+    install(TARGETS winamp-mtp RUNTIME DESTINATION bin)
+    message(STATUS "libmtp found - phones without KDE or GNOME")
+else()
+    message(STATUS "libmtp not found - phones only through KDE or GNOME")
+endif()
+
 configure_file(packaging/linux/winamp.metainfo.xml.in
                packaging/linux/winamp.metainfo.xml
                @ONLY)
@@ -381,6 +400,12 @@ add_executable(playback_tests
     src/media_index.h
     src/media_index.cpp
     src/library_view.h
+    src/phone.h
+    src/phone.cpp
+    src/phone_sync.h
+    src/phone_sync.cpp
+    src/device_page.h
+    src/device_page.cpp
     src/library_view.cpp
     src/skin_button.h
     src/radio.h
@@ -475,6 +500,54 @@ target_link_libraries(library_tests PRIVATE
     PkgConfig::TAGLIB
 )
 add_test(NAME library_test COMMAND library_tests)
+
+add_executable(phone_tests
+    tests/test_phone.cpp
+    src/phone.h
+    src/phone.cpp
+    src/phone_sync.h
+    src/phone_sync.cpp
+)
+target_link_libraries(phone_tests PRIVATE
+    ${QT_PACKAGE}::Core
+    ${QT_PACKAGE}::Test
+)
+if(QT_PACKAGE STREQUAL "Qt6" AND ${QT_DBUS_FOUND_VAR})
+    target_link_libraries(phone_tests PRIVATE ${QT_PACKAGE}::DBus)
+    target_compile_definitions(phone_tests PRIVATE QT_DBUS_LIB)
+endif()
+add_test(NAME phone_test COMMAND phone_tests)
+
+add_executable(device_page_tests
+    tests/test_device_page.cpp
+    src/device_page.h
+    src/device_page.cpp
+    src/phone.h
+    src/phone.cpp
+    src/phone_sync.h
+    src/phone_sync.cpp
+    src/media_index.h
+    src/media_index.cpp
+    src/library_view.h
+    src/library_view.cpp
+    src/skin_button.h
+    src/radio.h
+    src/radio.cpp
+    src/cover_art.h
+    src/cover_art.cpp
+    src/album_grid.h
+    src/album_grid.cpp
+    src/tag_metadata.cpp
+)
+target_link_libraries(device_page_tests PRIVATE
+    ${QT_PACKAGE}::Core
+    ${QT_PACKAGE}::Gui
+    ${QT_PACKAGE}::Widgets
+    ${QT_PACKAGE}::Network
+    ${QT_PACKAGE}::Test
+    PkgConfig::TAGLIB
+)
+add_test(NAME device_page_test COMMAND device_page_tests)
 
 add_executable(skin_cursors_tests
     tests/test_skin_cursors.cpp
