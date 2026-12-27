@@ -440,6 +440,8 @@ private slots:
             w.showPlayer();
             for (auto *list : w.findChildren<QAbstractItemView *>()) {
                 if (qobject_cast<QHeaderView *>(list)) continue;
+                // The choices of a combo box, where a letter jumps to an entry
+                if (list->inherits("QComboBoxListView")) continue;
                 ++lists;
                 w.eggStr[7] = 0;
                 QTest::keyClick(list, Qt::Key_C);
