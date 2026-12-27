@@ -82,7 +82,11 @@ signals:
     void changed();        // the choice or the status
     void playRequested();  // a station was double-clicked
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
+    void fitRipper();
     void load();
     void setStatus(const QString &text);
 
@@ -91,6 +95,7 @@ private:
     QListWidget *m_genres;
     QTreeWidget *m_list;
     RipperPanel *m_ripper;
+    bool m_compact = false;
     QVector<RadioStation> m_stations;
     QTimer m_typing;
     QString m_text;

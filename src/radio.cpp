@@ -199,6 +199,8 @@ RadioView::RadioView(const QString &server, QWidget *parent)
     layout->addWidget(m_split, 1);
     m_ripper = new RipperPanel;
     m_ripper->hide();
+    m_ripper->installEventFilter(this);
+    connect(m_ripper, &RipperPanel::changed, this, &RadioView::fitRipper);
     layout->addWidget(m_ripper);
 
     m_typing.setSingleShot(true);
@@ -211,6 +213,7 @@ RadioView::RadioView(const QString &server, QWidget *parent)
     connect(m_list, &QTreeWidget::itemSelectionChanged, this, [this] {
         const RadioStation station = chosen().value(0);
         m_ripper->setStation({station.name, station.url, station.genre}, station.format());
+        fitRipper();
     });
     connect(m_list, &QTreeWidget::itemDoubleClicked, this, &RadioView::playRequested);
 }
@@ -275,4 +278,16 @@ void RadioView::setCompact(bool on) {
     setFingerScroll(m_genres, on);
     setFingerScroll(m_list, on);
     m_ripper->setCompact(on);
+    m_compact = on;
+    fitRipper();
+}
+
+// In a narrow window the ripper takes the place of the stations, once one is chosen.
+void RadioView::fitRipper() {
+    m_split->setVisible(!m_compact || m_ripper->isHidden() || (chosen().isEmpty() && m_ripper->ripper()->state() == StreamRipper::Idle));
+}
+
+bool RadioView::eventFilter(QObject *watched, QEvent *event) {
+    if (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent) fitRipper();
+    return QWidget::eventFilter(watched, event);
 }

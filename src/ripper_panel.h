@@ -13,6 +13,7 @@ class QGridLayout;
 class QLabel;
 class QLineEdit;
 class QRadioButton;
+class QScrollArea;
 class QTreeWidget;
 
 class RipperPanel : public QWidget {
@@ -47,6 +48,7 @@ private:
     void refreshTime();
     void fillFiles();
     void arrange();
+    void fitOptions();
     void probe();
     void save() const;
     void browse();
@@ -66,6 +68,7 @@ private:
     QPushButton *m_record, *m_stop;
     SkinButton *m_browse, *m_open, *m_play, *m_again;
     QWidget *m_options, *m_finished;
+    QScrollArea *m_scroll;
     QGridLayout *m_grid;
     QLabel *m_saveTo, *m_saveAs, *m_stopLabel;
     QLineEdit *m_folder;

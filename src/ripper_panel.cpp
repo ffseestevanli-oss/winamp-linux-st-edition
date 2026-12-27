@@ -16,6 +16,7 @@
 #include <QLocale>
 #include <QPainter>
 #include <QRadioButton>
+#include <QScrollArea>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTreeWidget>
@@ -67,6 +68,7 @@ QString RipperPanel::styleSheet() {
     return QStringLiteral(
         "#ripper { background: @list; border: 1px solid @line; }"
         "#ripper QLabel, #ripper QCheckBox, #ripper QRadioButton { color: @text; background: transparent; }"
+        "#ripper #ripScroll, #ripper #ripOptions { background: transparent; }"
         "#ripper #ripName { font-size: 14px; font-weight: bold; }"
         "#ripper #ripClock { font-size: 16px; font-weight: bold; }"
         "#ripper QTreeView { border: none; border-top: 1px solid @line; }"
@@ -163,6 +165,14 @@ RipperPanel::RipperPanel(QWidget *parent)
     m_grid->setContentsMargins(0, 0, 0, 0);
     m_grid->setHorizontalSpacing(10);
     m_grid->setVerticalSpacing(6);
+    // Scrolls in a window that is too low for all of them.
+    m_scroll = new QScrollArea;
+    m_scroll->setObjectName("ripScroll");
+    m_options->setObjectName("ripOptions");
+    m_scroll->setWidgetResizable(true);
+    m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->setWidget(m_options);
 
     m_files = new QTreeWidget;
     m_files->setColumnCount(3);
@@ -181,7 +191,7 @@ RipperPanel::RipperPanel(QWidget *parent)
     layout->setContentsMargins(8, 7, 8, 7);
     layout->setSpacing(7);
     layout->addLayout(m_head);
-    layout->addWidget(m_options);
+    layout->addWidget(m_scroll);
     layout->addWidget(m_files);
     layout->addWidget(m_path);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
@@ -343,6 +353,13 @@ void RipperPanel::arrange() {
     }
     m_grid->setColumnStretch(1, 1);
     m_tail->setVisible(!m_compact);
+    // A narrow window shows the panel in place of the stations, see RadioView::fitRipper().
+    setSizePolicy(QSizePolicy::Preferred, m_compact ? QSizePolicy::Expanding : QSizePolicy::Fixed);
+    fitOptions();
+}
+
+void RipperPanel::fitOptions() {
+    m_scroll->setMinimumHeight(m_compact ? 0 : m_options->sizeHint().height());
 }
 
 QString RipperPanel::clockText(double seconds) {
@@ -379,7 +396,7 @@ void RipperPanel::refresh() {
     m_clock->setVisible(live);
     m_size->setVisible(live);
     m_finished->setVisible(state == R::Done);
-    m_options->setVisible(idle);
+    m_scroll->setVisible(idle);
     m_files->setVisible(!idle);
     m_path->setVisible(!idle && !m_ripper->folder().isEmpty());
 
@@ -429,6 +446,7 @@ void RipperPanel::refresh() {
         if (!m_ripper->folder().isEmpty()) m_path->setText("In " + shortPath(m_ripper->folder()) + '/');
         m_play->setEnabled(whole + cut > 0);
     }
+    fitOptions();
     fillFiles();
     refreshTime();
 }
@@ -459,8 +477,8 @@ void RipperPanel::fillFiles() {
     m_files->setColumnWidth(2, text.horizontalAdvance(QStringLiteral("Left out, cut off")) + 22);
     // At most five rows, and the list scrolls from there.
     const int row = count > 0 ? m_files->sizeHintForRow(0) : text.height() + 4;
-    m_files->setMinimumHeight(row * 3 + 4); // in a low window
-    m_files->setMaximumHeight(row * 5 + 4);
+    m_files->setMinimumHeight(row * (m_compact ? 1 : 3) + 4); // in a low window
+    m_files->setMaximumHeight(m_compact ? QWIDGETSIZE_MAX : row * 5 + 4);
     for (int i = 0; i < files.size(); ++i) {
         // The newest song is on top while it records.
         const R::File &file = files[m_ripper->isLive() ? files.size() - 1 - i : i];
