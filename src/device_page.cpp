@@ -62,6 +62,54 @@ Look lookOf(SyncSong::Fate fate) {
     return {"", 0};
 }
 
+// Rows with a tick box in the skin's colors. The style's own box takes its outline
+// from the desktop, and cannot be seen on a dark list.
+class TickDelegate : public QStyledItemDelegate {
+public:
+    TickDelegate(int extraHeight, QObject *parent) : QStyledItemDelegate(parent), m_extraHeight(extraHeight) {}
+
+    void setColors(const LibraryColors &colors) { m_colors = colors; }
+
+    void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        QStyledItemDelegate::paint(p, option, index);
+        const QVariant state = index.data(Qt::CheckStateRole);
+        if (!state.isValid() || !m_colors.list.isValid()) return;
+        QStyleOptionViewItem full = option;
+        initStyleOption(&full, index);
+        const QStyle *style = option.widget ? option.widget->style() : QApplication::style();
+        const QRect area = style->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &full, option.widget);
+        const int side = qMin(13, qMin(area.width(), area.height()));
+        QRect box(0, 0, side, side);
+        box.moveCenter(area.center());
+        const bool selected = option.state & QStyle::State_Selected;
+        const QColor back = selected ? m_colors.selection : m_colors.list;
+        QColor ink = selected ? (m_colors.selectionText.isValid() ? m_colors.selectionText : m_colors.listText)
+            : index.data(Qt::ForegroundRole).isValid() ? index.data(Qt::ForegroundRole).value<QBrush>().color() : m_colors.listText;
+        if (!(option.state & QStyle::State_Enabled)) ink = AppTheme::mix(back, ink, 0.5);
+        p->save();
+        p->fillRect(area.adjusted(-1, -1, 1, 1), back);
+        p->setPen(AppTheme::mix(back, ink, 0.7));
+        p->drawRect(box.adjusted(0, 0, -1, -1));
+        if (state.toInt() == Qt::PartiallyChecked) {
+            p->fillRect(box.adjusted(3, side / 2 - 1, -3, -(side / 2 - 1)), ink);
+        } else if (state.toInt() == Qt::Checked) {
+            p->setRenderHint(QPainter::Antialiasing);
+            p->setPen(QPen(ink, 2));
+            const QPointF at = box.topLeft();
+            p->drawPolyline(QPolygonF({at + QPointF(0.22, 0.52) * side, at + QPointF(0.42, 0.72) * side, at + QPointF(0.78, 0.28) * side}));
+        }
+        p->restore();
+    }
+
+    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        return QStyledItemDelegate::sizeHint(option, index) + QSize(0, m_extraHeight);
+    }
+
+private:
+    int m_extraHeight;
+    LibraryColors m_colors;
+};
+
 // Draws what happens to a song as a small colored label.
 class ChipDelegate : public QStyledItemDelegate {
 public:
@@ -126,14 +174,18 @@ QString diagnosis(const PhoneListing *listing, const QString &usbDevices) {
     return lines.join(QLatin1Char('\n'));
 }
 
-void showDiagnosis(QWidget *parent, const QString &text) {
+void showDiagnosis(QWidget *parent, const QString &text, const LibraryColors &colors) {
     QDialog dialog(parent);
+    if (colors.list.isValid())
+        dialog.setStyleSheet(QStringLiteral("QDialog { background: %1; } QPlainTextEdit { background: %2; color: %3; border: 1px solid %4; }")
+                                 .arg(colors.window.name(), colors.list.name(), colors.listText.name(), colors.line.name()));
     dialog.setWindowTitle(QStringLiteral("Diagnose the phone connection"));
     auto *report = new QPlainTextEdit(text);
     report->setReadOnly(true);
-    auto *copy = new QPushButton(QStringLiteral("Copy"));
-    auto *close = new QPushButton(QStringLiteral("Close"));
+    auto *copy = new SkinButton(QStringLiteral("Copy"));
+    auto *close = new SkinButton(QStringLiteral("Close"));
     close->setDefault(true);
+    for (SkinButton *button : {copy, close}) button->setLook(colors.button);
     auto *buttons = new QHBoxLayout;
     buttons->addStretch(1);
     buttons->addWidget(copy);
@@ -163,7 +215,7 @@ public:
         steps->setWordWrap(true);
         m_diagnose = new SkinButton(QStringLiteral("Diagnose..."));
         connect(m_diagnose, &QPushButton::clicked, this,
-                [this, usbDevices] { showDiagnosis(this, diagnosis(nullptr, usbDevices)); });
+                [this, usbDevices] { showDiagnosis(this, diagnosis(nullptr, usbDevices), m_colors); });
         auto *text = new QVBoxLayout;
         text->setSpacing(10);
         text->addStretch(1);
@@ -176,9 +228,13 @@ public:
         layout->addLayout(text, 6);
         layout->addStretch(1);
     }
-    void setColors(const LibraryColors &colors) { m_diagnose->setLook(colors.button); }
+    void setColors(const LibraryColors &colors) {
+        m_colors = colors;
+        m_diagnose->setLook(colors.button);
+    }
 
 private:
+    LibraryColors m_colors;
     SkinButton *m_diagnose;
 };
 
@@ -306,6 +362,7 @@ DevicePage::DevicePage(const UsbPhone &phone, MediaIndex *index, const QString &
     m_folderList->setRootIsDecorated(false);
     m_folderList->setSelectionMode(QAbstractItemView::NoSelection);
     m_folderList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_folderList->setItemDelegate(new TickDelegate(6, m_folderList));
     m_addFolder = new SkinButton(QStringLiteral("Add folder..."));
     auto *folderLayout = new QVBoxLayout(m_folderPane);
     folderLayout->setContentsMargins(0, 0, 0, 0);
@@ -338,6 +395,8 @@ DevicePage::DevicePage(const UsbPhone &phone, MediaIndex *index, const QString &
     m_tree->setIndentation(14);
     m_tree->setUniformRowHeights(true);
     m_tree->setAllColumnsShowFocus(true);
+    m_tree->headerItem()->setTextAlignment(2, Qt::AlignRight | Qt::AlignVCenter);
+    m_tree->setItemDelegateForColumn(0, new TickDelegate(0, m_tree));
     m_tree->setItemDelegateForColumn(1, new ChipDelegate(m_tree));
     m_planPane = new QWidget;
     auto *planLayout = new QVBoxLayout(m_planPane);
@@ -426,6 +485,7 @@ void DevicePage::showEvent(QShowEvent *event) {
 void DevicePage::resizeEvent(QResizeEvent *event) {
     QWidget::resizeEvent(event);
     arrange();
+    if ((event->oldSize().width() < kNarrow) != (width() < kNarrow)) updateTotals();
 }
 
 // A narrow page has the folders or the songs, not both.
@@ -442,7 +502,10 @@ void DevicePage::arrange() {
     else m_folderPane->setFixedWidth(qBound(150, width() / 4, 230));
     const QFontMetrics text(m_tree->font());
     const int chip = QFontMetrics(ChipDelegate::chipFont(m_tree->font())).horizontalAdvance(QStringLiteral("LEFT ALONE")) + 18;
-    m_tree->setColumnWidth(1, qMax(chip, text.horizontalAdvance(QStringLiteral("What happens")) + 14));
+    m_tree->headerItem()->setText(0, narrow ? QStringLiteral("After a sync") : QStringLiteral("On the phone after a sync"));
+    m_tree->headerItem()->setText(1, narrow ? QString() : QStringLiteral("What happens"));
+    m_tree->setColumnWidth(1, narrow ? chip : qMax(chip, text.horizontalAdvance(QStringLiteral("What happens")) + 14));
+    m_tree->setColumnHidden(2, narrow);
     m_tree->setColumnWidth(2, text.horizontalAdvance(QStringLiteral("999.9 MB")) + 14);
 }
 
@@ -451,6 +514,8 @@ void DevicePage::setColors(const LibraryColors &colors) {
     for (SkinButton *button : {m_addFolder, m_find, m_again, m_stop, m_foldersToggle, m_diagnose, m_scan, m_sync})
         button->setLook(colors.button);
     m_bar->setColors(colors);
+    static_cast<TickDelegate *>(m_folderList->itemDelegate())->setColors(colors);
+    static_cast<TickDelegate *>(m_tree->itemDelegateForColumn(0))->setColors(colors);
     fillFolders();
     fillPlan();
     arrange();
@@ -735,7 +800,8 @@ void DevicePage::updateTotals() {
     m_music->setText(m_listing.ok ? QStringLiteral("Music ") + sizeText(onPhone) : QString());
     if (sized) {
         const qint64 other = qMax<qint64>(0, m_listing.capacity - m_listing.free - onPhone);
-        m_music->setText(QStringLiteral("Music %1, other files %2").arg(sizeText(onPhone), sizeText(other)));
+        if (width() >= kNarrow)
+            m_music->setText(QStringLiteral("Music %1, other files %2").arg(sizeText(onPhone), sizeText(other)));
         m_free->setText(QStringLiteral("%1 free of %2").arg(sizeText(m_listing.free), sizeText(m_listing.capacity)));
         m_bar->setShares(double(onPhone) / double(m_listing.capacity), double(other) / double(m_listing.capacity));
     }
@@ -817,7 +883,7 @@ void DevicePage::findFolder() {
 }
 
 void DevicePage::diagnose() {
-    showDiagnosis(this, diagnosis(&m_listing, qEnvironmentVariable("WINAMP_USB_DEVICES")));
+    showDiagnosis(this, diagnosis(&m_listing, qEnvironmentVariable("WINAMP_USB_DEVICES")), m_colors);
 }
 
 PhoneWatcher::PhoneWatcher(LibraryView *view, MediaIndex *index, const QString &recordFolder, QObject *parent)

@@ -563,10 +563,11 @@ void LibraryView::removeDevice(const QString &id) {
 }
 
 // The pane always has every row. A Devices tab with nothing to show would only
-// take room, and on a phone the tabs fit without Playlists.
+// take room. In a phone-sized window the tabs fit without Playlists, and with
+// Devices only while a phone is there.
 void LibraryView::updateTabs() {
 #if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
-    m_tabs->setTabVisible(Devices, m_ownDevicesPage || !m_devicePages.isEmpty());
+    m_tabs->setTabVisible(Devices, (m_ownDevicesPage && !m_compact) || !m_devicePages.isEmpty());
     m_tabs->setTabVisible(Playlists, !m_compact);
 #endif
 }
@@ -934,6 +935,7 @@ void LibraryView::setCompact(bool on) {
     updateTabs();
     m_tabs->setExpanding(on);
     m_tabs->setTabText(Tracks, on ? "Songs" : "All tracks");
+    m_tabs->setTabText(Devices, on ? "Phone" : "Devices");
     m_tabs->setUsesScrollButtons(!on);
     if (on && !m_twoLines) m_twoLines = new TwoLineDelegate(m_model, this);
     m_trackView->setColumnWidth(LibraryTrackModel::Length, on ? 64 : 52);

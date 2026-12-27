@@ -94,6 +94,11 @@ if [[ -f "$metainfo" ]]; then
     sed -i "s/<release version=\"[^\"]*\"/<release version=\"${VERSION}\"/" "$metainfo"
 fi
 
+if [[ ! -x "$APPDIR/usr/bin/winamp-mtp" ]]; then
+    echo "winamp-mtp was not built. Install libmtp-dev" >&2
+    exit 1
+fi
+
 mkdir -p "$TOOLS"
 download() {
     local url="$1" dest="$2"
@@ -140,6 +145,7 @@ cp "$QT_PLUGINS/platformthemes/libqxdgdesktopportal.so" "$APPDIR/usr/plugins/pla
     ./linuxdeploy-x86_64.AppImage \
         --appdir "$APPDIR" \
         --executable "$APPDIR/usr/bin/winamp" \
+        --executable "$APPDIR/usr/bin/winamp-mtp" \
         --desktop-file "$ROOT/winamp.desktop" \
         --icon-file "$ROOT/icons/hicolor/256x256/apps/winamp.png" \
         "${extra_libs[@]}" \
@@ -197,6 +203,7 @@ required_substrings = [
     "libqwayland-generic.so",
     "libqwayland-egl.so",
     "libtag.so",
+    "libmtp.so",
     "libprojectM.so",
     "libssl.so",
     "libcrypto.so",
@@ -219,7 +226,7 @@ for label, options in want_any:
 if missing:
     sys.stderr.write("AppDir is missing:\n  " + "\n  ".join(missing) + "\n")
     sys.exit(1)
-print("AppDir contains Qt platforms, FFmpeg multimedia, TagLib, projectM, and OpenSSL")
+print("AppDir contains Qt platforms, FFmpeg multimedia, TagLib, projectM, libmtp, and OpenSSL")
 PY
 
 # One bundled library built for a newer glibc is enough to break playback on

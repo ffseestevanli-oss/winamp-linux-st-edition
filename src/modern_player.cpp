@@ -165,7 +165,7 @@ QString WinampWindow::panelStyle(LibraryColors &look) const {
     if (layout.isNarrow()) // big enough for a finger
         style += "* {font-size:14px;} QHeaderView::section {padding:6px 4px;}"
                  "QPushButton {min-height:32px; padding:4px 10px;} QLineEdit {min-height:32px; padding:0 6px;}"
-                 "QTabBar::tab {min-height:28px; padding:4px 5px;}"
+                 "QTabBar::tab {min-height:28px; padding:4px 3px;}"
                  "#folders::item {min-height:36px;} #allGroups, #back {text-align:left;}"
                  "QScrollBar:vertical {width:14px;}";
     return style;

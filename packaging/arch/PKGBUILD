@@ -12,6 +12,7 @@ depends=(
   'qt6-base'
   'qt6-multimedia'
   'taglib'
+  'libmtp'
   'ffmpeg'
   'projectm'
   'python'

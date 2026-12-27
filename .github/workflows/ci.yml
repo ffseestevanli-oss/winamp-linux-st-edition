@@ -83,7 +83,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             cmake ninja-build build-essential pkg-config \
             qt6-base-dev libwayland-dev qt6-multimedia-dev libqt6opengl6-dev libgl1-mesa-dev \
-            libprojectm-dev projectm-data libtag1-dev pkg-config python3 \
+            libprojectm-dev projectm-data libtag1-dev libmtp-dev pkg-config python3 \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav \
             libavutil-dev \
@@ -95,7 +95,7 @@ jobs:
           dnf -y install \
             cmake ninja-build gcc-c++ pkgconf-pkg-config \
             qt6-qtbase-devel wayland-devel qt6-qtmultimedia-devel mesa-libGL-devel \
-            libprojectM-devel taglib-devel python3 \
+            libprojectM-devel taglib-devel libmtp-devel python3 \
             gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good \
             libavutil-free-devel \
             libxkbcommon mesa-libEGL
@@ -108,7 +108,7 @@ jobs:
             qt6-base-devel wayland-devel qt6-multimedia-devel qt6-multimediawidgets-devel \
             qt6-widgets-devel qt6-opengl-devel qt6-openglwidgets-devel \
             qt6-printsupport-devel \
-            Mesa-libGL-devel projectM-devel projectM-data libtag-devel python3 \
+            Mesa-libGL-devel projectM-devel projectM-data libtag-devel libmtp-devel python3 \
             gstreamer-devel gstreamer-plugins-base-devel gstreamer-plugins-good \
             libavutil-devel \
             libxkbcommon0 Mesa-libEGL1
@@ -173,7 +173,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             cmake ninja-build build-essential pkg-config \
             qtbase5-dev qtmultimedia5-dev libqt5opengl5-dev libgl1-mesa-dev \
-            libprojectm-dev projectm-data libtag1-dev python3 \
+            libprojectm-dev projectm-data libtag1-dev libmtp-dev python3 \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav \
             libqt5multimedia5-plugins \

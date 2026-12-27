@@ -10,8 +10,9 @@ Release package text that only repeats the distro matrix is summarized, not copi
 
 ### Added
 
-- The library of classic skins has its pane on the left again: Local Media, Playlists, Devices and Internet Radio. Drag its edge to change the width. The **Library** button under it has the music folders and Rescan. Devices is only a place for the phone sync to come.
+- The library of classic skins has its pane on the left again: Local Media, Playlists, Devices and Internet Radio. Drag its edge to change the width. The **Library** button under it has the music folders and Rescan.
 - Internet Radio: the most played stations, 32 genres and a search. The stations come from the free [Radio Browser](https://www.radio-browser.info) directory, which also lists SHOUTcast and Icecast stations. Party and Sober have it as the library's **Radio** tab. Stations keep their names in the playlist and in saved playlists.
+- Devices, a preview of the phone sync: plug in an Android phone in File transfer mode, and the library compares its Music folder with the folders you tick. It shows what a sync would add, update, rename, delete and keep. **This build never writes to the phone**, and the Sync button is off. Songs that are only on the phone are kept unless you tick them, and a folder that is missing on the PC is left alone on the phone.
 - Playlists: the `.m3u`, `.m3u8` and `.pls` files in the music folders and in the folder last used for a playlist.
 - **Play all** in the library of classic skins plays the whole list, whatever is selected.
 
