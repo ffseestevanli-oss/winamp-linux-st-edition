@@ -26,8 +26,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/steventechno-party.png" alt="Steventechno Party: a frosted glass player with cover art, spectrum, media library and playlist" width="100%"><br>
-  <sub>The Steventechno Party skin on KDE Plasma (Wayland)</sub>
+  <img src="docs/images/steventechno-retro-party.png" alt="Steventechno Retro Party: the player, song details and playlist in a strip on top, with Internet Radio and the Stream Ripper below" width="100%"><br>
+  <sub>Internet Radio and the Stream Ripper in the Steventechno Retro Party skin on KDE Plasma</sub>
 </p>
 
 ## 🎉 What this edition adds
@@ -66,9 +66,9 @@ A short setup greets new users. Choose a skin and, for the two Sober skins, a co
 
 | Steventechno Party | Steventechno Sober |
 | :---: | :---: |
-| <img src="skins/Steventechno-Party/screenshot.png" alt="Steventechno Party: dark glass with rainbow edges and flat colorful buttons"> | <img src="skins/Steventechno-Sober/screenshot.png" alt="Steventechno Sober: dark grey with blue accents"> |
+| <img src="docs/images/steventechno-party.png" alt="Steventechno Party: dark glass with rainbow edges and flat colorful buttons"> | <img src="skins/Steventechno-Sober/screenshot.png" alt="Steventechno Sober: dark grey with blue accents"> |
 | **Steventechno Retro Party** | **Steventechno Retro Sober** |
-| <img src="skins/Steventechno-Retro-Party/screenshot.png" alt="Steventechno Retro Party: glossy magenta and rainbow buttons, laid out like Bento"> | <img src="skins/Steventechno-Retro-Sober/screenshot.png" alt="Steventechno Retro Sober: glossy grey buttons with blue accents, laid out like Bento"> |
+| <img src="skins/Steventechno-Retro-Party/screenshot.png" alt="Steventechno Retro Party: glossy magenta and rainbow buttons, laid out like Bento"> | <img src="docs/images/steventechno-retro-sober.png" alt="Steventechno Retro Sober: glossy grey buttons with blue accents, laid out like Bento"> |
 
 - **Steventechno Party** has a frosted glass panel, rainbow edges and flat, colorful buttons.
 - **Steventechno Sober** is the same layout in calm greys with one color. New users start with it.
@@ -76,6 +76,10 @@ A short setup greets new users. Choose a skin and, for the two Sober skins, a co
 - **Steventechno Retro Sober** is Retro Party in greys with one color.
 
 For the two Sober skins, **Skins > Color** offers Steventechno Blue, 12 more colors, their pastel versions, two rainbows and a color of your own.
+
+<p align="center">
+  <img src="docs/images/steventechno-skin-colors.png" alt="The Skins menu in Steventechno Retro Sober, with the four Steventechno skins and the list of colors" width="640">
+</p>
 
 Each one is a single window that you can resize. Party and Sober also have a layout for windows narrower than 900 pixels, where the playlist is a tab. Right-click the player to change skins under **Skins**, or press `Alt+S` for previews.
 
@@ -108,7 +112,7 @@ Other desktops work too. GNOME 51 or newer, Hyprland, niri 26.04 and COSMIC can 
 ## 📚 Media library
 
 <p align="center">
-  <img src="docs/images/steventechno-classic-library.png" alt="Classic Winamp player, equalizer and playlist with the media library attached, showing album covers and the songs of the chosen album" width="100%"><br>
+  <img src="docs/images/steventechno-classic-library.png" alt="Classic Winamp player, equalizer and playlist with the media library attached, showing Internet Radio stations and the Stream Ripper" width="100%"><br>
   <sub>The library in the classic skin, attached to the player on KDE Plasma</sub>
 </p>
 
