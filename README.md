@@ -32,10 +32,11 @@
 
 ## 🎉 What this edition adds
 
-- **[Three new skins](#-skins)**, each with the library, playlist, equalizer and visualizer in one window.
+- **[Four new skins](#-skins)**, each with the library, playlist, equalizer and visualizer in one window.
 - **[A setup on the first start](#-first-start)** for your skin, its color and your music folders.
 - **[Better support for KDE Plasma](#-kde-plasma)**, from frosted glass to your color scheme.
 - **[A rebuilt media library](#-media-library)** with album covers, search and shuffle buttons.
+- **[Internet Radio](#-media-library)** with a Stream Ripper that records stations.
 - **[AVS](#-avs)**, Winamp's classic visualizer, with 134 presets.
 - **A working equalizer, balance, spectrum and Milkdrop in the AppImage**, which brings its own newer Qt.
 - **Less power use.** The player rests while nothing plays, and its visualizers pause while you can't see them.
@@ -44,11 +45,11 @@
 
 ## 📻 Download
 
-**[Download build 21](https://github.com/ffseestevanli-oss/winamp-linux-st-edition/releases/download/build-21/Winamp-Steventechno-Edition-build21-x86_64.AppImage)** (AppImage). It runs on 64-bit PCs (x86_64) with Ubuntu 24.04 or another distribution of that age or newer (glibc 2.39).
+**[Download build 26](https://github.com/ffseestevanli-oss/winamp-linux-st-edition/releases/download/build-26/Winamp-Steventechno-Edition-build26-x86_64.AppImage)** (AppImage). It runs on 64-bit PCs (x86_64) with Ubuntu 24.04 or another distribution of that age or newer (glibc 2.39).
 
 ```sh
-chmod +x Winamp-Steventechno-Edition-build21-x86_64.AppImage
-./Winamp-Steventechno-Edition-build21-x86_64.AppImage
+chmod +x Winamp-Steventechno-Edition-build26-x86_64.AppImage
+./Winamp-Steventechno-Edition-build26-x86_64.AppImage
 ```
 
 It brings its own Qt 6.9 and codecs. If FUSE is missing, start it with `APPIMAGE_EXTRACT_AND_RUN=1` in front. To open music from your file manager, click **Register File Types** in Preferences. For other systems, [build it from source](#-build-from-source).
@@ -59,7 +60,7 @@ It brings its own Qt 6.9 and codecs. If FUSE is missing, start it with `APPIMAGE
   <img src="docs/images/steventechno-welcome.png" alt="The welcome setup with Steventechno Sober in purple selected, its color choices, and Steventechno Party, Steventechno Retro Party, Steventechno Retro Sober and Winamp Classic below" width="640">
 </p>
 
-A short setup greets new users. Choose a skin and, for Sober, its color. Then add your music folders, and the library reads them while you finish. If you close it early, Winamp opens in Steventechno Sober. `winamp --welcome` shows the setup again and keeps your skin unless you choose another.
+A short setup greets new users. Choose a skin and, for the two Sober skins, a color. Then add your music folders, and the library reads them while you finish. If you close it early, Winamp opens in Steventechno Sober. `winamp --welcome` shows the setup again and keeps your skin unless you choose another.
 
 ## 🎨 Skins
 

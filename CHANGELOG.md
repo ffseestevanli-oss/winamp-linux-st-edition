@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries come from the published GitHub release notes and the commits between tags.
 Release package text that only repeats the distro matrix is summarized, not copied in full.
 
-## Unreleased (Steventechno Edition, build 25)
+## [Steventechno Edition, build 26] - 2026-12-27
 
 ### Added
 
@@ -337,6 +337,7 @@ First beta. Pre-release. Packages: `.deb` (Debian / Ubuntu / Mint), `.rpm` (Fedo
 - Some plugins are not ported.
 - A Windows build was planned via CI and is not part of this release.
 
+[Steventechno Edition, build 26]: https://github.com/ffseestevanli-oss/winamp-linux-st-edition/compare/build-21...build-26
 [Steventechno Edition, build 21]: https://github.com/ffseestevanli-oss/winamp-linux-st-edition/releases/tag/build-21
 [1.5.2]: https://github.com/lord3nd3r/winamp-linux/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/lord3nd3r/winamp-linux/compare/v1.5.0...v1.5.1
