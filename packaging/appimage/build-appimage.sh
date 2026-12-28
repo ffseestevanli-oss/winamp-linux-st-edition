@@ -117,8 +117,13 @@ export ARCH=x86_64
 # offscreen is what headless smoke tests and QT_QPA_PLATFORM=offscreen use.
 export EXTRA_PLATFORM_PLUGINS="${EXTRA_PLATFORM_PLUGINS:-libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so}"
 export LDAI_OUTPUT="$OUTPUT"
-export LDAI_UPDATE_INFORMATION="${LDAI_UPDATE_INFORMATION:-gh-releases-zsync|ffseestevanli-oss|winamp-linux-st-edition|latest|Winamp-*x86_64.AppImage.zsync}"
-export UPDATE_INFORMATION="$LDAI_UPDATE_INFORMATION"
+# Only a published release may say where updates are. Tools such as Gear Lever
+# offer any other file found there as an update, even when it is an older build.
+unset LDAI_UPDATE_INFORMATION UPDATE_INFORMATION
+if [[ "${APPIMAGE_RELEASE:-}" == 1 ]]; then
+    export LDAI_UPDATE_INFORMATION="gh-releases-zsync|ffseestevanli-oss|winamp-linux-st-edition|latest|Winamp-*x86_64.AppImage.zsync"
+    export UPDATE_INFORMATION="$LDAI_UPDATE_INFORMATION"
+fi
 export VERSION
 
 # OpenSSL is how Qt reaches https streams. Pass the SONAME explicitly so it
@@ -172,19 +177,27 @@ if [[ ! -f "$OUTPUT" ]]; then
 fi
 chmod +x "$OUTPUT"
 
+update_info="$(readelf --string-dump=.upd_info --wide "$OUTPUT" | grep -o 'gh-releases-zsync.*' || true)"
+if [[ "$update_info" != "${UPDATE_INFORMATION:-}" ]]; then
+    echo "The AppImage has the wrong update information: '$update_info'" >&2
+    exit 1
+fi
+
 # appimagetool writes the .zsync next to its working directory, which is the
 # tools dir, not necessarily next to LDAI_OUTPUT.
-if [[ ! -f "${OUTPUT}.zsync" ]]; then
+if [[ "${APPIMAGE_RELEASE:-}" == 1 && ! -f "${OUTPUT}.zsync" ]]; then
     zsync_found="$(find "$TOOLS" "$BUILD_DIR" -name "$(basename "$OUTPUT").zsync" -print -quit || true)"
     if [[ -n "$zsync_found" ]]; then
         mv "$zsync_found" "${OUTPUT}.zsync"
     fi
 fi
-if [[ ! -f "${OUTPUT}.zsync" ]]; then
-    echo "zsync file was not created next to $OUTPUT" >&2
-    exit 1
+if [[ "${APPIMAGE_RELEASE:-}" == 1 ]]; then
+    if [[ ! -f "${OUTPUT}.zsync" ]]; then
+        echo "zsync file was not created next to $OUTPUT" >&2
+        exit 1
+    fi
+    echo "zsync: ${OUTPUT}.zsync"
 fi
-echo "zsync: ${OUTPUT}.zsync"
 
 echo "Checking bundled runtime pieces"
 if [[ "${WITH_AVS:-1}" == 1 ]]; then

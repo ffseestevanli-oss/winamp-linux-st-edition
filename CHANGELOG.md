@@ -29,6 +29,7 @@ Release package text that only repeats the distro matrix is summarized, not copi
 
 - The windows of a classic skin share the player's taskbar entry. KDE used to list the equalizer and playlist separately.
 - A web stream no longer shows the title of the song before it.
+- Gear Lever and similar tools no longer offer to replace a test build with the last release, which is older. Only released AppImages say where updates are.
 - An Internet Radio station clicked while another one plays now plays. It used to stay silent until you clicked again.
 - Stations that allow one connection for each listener, and stations that answer with a link file, now play.
 - Winamp shows when it is connecting to a station. When a station does not play, the title and the library say why: it is not answering, it is off the air, or it cannot be played.
